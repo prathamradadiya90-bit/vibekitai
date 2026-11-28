@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../config/app_config.dart';
 import '../constants/app_colors.dart';
+import '../widgets/espresso_emblems.dart';
 import 'analytics_service.dart';
 
 /// Privacy-Preserving In-App Review Prompt Service.
@@ -103,7 +104,7 @@ class ReviewPromptService {
                   shape: BoxShape.circle,
                 ),
                 child: const Center(
-                  child: Text('⭐', style: TextStyle(fontSize: 32)),
+                  child: EspressoStarCrest(size: 32, color: Colors.white),
                 ),
               ),
               const SizedBox(height: 16),

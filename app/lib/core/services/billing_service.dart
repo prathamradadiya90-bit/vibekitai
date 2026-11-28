@@ -239,7 +239,7 @@ class BillingService extends ChangeNotifier {
       if (packResult['success'] == true) {
         final granted = (packResult['credits_granted'] as num?)?.toInt() ?? 0;
         if (granted > 0) {
-          onBillingMessage?.call('🎉 $granted AI Credits successfully added to your balance!');
+          onBillingMessage?.call('+$granted AI Credits added to your balance!');
           onCreditsGranted?.call();
         }
         return true;

@@ -42,7 +42,9 @@ class ReviewService {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Row(
           children: [
-            Text('✨ Enjoying ${AppConfig.appName}?'),
+            Icon(Icons.auto_awesome_rounded, color: AppColors.primary, size: 22),
+            SizedBox(width: 8),
+            Expanded(child: Text('Enjoying ${AppConfig.appName}?')),
           ],
         ),
         content: const Text(

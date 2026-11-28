@@ -10,6 +10,7 @@ import '../../../core/constants/app_durations.dart';
 import '../../../core/constants/app_typography.dart';
 import '../../../core/services/achievement_service.dart';
 import '../../../core/services/share_service.dart';
+import '../../../core/widgets/espresso_emblems.dart';
 import '../../../core/widgets/motion_widgets.dart';
 import '../../streaks/providers/streak_provider.dart';
 
@@ -148,7 +149,7 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
       case 'rizz':
         return {
           'title': 'The Magnetic Rizzler',
-          'glyph': '🥂',
+          'archetype': 'rizz',
           'badge': 'CHARM ARCHETYPE',
           'tagline': 'Effortless banter, magnetic confidence, and main-character energy.',
           'stats': [
@@ -157,12 +158,12 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
             {'label': 'Timing', 'val': 0.88},
             {'label': 'Awkwardness', 'val': 0.08},
           ],
-          'cardQuote': '“Too charming to leave on delivered, too confident to care.” ✨',
+          'cardQuote': '“Too charming to leave on delivered, too confident to care.”',
         };
       case 'unbothered':
         return {
           'title': 'The Unbothered CEO',
-          'glyph': '💎',
+          'archetype': 'unbothered',
           'badge': 'EXECUTIVE CALM',
           'tagline': 'Clear boundaries, calm presence, and zero patience for low-effort drama.',
           'stats': [
@@ -171,12 +172,12 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
             {'label': 'Overthinking', 'val': 0.05},
             {'label': 'Peace of Mind', 'val': 0.99},
           ],
-          'cardQuote': '“Peace over drama, clarity over games, silence over low effort.” ☕',
+          'cardQuote': '“Peace over drama, clarity over games, silence over low effort.”',
         };
       case 'golden':
         return {
           'title': 'The Golden Retriever',
-          'glyph': '🧸',
+          'archetype': 'golden',
           'badge': 'WHOLESOME VIBE',
           'tagline': 'Warm, loyal, uplifting, and makes everyone feel valued in 1 text.',
           'stats': [
@@ -185,12 +186,12 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
             {'label': 'Hype Factor', 'val': 0.92},
             {'label': 'Sarcasm', 'val': 0.15},
           ],
-          'cardQuote': '“Protect your peace and hype your friends unconditionally.” 💛',
+          'cardQuote': '“Protect your peace and hype your friends unconditionally.”',
         };
       case 'mystic':
         return {
           'title': 'The Mystic Ghost',
-          'glyph': '🕵️',
+          'archetype': 'mystic',
           'badge': 'INTRIGUE ARCHETYPE',
           'tagline': 'Deep thoughts, selective replies, and an effortless aura of mystery.',
           'stats': [
@@ -199,13 +200,13 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
             {'label': 'Availability', 'val': 0.12},
             {'label': 'Observation', 'val': 0.95},
           ],
-          'cardQuote': '“Not ignoring, just maintaining an aura of quiet mystery.” 🌙',
+          'cardQuote': '“Not ignoring, just maintaining an aura of quiet mystery.”',
         };
       case 'savage':
       default:
         return {
           'title': 'The Savage Virtuoso',
-          'glyph': '⚡',
+          'archetype': 'savage',
           'badge': 'MIC-DROP ARCHETYPE',
           'tagline': 'Lightning-fast comebacks, unfiltered truth, and unmatched wit.',
           'stats': [
@@ -214,7 +215,7 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
             {'label': 'Filter', 'val': 0.14},
             {'label': 'Fearlessness', 'val': 0.92},
           ],
-          'cardQuote': '“I would match your energy, but my standards are higher.” 🔥',
+          'cardQuote': '“I would match your energy, but my standards are higher.”',
         };
     }
   }
@@ -471,11 +472,11 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
                 ),
               ),
               const SizedBox(height: 14),
-              Text(
-                res['glyph'] as String,
-                style: const TextStyle(fontSize: 48),
+              EspressoAuraEmblem(
+                archetypeKey: (res['archetype'] as String?) ?? 'savage',
+                size: 78,
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Text(
                 res['title'] as String,
                 textAlign: TextAlign.center,
@@ -607,7 +608,7 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
             ),
             icon: const Icon(Icons.palette_outlined, size: 20),
             label: const Text(
-              '🎨 Design My Aura Card',
+              'Design My Aura Card',
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
             ),
           ),

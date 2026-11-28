@@ -8,6 +8,7 @@ import 'package:vibekit_ai/core/providers/app_providers.dart';
 import 'package:vibekit_ai/core/storage/local_database.dart';
 import 'package:vibekit_ai/core/storage/preferences_service.dart';
 import 'package:vibekit_ai/core/theme/app_theme.dart';
+import 'package:vibekit_ai/core/widgets/espresso_emblems.dart';
 import 'package:vibekit_ai/core/widgets/loading_shimmer.dart';
 import 'package:vibekit_ai/core/widgets/motion_widgets.dart';
 import 'package:vibekit_ai/features/achievements/presentation/achievements_screen.dart';
@@ -220,6 +221,40 @@ void main() {
 
       expect(find.text('Today'), findsOneWidget);
       expect(find.text('Coffee-fueled comeback'), findsOneWidget);
+    });
+
+    testWidgets('Custom Espresso emblems render cleanly without emoji glyphs', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const Scaffold(
+            body: Column(
+              children: [
+                EspressoFlameBadge(size: 24),
+                EspressoStarCrest(size: 24),
+                EspressoFreezeEmblem(size: 24),
+                EspressoRankEmblem(level: 1, size: 24),
+                EspressoRankEmblem(level: 3, size: 24),
+                EspressoRankEmblem(level: 6, size: 24),
+                EspressoTargetEmblem(size: 24),
+                EspressoAchievementEmblem(badgeKey: 'first_spark', unlocked: true, size: 42),
+                EspressoAchievementEmblem(badgeKey: 'day_30', unlocked: false, size: 42),
+                EspressoAuraEmblem(archetypeKey: 'rizz', size: 60),
+                StudioPillBadge(icon: Icons.bolt_rounded, label: 'VIRAL'),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byType(EspressoFlameBadge), findsOneWidget);
+      expect(find.byType(EspressoStarCrest), findsOneWidget);
+      expect(find.byType(EspressoFreezeEmblem), findsOneWidget);
+      expect(find.byType(EspressoRankEmblem), findsNWidgets(3));
+      expect(find.byType(EspressoTargetEmblem), findsOneWidget);
+      expect(find.byType(EspressoAchievementEmblem), findsNWidgets(2));
+      expect(find.byType(EspressoAuraEmblem), findsOneWidget);
+      expect(find.text('VIRAL'), findsOneWidget);
     });
   });
 }

@@ -23,10 +23,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   String _selectedTone = 'Savage';
 
   final Map<String, String> _repliesByTone = {
-    'Savage': "Not ignoring, just maintaining an aura of mystery. ☕",
-    'Flirty': "For you? My schedule just magically cleared right up. 😉",
-    'Witty': "Depends... does this conversation come with a warm latte? ⚡",
-    'Boss': "Reviewing priority requests now. Let's schedule for 8 PM. 📈",
+    'Savage': "Not ignoring, just maintaining an aura of mystery.",
+    'Flirty': "For you? My schedule just magically cleared right up.",
+    'Witty': "Depends... does this conversation come with a warm latte?",
+    'Boss': "Reviewing priority requests now. Let's schedule for 8 PM.",
   };
 
   Future<void> _completeOnboarding() async {
@@ -344,7 +344,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Sarah 💫',
+                            'Sarah',
                             style: TextStyle(
                               color: context.textPrimary,
                               fontWeight: FontWeight.bold,
@@ -395,7 +395,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       border: Border.all(color: context.borderCol),
                     ),
                     child: Text(
-                      'Leaving me on read again? 👀 What are you doing tonight?',
+                      'Leaving me on read again? What are you doing tonight?',
                       style: TextStyle(
                         color: context.textPrimary,
                         fontSize: 13,
@@ -448,19 +448,30 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                           : context.borderCol,
                                     ),
                                   ),
-                                  child: Text(
-                                    tone == 'Savage'
-                                        ? '🔥 Savage'
-                                        : tone == 'Flirty'
-                                            ? '✨ Flirty'
-                                            : tone == 'Witty'
-                                                ? '☕ Witty'
-                                                : '💼 Boss',
-                                    style: TextStyle(
-                                      color: isSelected ? Colors.white : context.textSecondary,
-                                      fontSize: 11,
-                                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                    ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        tone == 'Savage'
+                                            ? Icons.local_fire_department_rounded
+                                            : tone == 'Flirty'
+                                                ? Icons.auto_awesome_rounded
+                                                : tone == 'Witty'
+                                                    ? Icons.coffee_rounded
+                                                    : Icons.work_outline_rounded,
+                                        size: 12,
+                                        color: isSelected ? Colors.white : AppColors.accent,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        tone,
+                                        style: TextStyle(
+                                          color: isSelected ? Colors.white : context.textSecondary,
+                                          fontSize: 11,
+                                          fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
@@ -540,9 +551,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       color: context.surfaceElevated,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Text(
-                      '👆 Tap the tone pills above to test live',
-                      style: TextStyle(color: context.textMuted, fontSize: 10),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.touch_app_outlined, size: 12, color: context.textMuted),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Tap the tone pills above to test live',
+                          style: TextStyle(color: context.textMuted, fontSize: 10),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -708,7 +726,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '“Stop writing boring captions in 2026! ☕ Here is the 3-second psychology trick that gets viewers to watch until the very end...”',
+                        '“Stop writing boring captions in 2026! Here is the 3-second psychology trick that gets viewers to watch until the very end...”',
                         style: TextStyle(
                           color: context.textPrimary,
                           fontSize: 13,
@@ -876,9 +894,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    _buildPillTag(context, '🎨 8 Presets'),
-                    _buildPillTag(context, '🌐 हिंदी & ગુજરાતી'),
-                    _buildPillTag(context, '⚡ 100% Offline'),
+                    _buildPillTag(context, Icons.palette_outlined, '8 Presets'),
+                    _buildPillTag(context, Icons.translate_rounded, 'Hindi & Gujarati'),
+                    _buildPillTag(context, Icons.bolt_rounded, '100% Offline'),
                   ],
                 ),
               ],
@@ -889,21 +907,28 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
   }
 
-  Widget _buildPillTag(BuildContext context, String label) {
+  Widget _buildPillTag(BuildContext context, IconData icon, String label) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
         color: context.surfaceElevated,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: context.borderCol),
       ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: AppColors.accentWarm,
-          fontSize: 10,
-          fontWeight: FontWeight.w500,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 11, color: AppColors.accentWarm),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: const TextStyle(
+              color: AppColors.accentWarm,
+              fontSize: 10,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
       ),
     );
   }

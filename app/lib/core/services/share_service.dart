@@ -20,7 +20,7 @@ class ShareService {
   /// Appends viral referral footer to shared text.
   static String formatShareText(String text, {String? installationId}) {
     final link = buildReferralLink(installationId);
-    return '$text\n\n✨ Made with ${AppConfig.appName} — Get it on Google Play: $link';
+    return '$text\n\nMade with ${AppConfig.appName} — Get it on Google Play: $link';
   }
 
   /// Copies text to system clipboard and shows a snackbar confirmation.
@@ -57,7 +57,9 @@ class ShareService {
   }) async {
     final formattedCaption = text != null
         ? (installationId != null ? formatShareText(text, installationId: installationId) : text)
-        : (installationId != null ? '✨ Created with VibeKit AI: ${buildReferralLink(installationId)}' : 'Created with VibeKit AI');
+        : (installationId != null
+            ? 'Created with ${AppConfig.appName}: ${buildReferralLink(installationId)}'
+            : 'Created with ${AppConfig.appName}');
 
     if (kIsWeb) {
       Uint8List? effectiveBytes = imageBytes;

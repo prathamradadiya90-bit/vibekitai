@@ -7,6 +7,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/services/share_service.dart';
 import '../../core/widgets/app_bottom_nav.dart';
+import '../../core/widgets/espresso_emblems.dart';
 import '../../core/widgets/motion_widgets.dart';
 import '../streaks/providers/streak_provider.dart';
 
@@ -36,7 +37,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         HapticFeedback.heavyImpact();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('🛠️ Developer Options Unlocked!'),
+            content: Text('Developer Options Unlocked'),
             backgroundColor: AppColors.success,
             behavior: SnackBarBehavior.floating,
           ),
@@ -616,7 +617,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         onTap: () => context.push('/streaks'),
                         child: Row(
                           children: [
-                            const Text('🔥', style: TextStyle(fontSize: 16)),
+                            const EspressoFlameBadge(size: 16),
                             const SizedBox(width: 6),
                             Text(
                               '${streak.currentStreak} Day Streak',
@@ -845,7 +846,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'Crafted with ❤️ for creators',
+                      'Crafted with care for creators',
                       style: TextStyle(
                         fontSize: 11,
                         color: mutedTextCol,

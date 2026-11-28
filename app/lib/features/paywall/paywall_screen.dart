@@ -445,7 +445,19 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                   children: [
                     Row(
                       children: [
-                        const Text('💬', style: TextStyle(fontSize: 20)),
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: (isDark ? AppColors.accentWarm : AppColors.primary)
+                                .withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Icon(
+                            Icons.forum_outlined,
+                            size: 16,
+                            color: isDark ? AppColors.accentWarm : AppColors.primary,
+                          ),
+                        ),
                         const SizedBox(width: 8),
                         Text('What Creators Say',
                             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: textCol)),

@@ -10,6 +10,7 @@ import '../../../core/constants/app_typography.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/services/notification_service.dart';
 import '../../../core/services/review_prompt_service.dart';
+import '../../../core/widgets/espresso_emblems.dart';
 import '../../../core/widgets/motion_widgets.dart';
 import '../providers/streak_provider.dart';
 
@@ -98,7 +99,7 @@ class StreakScreen extends ConsumerWidget {
                       shape: BoxShape.circle,
                     ),
                     child: const Center(
-                      child: Text('🔥', style: TextStyle(fontSize: 36)),
+                      child: EspressoFlameBadge(size: 38),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -115,8 +116,8 @@ class StreakScreen extends ConsumerWidget {
                   const SizedBox(height: 6),
                   Text(
                     streak.checkedInToday
-                        ? 'You completed today\'s activity! Streak secured ✨'
-                        : 'Generate, export a card, or solve today\'s challenge to keep it alive!',
+                        ? 'You completed today\'s activity. Your streak is secured.'
+                        : 'Generate, export a card, or solve today\'s challenge to keep it alive.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 13,
@@ -133,15 +134,30 @@ class StreakScreen extends ConsumerWidget {
                           : AppColors.warning.withValues(alpha: 0.24),
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: Text(
-                      streak.checkedInToday ? 'Checked in today ✓' : 'Pending today ⏳',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: streak.checkedInToday
-                            ? const Color(0xFF9AE6B4)
-                            : AppColors.accentWarm,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          streak.checkedInToday
+                              ? Icons.check_circle_rounded
+                              : Icons.schedule_rounded,
+                          size: 14,
+                          color: streak.checkedInToday
+                              ? const Color(0xFF9AE6B4)
+                              : AppColors.accentWarm,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          streak.checkedInToday ? 'Checked in today' : 'Pending today',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: streak.checkedInToday
+                                ? const Color(0xFF9AE6B4)
+                                : AppColors.accentWarm,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 18),
@@ -167,7 +183,7 @@ class StreakScreen extends ConsumerWidget {
                     children: [
                       Row(
                         children: [
-                          const Text('⚡', style: TextStyle(fontSize: 20)),
+                          Icon(Icons.bolt_rounded, size: 20, color: activeAccent),
                           const SizedBox(width: 8),
                           Text(
                             'Level ${streak.level} Creator',
@@ -229,7 +245,10 @@ class StreakScreen extends ConsumerWidget {
                       shape: BoxShape.circle,
                     ),
                     child: const Center(
-                      child: Text('❄️', style: TextStyle(fontSize: 24)),
+                      child: EspressoFreezeEmblem(
+                        size: 24,
+                        color: AppColors.sageGreen,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 14),
@@ -301,7 +320,7 @@ class StreakScreen extends ConsumerWidget {
                                         SnackBar(
                                           content: Text(
                                             success
-                                                ? '+1 Streak Freeze earned! ❄️'
+                                                ? '+1 Streak Freeze earned!'
                                                 : (notifier.lastError ??
                                                     'Could not unlock a Streak Freeze right now.'),
                                           ),
@@ -368,7 +387,7 @@ class StreakScreen extends ConsumerWidget {
               day: 3,
               title: '3-Day Spark',
               rewardDesc: '+1 Bonus Generation Credit',
-              icon: '🥉',
+              icon: 'day_3',
               currentStreak: streak.currentStreak,
               isClaimed: streak.isMilestoneClaimed(3),
             ),
@@ -379,7 +398,7 @@ class StreakScreen extends ConsumerWidget {
               day: 7,
               title: '7-Day Blaze',
               rewardDesc: 'Aura Card Template + 1 Credit',
-              icon: '🥈',
+              icon: 'day_7',
               currentStreak: streak.currentStreak,
               isClaimed: streak.isMilestoneClaimed(7),
             ),
@@ -390,7 +409,7 @@ class StreakScreen extends ConsumerWidget {
               day: 14,
               title: '14-Day Inferno',
               rewardDesc: 'Cyberpunk Template Pack Unlocked',
-              icon: '🥇',
+              icon: 'day_14',
               currentStreak: streak.currentStreak,
               isClaimed: streak.isMilestoneClaimed(14),
             ),
@@ -401,7 +420,7 @@ class StreakScreen extends ConsumerWidget {
               day: 30,
               title: '30-Day Legend',
               rewardDesc: 'Legendary Badge + 2 Bonus Credits',
-              icon: '👑',
+              icon: 'day_30',
               currentStreak: streak.currentStreak,
               isClaimed: streak.isMilestoneClaimed(30),
             ),
@@ -415,14 +434,14 @@ class StreakScreen extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),
-              icon: const Icon(Icons.share, size: 20),
+              icon: const Icon(Icons.share_rounded, size: 20),
               label: const Text(
-                'Generate Weekly Recap Card 📸',
+                'Generate Weekly Recap Card',
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
               ),
               onPressed: () {
                 final recapText =
-                    'My week on VibeKit: ${streak.currentStreak}-Day Streak 🔥 | ${streak.totalXp} XP Earned ⚡ | Level ${streak.level} Creator';
+                    'My week on ${AppConfig.appName}: ${streak.currentStreak}-Day Streak | ${streak.totalXp} XP Earned | Level ${streak.level} Creator';
                 context.push('/card-maker', extra: recapText);
               },
             ),
@@ -448,7 +467,7 @@ class StreakScreen extends ConsumerWidget {
                 if (val) {
                   await notifs.requestPermission();
                   await notifs.showStreakNotification(
-                    title: 'Streak Reminders Active! 🔥',
+                    title: 'Streak Reminders Active',
                     body: 'We will notify you to keep your creative streak safe.',
                   );
                 } else {
@@ -550,7 +569,11 @@ class StreakScreen extends ConsumerWidget {
       ),
       child: Row(
         children: [
-          Text(icon, style: const TextStyle(fontSize: 26)),
+          EspressoAchievementEmblem(
+            badgeKey: icon,
+            unlocked: isUnlocked,
+            size: 42,
+          ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -591,13 +614,24 @@ class StreakScreen extends ConsumerWidget {
             ),
           ),
           if (isClaimed)
-            Text(
-              'Claimed ✓',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: isDark ? const Color(0xFF69F0AE) : AppColors.success,
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.check_circle_outline_rounded,
+                  size: 14,
+                  color: isDark ? const Color(0xFF69F0AE) : AppColors.success,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  'Claimed',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? const Color(0xFF69F0AE) : AppColors.success,
+                  ),
+                ),
+              ],
             )
           else if (isUnlocked)
             ElevatedButton(
@@ -613,7 +647,7 @@ class StreakScreen extends ConsumerWidget {
                 if (context.mounted) {
                   if (success) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Claimed milestone reward for Day $day! 🎉')),
+                      SnackBar(content: Text('Claimed milestone reward for Day $day')),
                     );
                     await ReviewPromptService.instance.onStreakMilestoneClaimed(context, day);
                   } else {

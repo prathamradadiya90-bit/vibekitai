@@ -23,15 +23,16 @@ import '../../core/services/achievement_service.dart';
 import '../streaks/providers/streak_provider.dart';
 
 enum StudioTab {
-  reply('reply', '💬 Reply', 'Smart response to any text or DM'),
-  vibeCheck('vibe_check', '🔥 Vibe Check', 'Roast, rating & leveled rewrites'),
-  caption('caption', '✨ Captions', 'Viral captions, hooks & hashtags'),
-  bio('bio', '👤 Bio Lab', 'Aesthetic profile bios & handles');
+  reply('reply', 'Reply', 'Smart response to any text or DM', Icons.chat_bubble_outline_rounded),
+  vibeCheck('vibe_check', 'Vibe Check', 'Roast, rating & leveled rewrites', Icons.local_fire_department_rounded),
+  caption('caption', 'Captions', 'Viral captions, hooks & hashtags', Icons.auto_awesome_outlined),
+  bio('bio', 'Bio Lab', 'Aesthetic profile bios & handles', Icons.person_outline_rounded);
 
   final String id;
   final String label;
   final String description;
-  const StudioTab(this.id, this.label, this.description);
+  final IconData icon;
+  const StudioTab(this.id, this.label, this.description, this.icon);
 
   static StudioTab fromId(String? id) {
     if (id == null) return StudioTab.reply;
@@ -40,6 +41,20 @@ enum StudioTab {
       orElse: () => StudioTab.reply,
     );
   }
+}
+
+class _VibeMode {
+  final String id;
+  final String label;
+  final IconData icon;
+  const _VibeMode(this.id, this.label, this.icon);
+}
+
+class _StudioSample {
+  final String label;
+  final IconData icon;
+  final String text;
+  const _StudioSample(this.label, this.icon, this.text);
 }
 
 class StudioScreen extends ConsumerStatefulWidget {
@@ -112,19 +127,19 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
 
   String _reportKey(String category, String content) => '$category::$content';
 
-  static const List<Map<String, String>> _vibeModes = [
-    {'id': 'flags', 'label': '🚩 Flag Scanner'},
-    {'id': 'story', 'label': '📸 Story Slider'},
-    {'id': 'chemistry', 'label': '✨ Chemistry Match'},
-    {'id': 'roast', 'label': '🔥 Roast Me'},
-    {'id': 'polish', 'label': '✨ Vibe Polish'},
-    {'id': 'dating', 'label': '💘 Date Doctor'},
-    {'id': 'work', 'label': '💼 Boss Mode'},
-    {'id': 'decoder', 'label': '🕵️ Text Decrypter'},
-    {'id': 'excuse', 'label': '🏃 Excuse Studio'},
-    {'id': 'revival', 'label': '🧟 Ghosting Revival'},
-    {'id': 'apology', 'label': '🤝 Conflict Defuser'},
-    {'id': 'overthinking', 'label': '🧠 Overthinking Fix'},
+  static const List<_VibeMode> _vibeModes = [
+    _VibeMode('flags', 'Flag Scanner', Icons.flag_outlined),
+    _VibeMode('story', 'Story Slider', Icons.photo_camera_outlined),
+    _VibeMode('chemistry', 'Chemistry Match', Icons.auto_awesome_outlined),
+    _VibeMode('roast', 'Roast Me', Icons.local_fire_department_rounded),
+    _VibeMode('polish', 'Vibe Polish', Icons.auto_fix_high_rounded),
+    _VibeMode('dating', 'Date Doctor', Icons.favorite_border_rounded),
+    _VibeMode('work', 'Boss Mode', Icons.work_outline_rounded),
+    _VibeMode('decoder', 'Text Decrypter', Icons.manage_search_rounded),
+    _VibeMode('excuse', 'Excuse Studio', Icons.event_busy_outlined),
+    _VibeMode('revival', 'Ghosting Revival', Icons.forum_outlined),
+    _VibeMode('apology', 'Conflict Defuser', Icons.handshake_outlined),
+    _VibeMode('overthinking', 'Overthinking Fix', Icons.psychology_outlined),
   ];
 
   static const List<String> _captionVibes = [
@@ -151,45 +166,45 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
     'Bold',
   ];
 
-  static const Map<StudioTab, List<Map<String, String>>> _sampleChips = {
+  static const Map<StudioTab, List<_StudioSample>> _sampleChips = {
     StudioTab.reply: [
-      {'label': '💬 Reply to "k."', 'text': 'k.'},
-      {'label': '⚡ Savage Comeback', 'text': 'You took 6 hours to reply with "cool".'},
-      {'label': '👀 Left on Read', 'text': 'Seen 4 hours ago. Guess you\'re practicing typing a masterpiece.'},
-      {'label': '🥂 Smooth Rizz', 'text': 'How do you manage to look this effortlessly stunning on a random Tuesday?'},
-      {'label': '🕶️ Unbothered Peace', 'text': 'Leaving me on delivered all day? I respect the mystery.'},
-      {'label': '🌙 1 AM "u up?"', 'text': 'u up?'},
-      {'label': '🎯 Hinge Opener', 'text': 'Matched on Hinge: loves iced matcha, indie vinyl, and golden retrievers'},
-      {'label': '☕ Low-Pressure Invite', 'text': 'Are you free to grab coffee or drinks sometime this week?'},
-      {'label': '🤝 Polite Raincheck', 'text': 'Hey, really sorry but feeling completely exhausted. Can we reschedule for this weekend?'},
-      {'label': '💼 Professional Follow-up', 'text': 'Following up on our discussion regarding scope expansion and compensation review.'},
+      _StudioSample('Reply to "k."', Icons.chat_bubble_outline_rounded, 'k.'),
+      _StudioSample('Savage Comeback', Icons.bolt_rounded, 'You took 6 hours to reply with "cool".'),
+      _StudioSample('Left on Read', Icons.visibility_outlined, 'Seen 4 hours ago. Guess you\'re practicing typing a masterpiece.'),
+      _StudioSample('Smooth Rizz', Icons.auto_awesome_outlined, 'How do you manage to look this effortlessly stunning on a random Tuesday?'),
+      _StudioSample('Unbothered Peace', Icons.spa_outlined, 'Leaving me on delivered all day? I respect the mystery.'),
+      _StudioSample('1 AM "u up?"', Icons.nightlight_round, 'u up?'),
+      _StudioSample('Hinge Opener', Icons.track_changes_rounded, 'Matched on Hinge: loves iced matcha, indie vinyl, and golden retrievers'),
+      _StudioSample('Low-Pressure Invite', Icons.coffee_rounded, 'Are you free to grab coffee or drinks sometime this week?'),
+      _StudioSample('Polite Raincheck', Icons.handshake_outlined, 'Hey, really sorry but feeling completely exhausted. Can we reschedule for this weekend?'),
+      _StudioSample('Professional Follow-up', Icons.work_outline_rounded, 'Following up on our discussion regarding scope expansion and compensation review.'),
     ],
     StudioTab.vibeCheck: [
-      {'label': '🚩 Red Flag Scanner', 'text': 'My ex was totally crazy, you are the only one who gets me so don\'t let me down.'},
-      {'label': '📸 Story Reply Check', 'text': 'They posted a late-night rooftop cocktail story with no caption.'},
-      {'label': '✨ Mixed Signals Check', 'text': 'Texts me all night, but takes 8 hours to reply during the day and never makes plans.'},
-      {'label': '🕵️ Decrypt "fine."', 'text': 'It\'s totally fine. Do whatever you want.'},
-      {'label': '🧟 Ghosting Revival', 'text': 'Conversation died 3 weeks ago after great chemistry. Want a witty, zero-pressure text to reignite.'},
-      {'label': '🧠 Stop Overthinking', 'text': 'Hey sorry to bother you I know you are super busy and probably do not want to talk but if you have five minutes maybe we could call? If not totally fine no pressure!'},
-      {'label': '🤝 Sincere Apology', 'text': 'I lost my temper and snapped during our argument yesterday. Want a sincere, emotionally mature apology without excuses.'},
-      {'label': '🏃 Cancel Gracefully', 'text': 'Hey sorry I really cannot make it tonight my social battery is at zero. Can we do Sunday instead?'},
-      {'label': '💘 Crush DM Check', 'text': 'Hey are you free tonight? Just wondering what you are doing lol'},
-      {'label': '💼 Raise Request', 'text': 'Hey boss, I have been taking on additional team leadership and delivered strong results this quarter. I would love to discuss a compensation review.'},
+      _StudioSample('Red Flag Scanner', Icons.flag_outlined, 'My ex was totally crazy, you are the only one who gets me so don\'t let me down.'),
+      _StudioSample('Story Reply Check', Icons.photo_camera_outlined, 'They posted a late-night rooftop cocktail story with no caption.'),
+      _StudioSample('Mixed Signals Check', Icons.auto_awesome_outlined, 'Texts me all night, but takes 8 hours to reply during the day and never makes plans.'),
+      _StudioSample('Decrypt "fine."', Icons.manage_search_rounded, 'It\'s totally fine. Do whatever you want.'),
+      _StudioSample('Ghosting Revival', Icons.forum_outlined, 'Conversation died 3 weeks ago after great chemistry. Want a witty, zero-pressure text to reignite.'),
+      _StudioSample('Stop Overthinking', Icons.psychology_outlined, 'Hey sorry to bother you I know you are super busy and probably do not want to talk but if you have five minutes maybe we could call? If not totally fine no pressure!'),
+      _StudioSample('Sincere Apology', Icons.handshake_outlined, 'I lost my temper and snapped during our argument yesterday. Want a sincere, emotionally mature apology without excuses.'),
+      _StudioSample('Cancel Gracefully', Icons.event_busy_outlined, 'Hey sorry I really cannot make it tonight my social battery is at zero. Can we do Sunday instead?'),
+      _StudioSample('Crush DM Check', Icons.favorite_border_rounded, 'Hey are you free tonight? Just wondering what you are doing lol'),
+      _StudioSample('Raise Request', Icons.work_outline_rounded, 'Hey boss, I have been taking on additional team leadership and delivered strong results this quarter. I would love to discuss a compensation review.'),
     ],
     StudioTab.caption: [
-      {'label': '☕ Cozy Coffee Dump', 'text': 'Slow Sunday morning with an oat flat white, warm rain, and chapter four.'},
-      {'label': '🌅 Golden Hour Glow', 'text': 'Sunsets are proof that endings can often be beautiful too.'},
-      {'label': '💪 Gym Grind & PR', 'text': '5 AM discipline over motivation. New personal best in the books.'},
-      {'label': '✈️ Travel & Airport Dump', 'text': 'Window seat, noise-canceling headphones, and a boarding pass to somewhere new.'},
-      {'label': '👗 Streetwear Fit Check', 'text': 'Effortless monochrome aesthetic for a chilly autumn afternoon.'},
-      {'label': '🍕 Midnight Food Run', 'text': 'Good food, better company, and midnight street tacos.'},
+      _StudioSample('Cozy Coffee Dump', Icons.coffee_rounded, 'Slow Sunday morning with an oat flat white, warm rain, and chapter four.'),
+      _StudioSample('Golden Hour Glow', Icons.wb_twilight_rounded, 'Sunsets are proof that endings can often be beautiful too.'),
+      _StudioSample('Gym Grind & PR', Icons.fitness_center_rounded, '5 AM discipline over motivation. New personal best in the books.'),
+      _StudioSample('Travel & Airport Dump', Icons.flight_takeoff_rounded, 'Window seat, noise-canceling headphones, and a boarding pass to somewhere new.'),
+      _StudioSample('Streetwear Fit Check', Icons.checkroom_outlined, 'Effortless monochrome aesthetic for a chilly autumn afternoon.'),
+      _StudioSample('Midnight Food Run', Icons.restaurant_outlined, 'Good food, better company, and midnight street tacos.'),
     ],
     StudioTab.bio: [
-      {'label': '📸 Visual Storyteller', 'text': 'Visual artist & storyteller. Documenting quiet moments and urban architecture across the globe.'},
-      {'label': '💼 Tech Founder', 'text': 'Building next-gen AI tools for creators and modern thinkers. Obsessed with clean typography & coffee.'},
-      {'label': '✨ Witty & Self-Aware', 'text': 'Professional overthinker, semi-professional meme curator, full-time matcha enthusiast.'},
-      {'label': '🌿 Minimalist Vibe', 'text': 'Living simply, reading deeply, chasing golden hour light. Based in SF / NYC.'},
-      {'label': '🎧 Music & Culture', 'text': 'Curating late-night playlists, scouring vinyl bins, and finding the best hidden ramen spots.'},
+      _StudioSample('Visual Storyteller', Icons.photo_camera_outlined, 'Visual artist & storyteller. Documenting quiet moments and urban architecture across the globe.'),
+      _StudioSample('Tech Founder', Icons.work_outline_rounded, 'Building next-gen AI tools for creators and modern thinkers. Obsessed with clean typography & coffee.'),
+      _StudioSample('Witty & Self-Aware', Icons.auto_awesome_outlined, 'Professional overthinker, semi-professional meme curator, full-time matcha enthusiast.'),
+      _StudioSample('Minimalist Vibe', Icons.eco_outlined, 'Living simply, reading deeply, chasing golden hour light. Based in SF / NYC.'),
+      _StudioSample('Music & Culture', Icons.headphones_rounded, 'Curating late-night playlists, scouring vinyl bins, and finding the best hidden ramen spots.'),
     ],
   };
 
@@ -207,12 +222,12 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
       _textController.text =
           incoming.length > _maxChars ? incoming.substring(0, _maxChars) : incoming;
     } else {
-      _textController.text = _sampleChips[_activeTab]?.first['text'] ?? '';
+      _textController.text = _sampleChips[_activeTab]?.first.text ?? '';
     }
 
     if (widget.initialOption != null) {
       if (_replyTones.contains(widget.initialOption)) _replyTone = widget.initialOption!;
-      if (_vibeModes.any((m) => m['id'] == widget.initialOption)) _vibeMode = widget.initialOption!;
+      if (_vibeModes.any((m) => m.id == widget.initialOption)) _vibeMode = widget.initialOption!;
       if (_captionVibes.contains(widget.initialOption)) _captionVibe = widget.initialOption!;
       if (_bioVibes.contains(widget.initialOption)) _bioVibe = widget.initialOption!;
     }
@@ -225,10 +240,10 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
       final nextTab = StudioTab.fromId(widget.initialTabId);
       final currentText = _textController.text.trim();
       final isCurrentSampleOrEmpty = currentText.isEmpty ||
-          (_sampleChips[_activeTab]?.any((s) => s['text']!.trim() == currentText) ?? false);
+          (_sampleChips[_activeTab]?.any((s) => s.text.trim() == currentText) ?? false);
       _activeTab = nextTab;
       if (isCurrentSampleOrEmpty && widget.initialPrompt == null) {
-        _textController.text = _sampleChips[nextTab]?.first['text'] ?? '';
+        _textController.text = _sampleChips[nextTab]?.first.text ?? '';
       }
     }
     if (widget.initialPrompt != null && widget.initialPrompt != oldWidget.initialPrompt) {
@@ -239,7 +254,7 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
     }
     if (widget.initialOption != null && widget.initialOption != oldWidget.initialOption) {
       if (_replyTones.contains(widget.initialOption)) _replyTone = widget.initialOption!;
-      if (_vibeModes.any((m) => m['id'] == widget.initialOption)) _vibeMode = widget.initialOption!;
+      if (_vibeModes.any((m) => m.id == widget.initialOption)) _vibeMode = widget.initialOption!;
       if (_captionVibes.contains(widget.initialOption)) _captionVibe = widget.initialOption!;
       if (_bioVibes.contains(widget.initialOption)) _bioVibe = widget.initialOption!;
     }
@@ -255,7 +270,7 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
     if (_activeTab == tab) return;
     final currentText = _textController.text.trim();
     final isCurrentSampleOrEmpty = currentText.isEmpty ||
-        (_sampleChips[_activeTab]?.any((s) => s['text']!.trim() == currentText) ?? false);
+        (_sampleChips[_activeTab]?.any((s) => s.text.trim() == currentText) ?? false);
     final nextMax = switch (tab) {
       StudioTab.reply => 500,
       StudioTab.vibeCheck => 600,
@@ -265,7 +280,7 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
     setState(() {
       _activeTab = tab;
       if (isCurrentSampleOrEmpty) {
-        _textController.text = _sampleChips[tab]?.first['text'] ?? '';
+        _textController.text = _sampleChips[tab]?.first.text ?? '';
       } else if (_textController.text.length > nextMax) {
         _textController.text = _textController.text.substring(0, nextMax);
       }
@@ -523,12 +538,20 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
                     ),
                     child: Row(
                       children: [
-                        Icon(
-                          Icons.info_outline_rounded,
-                          size: 16,
-                          color: isDark ? AppColors.accentWarm : AppColors.primary,
+                        Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: (isDark ? AppColors.accentWarm : AppColors.primary)
+                                .withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Icon(
+                            _activeTab.icon,
+                            size: 15,
+                            color: isDark ? AppColors.accentWarm : AppColors.primary,
+                          ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             _activeTab.description,
@@ -549,13 +572,20 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
                   physics: const BouncingScrollPhysics(),
                   child: Row(
                     children: (_sampleChips[_activeTab] ?? []).map((sample) {
-                      final isSelected = _textController.text.trim() == sample['text']!.trim();
+                      final isSelected = _textController.text.trim() == sample.text.trim();
                       return Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: TactileScale(
                           child: ActionChip(
+                            avatar: Icon(
+                              sample.icon,
+                              size: 14,
+                              color: isSelected
+                                  ? (isDark ? AppColors.accentWarm : AppColors.primary)
+                                  : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                            ),
                             label: Text(
-                              sample['label']!,
+                              sample.label,
                               style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
@@ -581,7 +611,7 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
                             onPressed: () {
                               HapticFeedback.selectionClick();
                               setState(() {
-                                _textController.text = sample['text']!;
+                                _textController.text = sample.text;
                               });
                             },
                           ),
@@ -827,12 +857,13 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
         );
 
       case StudioTab.vibeCheck:
-        return _buildChipSelector<Map<String, String>>(
+        return _buildChipSelector<_VibeMode>(
           title: 'Vibe Check Mode',
           items: _vibeModes,
-          isSelectedFn: (m) => _vibeMode == m['id'],
-          labelFn: (m) => m['label']!,
-          onSelectedFn: (m) => setState(() => _vibeMode = m['id']!),
+          isSelectedFn: (m) => _vibeMode == m.id,
+          labelFn: (m) => m.label,
+          iconFn: (m) => m.icon,
+          onSelectedFn: (m) => setState(() => _vibeMode = m.id),
           isDark: isDark,
           theme: theme,
         );
@@ -866,6 +897,7 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
     required List<T> items,
     required bool Function(T item) isSelectedFn,
     required String Function(T item) labelFn,
+    IconData Function(T item)? iconFn,
     required ValueChanged<T> onSelectedFn,
     required bool isDark,
     required ThemeData theme,
@@ -886,10 +918,20 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
           runSpacing: 8,
           children: items.map((item) {
             final isSelected = isSelectedFn(item);
+            final iconData = iconFn?.call(item);
             return TactileScale(
               pressedScale: 0.94,
               child: ChoiceChip(
                 selected: isSelected,
+                avatar: iconData != null
+                    ? Icon(
+                        iconData,
+                        size: 14,
+                        color: isSelected
+                            ? (isDark ? AppColors.textPrimaryLight : Colors.white)
+                            : (isDark ? AppColors.accentWarm : AppColors.primary),
+                      )
+                    : null,
                 label: Text(labelFn(item)),
                 selectedColor: isDark ? AppColors.surfaceCardLight : AppColors.primary,
                 backgroundColor: isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight,

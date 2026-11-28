@@ -12,6 +12,7 @@ import '../../core/constants/app_typography.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/widgets/adaptive_banner_widget.dart';
 import '../../core/widgets/app_bottom_nav.dart';
+import '../../core/widgets/espresso_emblems.dart';
 import '../../core/widgets/motion_widgets.dart';
 import '../../models/challenge_model.dart';
 import '../../models/history_item.dart';
@@ -231,7 +232,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             if (verified) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('🎉 +3 Bonus AI Credits unlocked!'),
+                  content: Text('+3 Bonus AI Credits unlocked!'),
                   backgroundColor: AppColors.success,
                   behavior: SnackBarBehavior.floating,
                 ),
@@ -410,9 +411,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      const Text('🔥',
-                                          style: TextStyle(fontSize: 14)),
-                                      const SizedBox(width: 3),
+                                      const EspressoFlameBadge(size: 14),
+                                      const SizedBox(width: 4),
                                       Text(
                                         '${streak.currentStreak}',
                                         style: TextStyle(
@@ -818,7 +818,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         subtitle: 'Smart responses',
                         icon: Icons.chat_bubble_outline_rounded,
                         color: AppColors.primary,
-                        badgeText: '🔥 HOT',
+                        badgeIcon: Icons.local_fire_department_rounded,
+                        badgeText: 'HOT',
                         route: '/studio?tab=reply',
                       ),
                     ),
@@ -830,7 +831,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         subtitle: 'Roast & rating',
                         icon: Icons.local_fire_department_outlined,
                         color: AppColors.emberOrange,
-                        badgeText: '⚡ VIRAL',
+                        badgeIcon: Icons.bolt_rounded,
+                        badgeText: 'VIRAL',
                         route: '/studio?tab=vibe_check',
                       ),
                     ),
@@ -846,7 +848,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         subtitle: 'Reels & Hashtags',
                         icon: Icons.auto_awesome_rounded,
                         color: AppColors.accent,
-                        badgeText: '✨ TREND',
+                        badgeIcon: Icons.trending_up_rounded,
+                        badgeText: 'TREND',
                         route: '/studio?tab=caption',
                       ),
                     ),
@@ -858,7 +861,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         subtitle: 'Bios & handles',
                         icon: Icons.badge_outlined,
                         color: AppColors.sageGreen,
-                        badgeText: '🌿 FRESH',
+                        badgeIcon: Icons.eco_outlined,
+                        badgeText: 'FRESH',
                         route: '/studio?tab=bio',
                       ),
                     ),
@@ -872,7 +876,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       'Design high-res quote & meme cards locally without cloud API',
                   icon: Icons.brush_outlined,
                   color: AppColors.accentPink,
-                  badgeText: '🎨 100% OFFLINE',
+                  badgeIcon: Icons.offline_bolt_outlined,
+                  badgeText: '100% OFFLINE',
                   route: '/card-maker',
                   isWide: true,
                 ),
@@ -884,7 +889,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       'Take the 60s quiz, discover your texting archetype & get your custom Aura card',
                   icon: Icons.radar_rounded,
                   color: const Color(0xFFE28743),
-                  badgeText: '✨ NEW VIRAL',
+                  badgeIcon: Icons.radar_rounded,
+                  badgeText: 'NEW VIRAL',
                   route: '/aura-radar',
                   isWide: true,
                 ),
@@ -928,7 +934,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   builder: (context) {
                     final allShortcuts = [
                       _buildQuickShortcut(
-                        icon: '🚩',
+                        icon: Icons.flag_outlined,
                         label: 'Flag Scanner',
                         onTap: () => _openStudioShortcut(
                           tab: 'vibe_check',
@@ -937,7 +943,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
                       _buildQuickShortcut(
-                        icon: '📸',
+                        icon: Icons.photo_camera_outlined,
                         label: 'Story Reply',
                         onTap: () => _openStudioShortcut(
                           tab: 'vibe_check',
@@ -946,7 +952,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
                       _buildQuickShortcut(
-                        icon: '✨',
+                        icon: Icons.auto_awesome_outlined,
                         label: 'Chemistry Match',
                         onTap: () => _openStudioShortcut(
                           tab: 'vibe_check',
@@ -955,7 +961,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
                       _buildQuickShortcut(
-                        icon: '🧟',
+                        icon: Icons.forum_outlined,
                         label: 'Ghosting Revival',
                         onTap: () => _openStudioShortcut(
                           tab: 'vibe_check',
@@ -964,7 +970,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
                       _buildQuickShortcut(
-                        icon: '🧠',
+                        icon: Icons.psychology_outlined,
                         label: 'Overthinking Fix',
                         onTap: () => _openStudioShortcut(
                           tab: 'vibe_check',
@@ -973,7 +979,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
                       _buildQuickShortcut(
-                        icon: '🎯',
+                        icon: Icons.track_changes_rounded,
                         label: 'Dating Opener',
                         onTap: () => _openStudioShortcut(
                           tab: 'reply',
@@ -982,7 +988,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
                       _buildQuickShortcut(
-                        icon: '🕶️',
+                        icon: Icons.spa_outlined,
                         label: 'Unbothered',
                         onTap: () => _openStudioShortcut(
                           tab: 'reply',
@@ -991,7 +997,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
                       _buildQuickShortcut(
-                        icon: '🤝',
+                        icon: Icons.handshake_outlined,
                         label: 'Conflict Defuser',
                         onTap: () => _openStudioShortcut(
                           tab: 'vibe_check',
@@ -1000,7 +1006,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
                       _buildQuickShortcut(
-                        icon: '⚡',
+                        icon: Icons.bolt_rounded,
                         label: 'Magnetic Rizz',
                         onTap: () => _openStudioShortcut(
                           tab: 'reply',
@@ -1009,7 +1015,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
                       _buildQuickShortcut(
-                        icon: '🕵️',
+                        icon: Icons.manage_search_rounded,
                         label: 'Text Decrypter',
                         onTap: () => _openStudioShortcut(
                           tab: 'vibe_check',
@@ -1018,7 +1024,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
                       _buildQuickShortcut(
-                        icon: '🏃',
+                        icon: Icons.event_busy_outlined,
                         label: 'Cancel Plans',
                         onTap: () => _openStudioShortcut(
                           tab: 'vibe_check',
@@ -1027,7 +1033,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
                       _buildQuickShortcut(
-                        icon: '🔥',
+                        icon: Icons.local_fire_department_rounded,
                         label: 'Savage Roast',
                         onTap: () => _openStudioShortcut(
                           tab: 'vibe_check',
@@ -1036,7 +1042,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
                       _buildQuickShortcut(
-                        icon: '💬',
+                        icon: Icons.chat_bubble_outline_rounded,
                         label: 'Funny Reply',
                         onTap: () => _openStudioShortcut(
                           tab: 'reply',
@@ -1045,7 +1051,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
                       _buildQuickShortcut(
-                        icon: '💘',
+                        icon: Icons.favorite_border_rounded,
                         label: 'Flirty Text',
                         onTap: () => _openStudioShortcut(
                           tab: 'reply',
@@ -1054,7 +1060,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
                       _buildQuickShortcut(
-                        icon: '✨',
+                        icon: Icons.movie_creation_outlined,
                         label: 'Reel Hook',
                         onTap: () => _openStudioShortcut(
                           tab: 'caption',
@@ -1063,12 +1069,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
                       _buildQuickShortcut(
-                        icon: '🎨',
+                        icon: Icons.palette_outlined,
                         label: 'Meme Card',
                         onTap: () => context.push('/card-maker'),
                       ),
                       _buildQuickShortcut(
-                        icon: '👤',
+                        icon: Icons.person_outline_rounded,
                         label: 'Aesthetic Bio',
                         onTap: () => _openStudioShortcut(
                           tab: 'bio',
@@ -1077,7 +1083,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
                       _buildQuickShortcut(
-                        icon: '💼',
+                        icon: Icons.work_outline_rounded,
                         label: 'Boss Mode',
                         onTap: () => _openStudioShortcut(
                           tab: 'vibe_check',
@@ -1294,7 +1300,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                     child: Row(
                       children: [
-                        const Text('🎁', style: TextStyle(fontSize: 22)),
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: AppColors.primary.withValues(alpha: 0.28),
+                            ),
+                          ),
+                          child: Icon(
+                            Icons.card_giftcard_rounded,
+                            size: 20,
+                            color: isDark ? AppColors.accentWarm : AppColors.primary,
+                          ),
+                        ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(
@@ -1372,9 +1393,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 color: AppColors.warning.withValues(alpha: 0.16),
                                 shape: BoxShape.circle,
                               ),
-                              child: Text(
-                                streak.level >= 5 ? '👑' : streak.level >= 3 ? '⭐' : '⚡',
-                                style: const TextStyle(fontSize: 20),
+                              child: EspressoRankEmblem(
+                                level: streak.level,
+                                size: 22,
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -1432,8 +1453,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           children: [
                             Row(
                               children: [
-                                const Text('🔥', style: TextStyle(fontSize: 15)),
-                                const SizedBox(width: 5),
+                                const EspressoFlameBadge(size: 16),
+                                const SizedBox(width: 6),
                                 Text(
                                   '${streak.currentStreak}-Day Active Streak',
                                   style: TextStyle(
@@ -1457,9 +1478,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                       SnackBar(
                                         content: Text(
                                           awardedXp > 0
-                                              ? '🎉 Daily Streak checked in! +$awardedXp XP awarded!'
+                                              ? 'Daily Streak checked in! +$awardedXp XP awarded.'
                                               : awardedXp == 0
-                                                  ? '✓ Already checked in today!'
+                                                  ? 'Already checked in today.'
                                                   : 'Could not sync check-in right now. Please try again.',
                                         ),
                                         backgroundColor: awardedXp >= 0 ? AppColors.success : AppColors.error,
@@ -1774,6 +1795,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     required IconData icon,
     required Color color,
     required String route,
+    IconData? badgeIcon,
     String? badgeText,
     Color? badgeColor,
     bool isWide = false,
@@ -1834,14 +1856,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         width: 1,
                       ),
                     ),
-                    child: Text(
-                      badgeText,
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.3,
-                        color: isDark ? AppColors.accentWarm : AppColors.primary,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (badgeIcon != null) ...[
+                          Icon(
+                            badgeIcon,
+                            size: 11,
+                            color: isDark ? AppColors.accentWarm : AppColors.primary,
+                          ),
+                          const SizedBox(width: 4),
+                        ],
+                        Text(
+                          badgeText,
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.3,
+                            color: isDark ? AppColors.accentWarm : AppColors.primary,
+                          ),
+                        ),
+                      ],
                     ),
                   )
                 else
@@ -1891,32 +1926,40 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Widget _buildQuickShortcut({
-    required String icon,
+    required IconData icon,
     required String label,
     required VoidCallback onTap,
   }) {
     return Builder(
       builder: (context) {
         final isDark = Theme.of(context).brightness == Brightness.dark;
+        final iconColor = isDark ? AppColors.accentWarm : AppColors.primary;
         return TactileScale(
           child: InkWell(
             onTap: () {
               HapticFeedback.selectionClick();
               onTap();
             },
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(14),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
               decoration: BoxDecoration(
                 color: isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(icon, style: const TextStyle(fontSize: 16)),
-                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: iconColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: Icon(icon, size: 13, color: iconColor),
+                  ),
+                  const SizedBox(width: 7),
                   Text(
                     label,
                     style: TextStyle(

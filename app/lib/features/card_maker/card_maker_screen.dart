@@ -171,7 +171,7 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('✨ Shuffled: ${prompt['category']} style loaded!'),
+        content: Text('Shuffled: ${prompt['category']} style loaded'),
         duration: const Duration(seconds: 1),
         behavior: SnackBarBehavior.floating,
       ),
@@ -689,9 +689,16 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
               ),
             ),
             if (!isPro)
-              const Text(
-                '👑 Pro unlocked templates',
-                style: TextStyle(fontSize: 11, color: AppColors.accent),
+              const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.workspace_premium_rounded, size: 13, color: AppColors.accent),
+                  SizedBox(width: 4),
+                  Text(
+                    'Pro unlocked templates',
+                    style: TextStyle(fontSize: 11, color: AppColors.accent, fontWeight: FontWeight.w600),
+                  ),
+                ],
               ),
           ],
         ),

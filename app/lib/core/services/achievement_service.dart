@@ -5,6 +5,7 @@ import '../../models/achievement_model.dart';
 import '../constants/app_colors.dart';
 import '../storage/preferences_service.dart';
 import '../providers/app_providers.dart';
+import '../widgets/espresso_emblems.dart';
 import '../../features/streaks/providers/streak_provider.dart';
 
 class AchievementService {
@@ -30,7 +31,7 @@ class AchievementService {
         id: 'first_spark',
         title: 'First Spark',
         description: 'Generate your first social reply, caption or bio with AI.',
-        icon: '⚡',
+        icon: 'first_spark',
         xpReward: 50,
         bonusCredits: 0,
         category: 'Creation',
@@ -42,7 +43,7 @@ class AchievementService {
         id: 'tone_master',
         title: 'Tone Master',
         description: 'Experiment across 3 different conversation tones.',
-        icon: '🎭',
+        icon: 'tone_master',
         xpReward: 75,
         bonusCredits: 0,
         category: 'Exploration',
@@ -54,7 +55,7 @@ class AchievementService {
         id: 'polyglot',
         title: 'Multilingual Voice',
         description: 'Create content in 2 or more languages (Hindi, Hinglish, Gujarati).',
-        icon: '🌐',
+        icon: 'polyglot',
         xpReward: 100,
         bonusCredits: 0,
         category: 'Exploration',
@@ -66,7 +67,7 @@ class AchievementService {
         id: 'card_artisan',
         title: 'Card Artisan',
         description: 'Design, render and export your first shareable quote card.',
-        icon: '🎨',
+        icon: 'card_artisan',
         xpReward: 80,
         bonusCredits: 0,
         category: 'Creation',
@@ -78,7 +79,7 @@ class AchievementService {
         id: 'challenge_solver',
         title: 'Challenge Champion',
         description: 'Complete a Daily Creative Challenge prompt.',
-        icon: '🎯',
+        icon: 'challenge_solver',
         xpReward: 120,
         bonusCredits: 0,
         category: 'Daily',
@@ -90,7 +91,7 @@ class AchievementService {
         id: 'streak_warrior',
         title: '3-Day Spark',
         description: 'Maintain a 3-day continuous daily creative streak.',
-        icon: '🥉',
+        icon: 'streak_warrior',
         xpReward: 100,
         bonusCredits: 0,
         category: 'Streaks',
@@ -102,7 +103,7 @@ class AchievementService {
         id: 'streak_champion',
         title: '7-Day Blaze',
         description: 'Maintain a 7-day continuous daily creative streak.',
-        icon: '🥈',
+        icon: 'streak_champion',
         xpReward: 250,
         bonusCredits: 0,
         category: 'Streaks',
@@ -114,7 +115,7 @@ class AchievementService {
         id: 'vip_creator',
         title: 'VIP Creator',
         description: 'Upgrade to VibeKit Pro or Lifetime VIP status.',
-        icon: '👑',
+        icon: 'vip_creator',
         xpReward: 500,
         bonusCredits: 0,
         category: 'Status',
@@ -158,7 +159,11 @@ class AchievementService {
           SnackBar(
             content: Row(
               children: [
-                Text(ach.icon, style: const TextStyle(fontSize: 22)),
+                EspressoAchievementEmblem(
+                  badgeKey: ach.icon,
+                  unlocked: true,
+                  size: 34,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

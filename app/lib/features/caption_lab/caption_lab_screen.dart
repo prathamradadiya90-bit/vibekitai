@@ -221,11 +221,31 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
     final genState = ref.watch(captionGenerationProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final quickScenarios = [
-      {'prompt': 'Sunday morning aesthetic coffee dump with books and quiet vibes', 'vibe': 'Aesthetic', 'label': '☕ Sunday Cafe'},
-      {'prompt': 'Goa beach trip with best friends, sunset cocktails and road trip', 'vibe': 'Trendy', 'label': '✈️ Goa Trip'},
-      {'prompt': 'Monday morning gym workout, building discipline and personal bests', 'vibe': 'Confident', 'label': '💪 Gym Grind'},
-      {'prompt': 'Golden hour sunset selfie with minimal vibes', 'vibe': 'Witty', 'label': '🌅 Golden Hour'},
+    final List<Map<String, dynamic>> quickScenarios = [
+      {
+        'prompt': 'Sunday morning aesthetic coffee dump with books and quiet vibes',
+        'vibe': 'Aesthetic',
+        'label': 'Sunday Cafe',
+        'icon': Icons.coffee_rounded,
+      },
+      {
+        'prompt': 'Goa beach trip with best friends, sunset cocktails and road trip',
+        'vibe': 'Trendy',
+        'label': 'Goa Trip',
+        'icon': Icons.flight_takeoff_rounded,
+      },
+      {
+        'prompt': 'Monday morning gym workout, building discipline and personal bests',
+        'vibe': 'Confident',
+        'label': 'Gym Grind',
+        'icon': Icons.fitness_center_rounded,
+      },
+      {
+        'prompt': 'Golden hour sunset selfie with minimal vibes',
+        'vibe': 'Witty',
+        'label': 'Golden Hour',
+        'icon': Icons.wb_twilight_rounded,
+      },
     ];
 
     return Scaffold(
@@ -312,8 +332,8 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
                       onTap: () {
                         HapticFeedback.selectionClick();
                         setState(() {
-                          _topicController.text = sc['prompt']!;
-                          _selectedTone = sc['vibe']!;
+                          _topicController.text = sc['prompt'] as String;
+                          _selectedTone = sc['vibe'] as String;
                         });
                       },
                       borderRadius: BorderRadius.circular(16),
@@ -328,13 +348,24 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
                             color: isDark ? AppColors.borderDark : AppColors.borderLight,
                           ),
                         ),
-                        child: Text(
-                          sc['label']!,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: isDark ? AppColors.accentWarm : AppColors.primary,
-                          ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              sc['icon'] as IconData,
+                              size: 12,
+                              color: isDark ? AppColors.accentWarm : AppColors.primary,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              sc['label'] as String,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: isDark ? AppColors.accentWarm : AppColors.primary,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),

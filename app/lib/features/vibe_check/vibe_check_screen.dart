@@ -12,6 +12,7 @@ import '../../core/constants/app_typography.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/widgets/app_bottom_nav.dart';
 import '../../core/widgets/error_view.dart';
+import '../../core/widgets/espresso_emblems.dart';
 import '../../core/widgets/loading_shimmer.dart';
 import '../../core/widgets/motion_widgets.dart';
 import '../../core/widgets/primary_button.dart';
@@ -82,11 +83,11 @@ class _VibeCheckScreenState extends ConsumerState<VibeCheckScreen> {
   String _selectedMode = 'roast';
   String _selectedLanguage = 'English';
 
-  static const List<Map<String, String>> _modes = [
-    {'id': 'roast', 'label': '🔥 Roast Me', 'desc': 'Brutally honest feedback'},
-    {'id': 'polish', 'label': '✨ Vibe Polish', 'desc': 'Make it warm & charismatic'},
-    {'id': 'dating', 'label': '💘 Date Doctor', 'desc': 'Flirty, playful, zero cringe'},
-    {'id': 'work', 'label': '💼 Boss Mode', 'desc': 'Assertive & professional'},
+  static const List<Map<String, dynamic>> _modes = [
+    {'id': 'roast', 'label': 'Roast Me', 'desc': 'Brutally honest feedback', 'icon': Icons.local_fire_department_rounded},
+    {'id': 'polish', 'label': 'Vibe Polish', 'desc': 'Make it warm & charismatic', 'icon': Icons.auto_awesome_rounded},
+    {'id': 'dating', 'label': 'Date Doctor', 'desc': 'Flirty, playful, zero cringe', 'icon': Icons.favorite_outline_rounded},
+    {'id': 'work', 'label': 'Boss Mode', 'desc': 'Assertive & professional', 'icon': Icons.work_outline_rounded},
   ];
 
   static const List<String> _languages = [
@@ -96,45 +97,55 @@ class _VibeCheckScreenState extends ConsumerState<VibeCheckScreen> {
     'Gujarati',
   ];
 
-  static const List<Map<String, String>> _sampleDrafts = [
+  static const List<Map<String, dynamic>> _sampleDrafts = [
     {
-      'label': '🚩 Red Flag Scanner',
+      'label': 'Red Flag Scanner',
+      'icon': Icons.flag_outlined,
       'text': 'My ex was totally crazy, you are the only one who gets me so don\'t let me down.',
     },
     {
-      'label': '📸 Story Reply Check',
+      'label': 'Story Reply Check',
+      'icon': Icons.photo_camera_outlined,
       'text': 'They posted a late-night rooftop cocktail story with no caption.',
     },
     {
-      'label': '✨ Mixed Signals Check',
+      'label': 'Mixed Signals Check',
+      'icon': Icons.auto_awesome_outlined,
       'text': 'Texts me all night, but takes 8 hours to reply during the day and never makes plans.',
     },
     {
-      'label': '🕵️ Decrypt "fine."',
+      'label': 'Decrypt "fine."',
+      'icon': Icons.manage_search_rounded,
       'text': 'It\'s totally fine. Do whatever you want.',
     },
     {
-      'label': '🧟 Ghosting Revival',
+      'label': 'Ghosting Revival',
+      'icon': Icons.forum_outlined,
       'text': 'Conversation died 3 weeks ago after great chemistry. Want a witty, zero-pressure text to reignite.',
     },
     {
-      'label': '🧠 Stop Overthinking',
+      'label': 'Stop Overthinking',
+      'icon': Icons.psychology_outlined,
       'text': 'Hey sorry to bother you I know you are super busy and probably do not want to talk but if you have five minutes maybe we could call? If not totally fine no pressure!',
     },
     {
-      'label': '💘 Crush DM',
+      'label': 'Crush DM',
+      'icon': Icons.favorite_border_rounded,
       'text': 'Hey are you free tonight? Just wondering what you are doing lol',
     },
     {
-      'label': '💼 Raise Request',
+      'label': 'Raise Request',
+      'icon': Icons.work_outline_rounded,
       'text': 'Hey boss, I have been taking on additional team leadership and delivered strong results this quarter. I would love to discuss a compensation review.',
     },
     {
-      'label': '🏃 Cancel Gracefully',
+      'label': 'Cancel Gracefully',
+      'icon': Icons.event_busy_outlined,
       'text': 'Hey sorry I really cannot make it tonight my social battery is at zero. Can we do Sunday instead?',
     },
     {
-      'label': '🤝 Sincere Apology',
+      'label': 'Sincere Apology',
+      'icon': Icons.handshake_outlined,
       'text': 'I lost my temper and snapped during our argument yesterday. Want a sincere, emotionally mature apology without excuses.',
     },
   ];
@@ -144,7 +155,7 @@ class _VibeCheckScreenState extends ConsumerState<VibeCheckScreen> {
     super.initState();
     _textController.text = (widget.initialText != null && widget.initialText!.isNotEmpty)
         ? widget.initialText!
-        : _sampleDrafts.first['text']!;
+        : _sampleDrafts.first['text'] as String;
     final savedLang = ref.read(languageProvider);
     if (_languages.contains(savedLang)) {
       _selectedLanguage = savedLang;
@@ -300,7 +311,10 @@ class _VibeCheckScreenState extends ConsumerState<VibeCheckScreen> {
                           color: AppColors.primary.withValues(alpha: 0.12),
                           shape: BoxShape.circle,
                         ),
-                        child: const Text('🎯', style: TextStyle(fontSize: 22)),
+                        child: const EspressoTargetEmblem(
+                          size: 24,
+                          color: AppColors.primary,
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -351,12 +365,22 @@ class _VibeCheckScreenState extends ConsumerState<VibeCheckScreen> {
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: _sampleDrafts.map((sample) {
-                      final isSelected = _textController.text.trim() == sample['text']!.trim();
+                      final sampleText = sample['text'] as String;
+                      final sampleLabel = sample['label'] as String;
+                      final sampleIcon = sample['icon'] as IconData;
+                      final isSelected = _textController.text.trim() == sampleText.trim();
                       return Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: ActionChip(
+                          avatar: Icon(
+                            sampleIcon,
+                            size: 14,
+                            color: isSelected
+                                ? (isDark ? AppColors.accentWarm : AppColors.primary)
+                                : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                          ),
                           label: Text(
-                            sample['label']!,
+                            sampleLabel,
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
@@ -382,7 +406,7 @@ class _VibeCheckScreenState extends ConsumerState<VibeCheckScreen> {
                           onPressed: () {
                             HapticFeedback.selectionClick();
                             setState(() {
-                              _textController.text = sample['text']!;
+                              _textController.text = sampleText;
                             });
                           },
                         ),
@@ -467,10 +491,20 @@ class _VibeCheckScreenState extends ConsumerState<VibeCheckScreen> {
                   spacing: 8,
                   runSpacing: 8,
                   children: _modes.map((mode) {
-                    final isSelected = _selectedMode == mode['id'];
+                    final modeId = mode['id'] as String;
+                    final modeLabel = mode['label'] as String;
+                    final modeIcon = mode['icon'] as IconData;
+                    final isSelected = _selectedMode == modeId;
                     return ChoiceChip(
                       selected: isSelected,
-                      label: Text(mode['label']!),
+                      avatar: Icon(
+                        modeIcon,
+                        size: 15,
+                        color: isSelected
+                            ? (isDark ? AppColors.textPrimaryLight : Colors.white)
+                            : (isDark ? AppColors.accentWarm : AppColors.primary),
+                      ),
+                      label: Text(modeLabel),
                       selectedColor: isDark ? AppColors.surfaceCardLight : AppColors.primary,
                       backgroundColor: isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight,
                       labelStyle: TextStyle(
@@ -489,7 +523,7 @@ class _VibeCheckScreenState extends ConsumerState<VibeCheckScreen> {
                       ),
                       onSelected: (val) {
                         if (val) {
-                          setState(() => _selectedMode = mode['id']!);
+                          setState(() => _selectedMode = modeId);
                         }
                       },
                     );

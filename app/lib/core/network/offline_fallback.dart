@@ -10,7 +10,7 @@ class OfflineFallback {
   static const Map<String, Map<String, List<String>>> _localizedReplies = {
     'gujarati': {
       'funny': [
-        'જમવાનું હોય તો પાક્કું આવું છું, મારી પ્રાથમિકતા ક્લિયર છે 😄',
+        'જમવાનું હોય તો પાક્કું આવું છું, મારી પ્રાથમિકતા ક્લિયર છે',
         'મારો પલંગ મને છોડવા તૈયાર નથી, પણ તારા માટે વિચારી શકું',
         'ચંપલ પહેરું જ છું, બસ આવી ગયો સમજ',
       ],
@@ -20,17 +20,17 @@ class OfflineFallback {
         'કામ પતાવીને તરત મેસેજ કરું છું!',
       ],
       'flirty': [
-        'તું હોઈશ તો ચોક્કસ આવીશ 😉',
+        'તું હોઈશ તો ચોક્કસ આવીશ',
         'પહેલાં કહે, મારા માટે ખાસ જગ્યા રાખી છે ને?',
         'તેં આટલા પ્રેમથી પૂછ્યું છે તો ના કેમ પાડું',
       ],
       'rizz': [
-        'તારો મેસેજ જોઈને આખો દિવસ બની ગયો ✨',
+        'તારો મેસેજ જોઈને આખો દિવસ બની ગયો',
         'કોફી મારી તરફથી, જો તારું પ્લેલિસ્ટ સારું નીકળે તો',
         'તને મેસેજ કરવાનું બહાનું જ શોધતો હતો',
       ],
       'savage': [
-        'જેટલી વારમાં રિપ્લાય આવ્યો એટલી વારમાં તો મોસમ બદલાઈ જાય 👀',
+        'જેટલી વારમાં રિપ્લાય આવ્યો એટલી વારમાં તો મોસમ બદલાઈ જાય',
         'બસ તમારી જ એનર્જી મેચ કરું છું',
         'કીબોર્ડમાં બીજા અક્ષરો પણ છે, ક્યારેક ટ્રાય કરજો',
       ],
@@ -72,7 +72,7 @@ class OfflineFallback {
     },
     'hindi': {
       'funny': [
-        'खाना है तो पक्का आ रहा हूँ, अपनी प्राथमिकता साफ है 😄',
+        'खाना है तो पक्का आ रहा हूँ, अपनी प्राथमिकता साफ है',
         'मेरा बिस्तर मुझे छोड़ने को तैयार नहीं, पर सोचते हैं',
         'बस चप्पल पहन रहा हूँ, आ गया समझो',
       ],
@@ -82,17 +82,17 @@ class OfflineFallback {
         'बस काम निपटाकर अभी बताता हूँ!',
       ],
       'flirty': [
-        'तुम रहोगी तो ज़रूर आऊँगा 😉',
+        'तुम रहोगी तो ज़रूर आऊँगा',
         'पहले बताओ, मेरे लिए जगह रखी है ना?',
         'तुमने पूछा है तो मना कैसे करूँ',
       ],
       'rizz': [
-        'इतनी अच्छी वाइब के बाद कॉफ़ी तो बनती है ✨',
+        'इतनी अच्छी वाइब के बाद कॉफ़ी तो बनती है',
         'तुम्हें टेक्स्ट करने का बस बहाना ढूँढ रहा था',
         'अगर प्लेलिस्ट अच्छी निकली तो अगली ट्रीट मेरी तरफ से',
       ],
       'savage': [
-        'जितनी देर में रिप्लाई आया उतनी देर में मौसम बदल गया 👀',
+        'जितनी देर में रिप्लाई आया उतनी देर में मौसम बदल गया',
         'बस आपकी ही एनर्जी मैच कर रहा हूँ',
         'कीबोर्ड में और भी शब्द होते हैं, कभी इस्तेमाल कीजिए',
       ],
@@ -134,7 +134,7 @@ class OfflineFallback {
     },
     'hinglish': {
       'funny': [
-        'Bhai khana hai toh pakka aa raha hoon 😄',
+        'Bhai khana hai toh pakka aa raha hoon',
         'Mera bed mujhe jaane nahi de raha yaar, dekhte hain',
         'Bas chappal pehen raha hoon, aa gaya samjho',
       ],
@@ -144,18 +144,18 @@ class OfflineFallback {
         'Done hai, time aur location bhej do!',
       ],
       'flirty': [
-        'Aapne bulaya aur hum na aaye, aisa ho sakta hai kya? 😉',
+        'Aapne bulaya aur hum na aaye, aisa ho sakta hai kya?',
         'Sirf tab jab saari attention mujhe milegi',
         'Itna sweet message karoge toh mana kaise karun',
       ],
       'rizz': [
-        'Subah subah itna distract karne ka fine lagega ✨',
+        'Subah subah itna distract karne ka fine lagega',
         'Coffee meri taraf se agar playlist achhi nikli toh',
         'Bas tumhe text karne ka bahana dhoondh raha tha',
       ],
       'savage': [
         'Seen pe chhodna hi mera jawab tha, par theek hai',
-        'Energy match kar raha hoon bas 👀',
+        'Energy match kar raha hoon bas',
         'Keyboard mein aur bhi letters hain, kabhi try karna',
       ],
       'unbothered': [
@@ -231,13 +231,13 @@ class OfflineFallback {
         ];
       } else if (tone.contains('flirt')) {
         pool = [
-          "Only if you promise to make it worth my while 😉",
+          "Only if you promise to make it worth my while",
           "I was hoping you'd ask. What did you have in mind?",
           "Depends, are you saving me the seat next to you?"
         ];
       } else if (tone.contains('rizz')) {
         pool = [
-          "You owe me a coffee for distracting me all morning ✨",
+          "You owe me a coffee for distracting me all morning",
           "If you're looking for signs from the universe, this text is one.",
           "Say less — name the place and I'll match your energy."
         ];
@@ -313,7 +313,7 @@ class OfflineFallback {
       return CaptionResponse(
         captions: [
           'પ્લાન કંઈક બીજો હતો, થયું કંઈક બીજું — અને એ જ બેસ્ટ હતું ($topic).',
-          'નાની પળો, મોટી યાદો. આ દિવસ સાચવી રાખવા જેવો છે ✨',
+          'નાની પળો, મોટી યાદો. આ દિવસ સાચવી રાખવા જેવો છે.',
           'શબ્દો ઓછા અને લાગણી વધારે — ${request.tone} મૂડ.',
         ],
         hooks: [
@@ -333,7 +333,7 @@ class OfflineFallback {
       return CaptionResponse(
         captions: [
           'Plan kuch aur tha, ho kuch aur gaya — aur honestly better hi nikla ($topic).',
-          'Chhoti si khushi, bada sukoon. Ye din yaad rakhna hai ✨',
+          'Chhoti si khushi, bada sukoon. Ye din yaad rakhna hai.',
           'Kam shabd, full ${request.tone} vibe.',
         ],
         hooks: [
@@ -353,7 +353,7 @@ class OfflineFallback {
       return CaptionResponse(
         captions: [
           'योजना कुछ और थी, हुआ कुछ और — और सच कहूँ तो यही सबसे अच्छा रहा ($topic)।',
-          'छोटी-सी खुशी, बड़ा सुकून। यह पल संजोकर रखने लायक है ✨',
+          'छोटी-सी खुशी, बड़ा सुकून। यह पल संजोकर रखने लायक है।',
           'कम शब्द, ज़्यादा अहसास — ${request.tone} अंदाज़।',
         ],
         hooks: [
@@ -417,19 +417,19 @@ class OfflineFallback {
     List<String> bios;
     if (lang.contains('gujarat')) {
       bios = [
-        '$safeTopic • ${request.vibe} અંદાજ અને દરરોજ કંઈક નવું ✨',
+        '$safeTopic • ${request.vibe} અંદાજ અને દરરોજ કંઈક નવું',
         'સપનાં મોટાં, વાતો ઓછી અને ${request.platform} પર મસ્ત વાઇબ્સ.',
         'થોડી કોફી, ઘણી ક્રિએટિવિટી — $safeTopic મારી ઓળખ.',
       ];
     } else if (lang.contains('hinglish')) {
       bios = [
-        '$safeTopic • ${request.vibe} mindset & good energy only ✨',
+        '$safeTopic • ${request.vibe} mindset & good energy only',
         'Bade sapne, simple life, aur ${request.platform} par daily creativity.',
         'Part-time overthinker, full-time $safeTopic enthusiast.',
       ];
     } else if (lang.contains('hindi')) {
       bios = [
-        '$safeTopic • ${request.vibe} सोच और सकारात्मक ऊर्जा ✨',
+        '$safeTopic • ${request.vibe} सोच और सकारात्मक ऊर्जा',
         'बड़े सपने, सरल अंदाज़ और ${request.platform} पर हर दिन कुछ नया।',
         'कम शब्द, गहरा असर — $safeTopic के साथ सफ़र।',
       ];
@@ -464,7 +464,7 @@ class OfflineFallback {
     if (lang.contains('gujarat')) {
       return VibeCheckResponse(
         score: mode == 'roast' ? 54 : 84,
-        title: mode == 'flags' ? '🚩 સિગ્નલ ચેક' : 'સ્પષ્ટ અને કોન્ફિડન્ટ',
+        title: mode == 'flags' ? 'સિગ્નલ ચેક' : 'સ્પષ્ટ અને કોન્ફિડન્ટ',
         verdict:
             'આ મેસેજમાં ઇરાદો સ્પષ્ટ છે, પરંતુ વધારે ઓવરથિંકિંગ ટાળીને ટૂંકો અને કુલ અંદાજ રાખશો તો વધુ અસરકારક લાગશે.',
         tags: ['#Direct', '#CalmVibe', '#Natural'],
@@ -480,7 +480,7 @@ class OfflineFallback {
     if (lang.contains('hinglish')) {
       return VibeCheckResponse(
         score: mode == 'roast' ? 54 : 84,
-        title: mode == 'flags' ? '🚩 Signal Check' : 'Clear & Confident',
+        title: mode == 'flags' ? 'Signal Check' : 'Clear & Confident',
         verdict:
             'Intent sahi hai, bas thoda overthinking kam karke short aur relaxed rakhoge toh reply ka chance kaafi badh jayega.',
         tags: ['#Direct', '#LowPressure', '#Natural'],
@@ -496,7 +496,7 @@ class OfflineFallback {
     if (lang.contains('hindi')) {
       return VibeCheckResponse(
         score: mode == 'roast' ? 54 : 84,
-        title: mode == 'flags' ? '🚩 संकेत जांच' : 'स्पष्ट और आत्मविश्वासी',
+        title: mode == 'flags' ? 'संकेत जांच' : 'स्पष्ट और आत्मविश्वासी',
         verdict:
             'मैसेज का भाव अच्छा है, लेकिन इसे थोड़ा छोटा और सहज रखने से आपका आत्मविश्वास और बेहतर दिखेगा।',
         tags: ['#स्पष्ट', '#सहज', '#संतुलित'],
@@ -511,7 +511,7 @@ class OfflineFallback {
 
     return VibeCheckResponse(
       score: mode == 'roast' ? 52 : 84,
-      title: mode == 'flags' ? '🚩 Signal Check' : 'Clear & Confident',
+      title: mode == 'flags' ? 'Signal Check' : 'Clear & Confident',
       verdict:
           "Solid baseline energy with direct intent. Trimming unnecessary hesitation makes this land with effortless main-character confidence.",
       tags: ["#Direct", "#LowPressure", "#Natural"],

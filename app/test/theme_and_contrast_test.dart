@@ -218,8 +218,8 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('AI Studio'), findsOneWidget);
-        expect(find.text('💬 Reply'), findsOneWidget);
-        expect(find.text('🔥 Vibe Check'), findsOneWidget);
+        expect(find.text('Reply'), findsOneWidget);
+        expect(find.text('Vibe Check'), findsOneWidget);
       }
     });
 

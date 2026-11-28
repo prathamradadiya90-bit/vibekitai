@@ -7,6 +7,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_durations.dart';
 import '../../../core/constants/app_typography.dart';
 import '../../../core/services/achievement_service.dart';
+import '../../../core/widgets/espresso_emblems.dart';
 import '../../../core/widgets/motion_widgets.dart';
 import '../../streaks/providers/streak_provider.dart';
 
@@ -54,8 +55,6 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
     final cardBgUnlocked = isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceCardLight;
     final cardBgLocked = isDark ? AppColors.surfaceDark : const Color(0xFFF3ECE1);
     final borderLocked = isDark ? Colors.white.withOpacity(0.06) : AppColors.borderLight;
-    final iconCircleLocked = isDark ? Colors.white.withOpacity(0.04) : const Color(0xFFE8DFD3);
-    final iconBorderLocked = isDark ? Colors.white.withOpacity(0.1) : AppColors.borderLight;
 
     return Scaffold(
       backgroundColor: scaffoldBg,
@@ -129,9 +128,9 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
                                 border: Border.all(color: AppColors.accent, width: 2),
                               ),
                               child: Center(
-                                child: Text(
-                                  streak.level >= 5 ? '👑' : streak.level >= 3 ? '⭐' : '⚡',
-                                  style: const TextStyle(fontSize: 26),
+                                child: EspressoRankEmblem(
+                                  level: streak.level,
+                                  size: 28,
                                 ),
                               ),
                             ),
@@ -266,29 +265,10 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 50,
-                      height: 50,
-                      decoration: BoxDecoration(
-                        color: ach.isUnlocked
-                            ? AppColors.primary.withOpacity(0.2)
-                            : iconCircleLocked,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: ach.isUnlocked
-                              ? AppColors.primaryLight
-                              : iconBorderLocked,
-                        ),
-                      ),
-                      child: Center(
-                        child: Text(
-                          ach.icon,
-                          style: TextStyle(
-                            fontSize: 24,
-                            color: ach.isUnlocked ? null : Colors.grey,
-                          ),
-                        ),
-                      ),
+                    EspressoAchievementEmblem(
+                      badgeKey: ach.icon,
+                      unlocked: ach.isUnlocked,
+                      size: 50,
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -318,13 +298,24 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
                                     color: AppColors.success.withValues(alpha: isDark ? 0.22 : 0.12),
                                     borderRadius: BorderRadius.circular(10),
                                   ),
-                                  child: Text(
-                                    'UNLOCKED ✓',
-                                    style: TextStyle(
-                                      color: isDark ? const Color(0xFF69F0AE) : AppColors.success,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 10,
-                                    ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.check_rounded,
+                                        size: 11,
+                                        color: isDark ? const Color(0xFF69F0AE) : AppColors.success,
+                                      ),
+                                      const SizedBox(width: 3),
+                                      Text(
+                                        'UNLOCKED',
+                                        style: TextStyle(
+                                          color: isDark ? const Color(0xFF69F0AE) : AppColors.success,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 10,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
@@ -428,7 +419,7 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
                 ),
                 icon: Icon(Icons.share_rounded, size: 18, color: isDark ? Colors.white : AppColors.textPrimaryLight),
                 label: Text(
-                  'Share Creator Achievements Card 📸',
+                  'Share Creator Achievements Card',
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     color: isDark ? Colors.white : AppColors.textPrimaryLight,
@@ -436,7 +427,7 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
                 ),
                 onPressed: () {
                   final text =
-                      'Level ${streak.level} Creator on VibeKit AI! Unlocked $unlockedCount achievements and earned ${streak.totalXp} XP ⚡✨';
+                      'Level ${streak.level} Creator on ReplyVibe AI! Unlocked $unlockedCount achievements and earned ${streak.totalXp} XP.';
                   context.push('/card-maker', extra: text);
                 },
               ),
