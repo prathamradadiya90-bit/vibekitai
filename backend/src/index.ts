@@ -20,6 +20,7 @@ import { streakRoute } from './routes/streak';
 import { referralsRoute } from './routes/referrals';
 import { adminRoute } from './routes/admin';
 import { authRoute } from './routes/auth';
+import { analyticsRoute } from './routes/analytics';
 import { getAdminHtml } from './admin/ui';
 import { getWebDemoHtml } from './web/demo_ui';
 import { handleScheduledTask } from './cron/nightly_stats';
@@ -61,10 +62,10 @@ app.use(
       // Mobile app native clients do not send Origin header
       if (!origin) return '*';
       const isLocalhost = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin);
-      const isHttpsVibeKit = /^https:\/\/([a-z0-9-]+\.)*vibekit\.ai$/i.test(origin);
+      const isHttpsBrand = /^https:\/\/([a-z0-9-]+\.)*(vibekit|replyvibe)\.ai$/i.test(origin);
       if (
         isLocalhost ||
-        isHttpsVibeKit ||
+        isHttpsBrand ||
         origin === 'https://replyvibe-api.vercel.app'
       ) {
         return origin;
@@ -108,9 +109,11 @@ app.get('/admin', (c) => c.html(getAdminHtml()));
 app.get('/admin/*', (c) => c.html(getAdminHtml()));
 app.route('/v1/admin', adminRoute as any);
 
-// 7. Route Mounts under /v1
+// 7. Route Mounts under /v1 & public root aliases
+app.route('/', healthRoute as any);
 app.route('/v1', healthRoute as any);
 app.route('/v1', authRoute as any);
+app.route('/v1', analyticsRoute as any);
 app.route('/v1', configRoute as any);
 app.route('/v1', usageRoute as any);
 app.route('/v1', generationsRoute as any);

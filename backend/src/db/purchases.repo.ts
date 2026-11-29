@@ -85,16 +85,22 @@ export class PurchasesRepository {
       .bind(pack.installation_id)
       .all<{ id: string; rewarded_credits_earned: number }>();
 
+    const clawBackStatements: D1PreparedStatement[] = [];
     for (const row of usageRows.results ?? []) {
       if (remainingToClawBack <= 0) break;
       const deduct = Math.min(remainingToClawBack, row.rewarded_credits_earned);
-      await this.db
-        .prepare(
-          'UPDATE daily_usage SET rewarded_credits_earned = MAX(0, rewarded_credits_earned - ?), updated_at = ? WHERE id = ?'
-        )
-        .bind(deduct, now, row.id)
-        .run();
+      clawBackStatements.push(
+        this.db
+          .prepare(
+            'UPDATE daily_usage SET rewarded_credits_earned = MAX(0, rewarded_credits_earned - ?), updated_at = ? WHERE id = ?'
+          )
+          .bind(deduct, now, row.id)
+      );
       remainingToClawBack -= deduct;
+    }
+
+    if (clawBackStatements.length > 0) {
+      await this.db.batch(clawBackStatements);
     }
 
     return true;

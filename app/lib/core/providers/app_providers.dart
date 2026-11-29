@@ -7,6 +7,7 @@ import '../network/api_client.dart';
 import '../network/api_exception.dart';
 import '../services/admob_service.dart';
 import '../services/billing_service.dart';
+import '../services/notification_service.dart';
 import '../services/review_service.dart';
 import '../services/analytics_service.dart';
 import '../../models/quota_model.dart';
@@ -48,6 +49,10 @@ final reviewServiceProvider = Provider<ReviewService>((ref) {
 
 final analyticsServiceProvider = Provider<AnalyticsService>((ref) {
   return AnalyticsService.instance;
+});
+
+final notificationServiceProvider = Provider<NotificationService>((ref) {
+  return NotificationService();
 });
 
 /// Incremented whenever LocalDatabase history items are added, modified, or cleared.
@@ -268,10 +273,9 @@ class ThemeModeNotifier extends StateNotifier<ThemeMode> {
     final saved = _prefs.getThemeMode();
     if (saved == 'dark') {
       state = ThemeMode.dark;
-    } else if (saved == 'light') {
-      state = ThemeMode.light;
+    } else if (saved == 'system') {
+      state = ThemeMode.system;
     } else {
-      // Default to warm latte cream theme matching the user's reference mockup
       state = ThemeMode.light;
     }
   }

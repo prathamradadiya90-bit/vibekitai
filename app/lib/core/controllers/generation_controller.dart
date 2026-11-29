@@ -46,6 +46,7 @@ class GenerationNotifier<TRequest, TResult>
     required Future<TResult> Function() caller,
     required int Function(TResult result) getCreditsRemaining,
     required List<HistoryItem> Function(TResult result) buildHistoryItems,
+    bool Function(TResult result)? isOfflineFallback,
     String actionType = 'general',
   }) async {
     // Guard against concurrent invocations / double-tap race conditions
@@ -76,9 +77,12 @@ class GenerationNotifier<TRequest, TResult>
       final result = await caller();
       if (!mounted) return false;
 
-      // 3. Sync Credits from Authoritative Server Result
-      final remaining = getCreditsRemaining(result);
-      ref.read(quotaProvider.notifier).syncCredits(remaining);
+      // 3. Sync Credits from Authoritative Server Result (skip charge on local offline fallback)
+      final offlineFallback = isOfflineFallback?.call(result) ?? false;
+      if (!offlineFallback) {
+        final remaining = getCreditsRemaining(result);
+        ref.read(quotaProvider.notifier).syncCredits(remaining);
+      }
 
       // 4. Record to Local History Database
       final db = ref.read(localDatabaseProvider);

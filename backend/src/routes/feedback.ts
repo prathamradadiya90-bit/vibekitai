@@ -29,6 +29,6 @@ feedbackRoute.post('/feedback', async (c) => {
 
   return c.json({
     success: true,
-    message: 'Feedback received. Thank you for helping us improve VibeKit AI!',
+    message: 'Feedback received. Thank you for helping us improve ReplyVibe AI!',
   });
 });

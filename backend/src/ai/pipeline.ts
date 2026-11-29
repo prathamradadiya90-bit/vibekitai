@@ -82,8 +82,28 @@ export async function runGeneration<TInput, TOutput>(
       );
       if (cached) {
         const quota = await quotaManager.getQuotaStatus(installation.id);
-        const creditsRemaining = quota.is_pro ? quota.pro_credits_remaining : quota.total_credits_remaining;
+        const creditsRemaining = quota.is_pro
+          ? quota.pro_credits_remaining > 0
+            ? quota.pro_credits_remaining
+            : quota.rewarded_credits_remaining
+          : quota.total_credits_remaining;
         const cachedResponse = config.formatResponse(cached, input, creditsRemaining, true);
+
+        try {
+          const genRepo = new GenerationsRepository(c.env?.DB);
+          await genRepo.insertMetadata({
+            id: `gen_${Date.now()}_${Math.random().toString(36).substring(7)}`,
+            requestId,
+            installationId: installation.id,
+            category: config.category,
+            tone,
+            language,
+            status: 'success',
+            latencyMs: Date.now() - startTime,
+          });
+        } catch {
+          // Non-fatal cached telemetry failure
+        }
 
         if (idempotencyRepo && idempotencyKey) {
           await idempotencyRepo.storeResponse({
@@ -198,8 +218,17 @@ export async function runGeneration<TInput, TOutput>(
   }
 
   const quota = await quotaManager.getQuotaStatus(installation.id);
-  const creditsRemaining = quota.is_pro ? quota.pro_credits_remaining : quota.total_credits_remaining;
-  const finalResponse = config.formatResponse(output, input, creditsRemaining, false);
+  const creditsRemaining = quota.is_pro
+    ? quota.pro_credits_remaining > 0
+      ? quota.pro_credits_remaining
+      : quota.rewarded_credits_remaining
+    : quota.total_credits_remaining;
+  const finalResponse = {
+    ...config.formatResponse(output, input, creditsRemaining, false),
+    is_pro: quota.is_pro,
+    pro_credits_remaining: quota.pro_credits_remaining,
+    total_credits_remaining: quota.total_credits_remaining,
+  };
 
   if (idempotencyRepo && idempotencyKey) {
     try {

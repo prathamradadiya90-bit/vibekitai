@@ -6,11 +6,14 @@ import 'core/config/app_config.dart';
 import 'core/providers/app_providers.dart';
 import 'core/router/app_router.dart';
 import 'core/services/admob_service.dart';
+import 'core/services/analytics_service.dart';
+import 'core/services/notification_service.dart';
 import 'core/storage/local_database.dart';
 import 'core/storage/preferences_service.dart';
 import 'core/services/crash_reporting_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/responsive_app_shell.dart';
+import 'features/streaks/providers/streak_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -30,6 +33,7 @@ void main() async {
 
   // Initialize AdMob service instance (initialized asynchronously after first frame)
   final adMobService = AdMobService();
+  final notificationService = NotificationService();
 
   runApp(
     ProviderScope(
@@ -37,6 +41,7 @@ void main() async {
         preferencesServiceProvider.overrideWithValue(preferencesService),
         localDatabaseProvider.overrideWithValue(localDatabase),
         adMobServiceProvider.overrideWithValue(adMobService),
+        notificationServiceProvider.overrideWithValue(notificationService),
       ],
       child: VibeKitApp(initialOnboardingDone: onboardingDone),
     ),
@@ -52,7 +57,8 @@ class VibeKitApp extends ConsumerStatefulWidget {
   ConsumerState<VibeKitApp> createState() => _VibeKitAppState();
 }
 
-class _VibeKitAppState extends ConsumerState<VibeKitApp> {
+class _VibeKitAppState extends ConsumerState<VibeKitApp>
+    with WidgetsBindingObserver {
   static final GlobalKey<ScaffoldMessengerState> _scaffoldMessengerKey =
       GlobalKey<ScaffoldMessengerState>();
   static const MethodChannel _shareChannel =
@@ -64,11 +70,21 @@ class _VibeKitAppState extends ConsumerState<VibeKitApp> {
   @override
   void initState() {
     super.initState();
-    // Initialize Billing & AdMob asynchronously after first frame to avoid startup jank
+    WidgetsBinding.instance.addObserver(this);
+    // Initialize Billing, Notifications, Analytics & AdMob asynchronously after first frame
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final adMob = ref.read(adMobServiceProvider);
       final billing = ref.read(billingServiceProvider);
+      final notifications = ref.read(notificationServiceProvider);
+      final prefs = ref.read(preferencesServiceProvider);
+
+      AnalyticsService.instance.configureDispatcher(
+        (eventName, params) => ref.read(apiClientProvider).logAnalyticsEvent(
+              eventName,
+              parameters: params,
+            ),
+      );
 
       billing.onProStatusChanged = (isPro) {
         if (!mounted) return;
@@ -92,10 +108,31 @@ class _VibeKitAppState extends ConsumerState<VibeKitApp> {
       // Asynchronous non-blocking SDK initializations
       billing.init();
       adMob.init();
+      notifications.init().then((_) {
+        if (prefs.getNotificationsEnabled()) {
+          notifications.scheduleDailyStreakReminder();
+        }
+      });
 
       // Consume incoming Android ACTION_SEND text share intents (cold start & warm start)
       _initAndroidShareTarget();
     });
+  }
+
+  @override
+  void dispose() {
+    AnalyticsService.instance.configureDispatcher(null);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      ref.read(quotaProvider.notifier).refresh();
+      ref.read(streakProvider.notifier).fetchStreak();
+      ref.read(billingServiceProvider).restorePurchases();
+    }
   }
 
   Future<void> _initAndroidShareTarget() async {

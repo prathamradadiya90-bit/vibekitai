@@ -1,5 +1,6 @@
 import { MiddlewareHandler } from 'hono';
 import { AppHonoEnv } from '../types';
+import { recordAbuseSignal } from '../security/play_integrity';
 
 export function rateLimiterMiddleware(options?: {
   generalLimit?: number;
@@ -42,14 +43,15 @@ export function rateLimiterMiddleware(options?: {
       return await next();
     }
 
-    // Prefer Cloudflare Worker cf object when available; sanitize headers safely
-    const rawCfConnectingIp = (c.req.raw as any)?.cf ? c.req.header('CF-Connecting-IP') : undefined;
-    const rawIpHeader =
-      rawCfConnectingIp ||
-      c.req.header('CF-Connecting-IP') ||
-      c.req.header('X-Real-IP') ||
-      c.req.header('X-Forwarded-For') ||
-      'unknown_ip';
+    // Prefer Cloudflare Worker cf / platform edge headers securely
+    const hasCfRuntime = Boolean((c.req.raw as any)?.cf);
+    const rawIpHeader = hasCfRuntime
+      ? c.req.header('CF-Connecting-IP') || 'unknown_ip'
+      : c.req.header('x-vercel-forwarded-for') ||
+        c.req.header('CF-Connecting-IP') ||
+        c.req.header('X-Real-IP') ||
+        c.req.header('X-Forwarded-For') ||
+        'unknown_ip';
     const firstIp = (rawIpHeader.split(',')[0] ?? rawIpHeader).trim().slice(0, 64);
 
     const rawHeaderId = c.req.header('X-App-Instance-Id') || c.req.header('X-Installation-Id');
@@ -94,6 +96,7 @@ export function rateLimiterMiddleware(options?: {
         ]);
 
         if ((instRow && instRow.count > limit) || (ipRow && ipRow.count > ipCap)) {
+          recordAbuseSignal({ db: c.env.DB, clientIp: firstIp }).catch(() => {});
           return c.json(
             {
               error: {

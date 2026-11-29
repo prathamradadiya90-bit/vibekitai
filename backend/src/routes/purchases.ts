@@ -143,6 +143,20 @@ purchasesRoute.get('/subscription/status', async (c) => {
 
 // 3. Google Play Real-Time Developer Notifications (RTDN) via Cloud Pub/Sub
 purchasesRoute.post('/purchases/rtdn', async (c) => {
+  // Optional Cloud Pub/Sub push token authentication when configured
+  const expectedToken = c.env.RTDN_WEBHOOK_TOKEN;
+  if (expectedToken) {
+    const queryToken = c.req.query('token');
+    const authHeader = c.req.header('Authorization') || '';
+    const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    if (queryToken !== expectedToken && bearerToken !== expectedToken) {
+      return c.json(
+        { error: { code: 'UNAUTHORIZED', message: 'Invalid RTDN webhook credentials.' } },
+        401
+      );
+    }
+  }
+
   const bodyResult = RtdnNotificationSchema.safeParse(await c.req.json().catch(() => ({})));
 
   if (!bodyResult.success) {
@@ -245,13 +259,20 @@ purchasesRoute.post('/purchases/rtdn', async (c) => {
 
         if (revoke) {
           if (purchasesRepo) {
-            await purchasesRepo.recordRtdnEvent({
+            const isOutdated = await purchasesRepo.isRtdnEventOutdated(purchaseToken, eventTimeMillis);
+            if (isOutdated) {
+              return c.json({ success: true, processed: false, reason: 'OUT_OF_ORDER_EVENT' });
+            }
+            const recordedNew = await purchasesRepo.recordRtdnEvent({
               eventId: messageId,
               purchaseToken,
               notificationType: -1,
               eventTimeMillis,
               status: 'REVOKED',
             });
+            if (!recordedNew) {
+              return c.json({ success: true, processed: false, reason: 'DUPLICATE_EVENT' });
+            }
           }
           await quotaManager.handleSubscriptionLifecycleUpdate({
             purchaseToken,
@@ -274,13 +295,20 @@ purchasesRoute.post('/purchases/rtdn', async (c) => {
           revokePack = !v.ok || !v.purchased;
         }
         if (revokePack) {
-          await purchasesRepo.recordRtdnEvent({
+          const isOutdated = await purchasesRepo.isRtdnEventOutdated(purchaseToken, eventTimeMillis);
+          if (isOutdated) {
+            return c.json({ success: true, processed: false, reason: 'OUT_OF_ORDER_EVENT' });
+          }
+          const recordedNew = await purchasesRepo.recordRtdnEvent({
             eventId: messageId,
             purchaseToken,
             notificationType: -2,
             eventTimeMillis,
             status: 'REVOKED',
           });
+          if (!recordedNew) {
+            return c.json({ success: true, processed: false, reason: 'DUPLICATE_EVENT' });
+          }
           await purchasesRepo.revokeCreditPackAndClawBack(creditPack);
         }
       }

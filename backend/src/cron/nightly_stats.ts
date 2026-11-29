@@ -33,6 +33,21 @@ export async function handleScheduledTask(
           .bind(nowIso)
           .run()
           .catch((err) => console.warn('Failed to purge expired idempotency_keys:', err));
+
+        await env.DB.prepare('DELETE FROM ad_nonces WHERE expires_at <= ?')
+          .bind(nowIso)
+          .run()
+          .catch((err) => console.warn('Failed to purge expired ad_nonces:', err));
+
+        await env.DB.prepare('DELETE FROM daily_challenge_cache WHERE expires_at <= ?')
+          .bind(nowIso)
+          .run()
+          .catch((err) => console.warn('Failed to purge expired daily_challenge_cache:', err));
+
+        await env.DB.prepare('DELETE FROM used_integrity_tokens WHERE expires_at <= ?')
+          .bind(nowIso)
+          .run()
+          .catch((err) => console.warn('Failed to purge expired used_integrity_tokens:', err));
       } catch (err) {
         console.error('Failed nightly scheduled task:', err);
       }

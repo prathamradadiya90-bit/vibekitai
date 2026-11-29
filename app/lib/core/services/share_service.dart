@@ -9,17 +9,20 @@ import '../config/app_config.dart';
 class ShareService {
   ShareService._();
 
-  /// Builds a viral Google Play referral link tied to the user's installation id.
-  static String buildReferralLink(String? installationId) {
-    if (installationId == null || installationId.isEmpty) {
+  /// Builds a clean Google Play store link with an optional public referral code.
+  /// Never embed private installation UUIDs into outward share links.
+  static String buildReferralLink(String? referralCode) {
+    if (referralCode == null || referralCode.trim().isEmpty) {
       return 'https://play.google.com/store/apps/details?id=${AppConfig.androidPackageId}';
     }
-    return 'https://play.google.com/store/apps/details?id=${AppConfig.androidPackageId}&referrer=ref_$installationId';
+    final clean = Uri.encodeQueryComponent(referralCode.trim());
+    return 'https://play.google.com/store/apps/details?id=${AppConfig.androidPackageId}&referrer=ref_$clean';
   }
 
   /// Appends viral referral footer to shared text.
-  static String formatShareText(String text, {String? installationId}) {
-    final link = buildReferralLink(installationId);
+  static String formatShareText(String text, {String? installationId, String? referralCode}) {
+    final code = referralCode ?? installationId;
+    final link = buildReferralLink(code);
     return '$text\n\nMade with ${AppConfig.appName} — Get it on Google Play: $link';
   }
 
@@ -70,7 +73,7 @@ class ShareService {
       }
       if (effectiveBytes != null) {
         await Share.shareXFiles(
-          [XFile.fromData(effectiveBytes, mimeType: 'image/png', name: 'vibekit_card.png')],
+          [XFile.fromData(effectiveBytes, mimeType: 'image/png', name: 'replyvibe_card.png')],
           text: formattedCaption,
         );
       } else {

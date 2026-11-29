@@ -619,7 +619,7 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
           child: OutlinedButton.icon(
             onPressed: () {
               ShareService.shareText(
-                'My VibeKit AI Archetype is ${res['title']}! ${res['tagline']}\n\nQuote: ${res['cardQuote']}\n\nDiscover yours on VibeKit AI!',
+                'My ReplyVibe AI Archetype is ${res['title']}! ${res['tagline']}\n\nQuote: ${res['cardQuote']}\n\nDiscover yours on ReplyVibe AI!',
               );
             },
             style: OutlinedButton.styleFrom(

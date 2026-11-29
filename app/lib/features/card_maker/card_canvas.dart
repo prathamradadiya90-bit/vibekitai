@@ -168,14 +168,17 @@ class CardCanvas extends StatelessWidget {
           child: Center(
             child: SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
-              child: Text(
-                displayText,
-                textAlign: textAlign,
-                style: _getTextStyle(
-                  size: fontSize,
-                  weight: FontWeight.w600,
-                  color: template.textColor,
-                  height: 1.4,
+              child: SizedBox(
+                width: double.infinity,
+                child: Text(
+                  displayText,
+                  textAlign: textAlign,
+                  style: _getTextStyle(
+                    size: fontSize,
+                    weight: FontWeight.w600,
+                    color: template.textColor,
+                    height: 1.4,
+                  ),
                 ),
               ),
             ),
@@ -207,9 +210,12 @@ class CardCanvas extends StatelessWidget {
   // 2. Viral Social Media Post / Tweet Card
   Widget _buildSocialPostLayout(BoxConstraints constraints) {
     final displayText = text.isEmpty ? 'Drop your hot take, relatable tweet, or viral moment here...' : text;
-    final authorClean = (author != null && author!.trim().isNotEmpty) ? author!.trim() : 'vibekit';
-    final initial = authorClean.isNotEmpty ? authorClean[0].toUpperCase() : 'V';
-    final handle = authorClean.replaceAll(' ', '').toLowerCase();
+    final authorClean = (author != null && author!.trim().isNotEmpty) ? author!.trim() : 'replyvibe';
+    final displayAuthor = authorClean.replaceFirst(RegExp(r'^@+'), '').trim();
+    final initial = displayAuthor.isNotEmpty ? displayAuthor[0].toUpperCase() : 'R';
+    final handle = (displayAuthor.isNotEmpty ? displayAuthor : 'replyvibe')
+        .replaceAll(' ', '')
+        .toLowerCase();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -257,12 +263,6 @@ class CardCanvas extends StatelessWidget {
                           color: template.textColor,
                         ),
                       ),
-                      const SizedBox(width: 4),
-                      Icon(
-                        Icons.verified_rounded,
-                        size: 14,
-                        color: template.accentColor,
-                      ),
                     ],
                   ),
                   Text(
@@ -302,58 +302,17 @@ class CardCanvas extends StatelessWidget {
           ),
         ),
 
-        // Engagement Metrics Row & Watermark
-        Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.only(top: 6, bottom: 4),
-              decoration: BoxDecoration(
-                border: Border(
-                  top: BorderSide(
-                    color: template.textColor.withValues(alpha: 0.12),
-                  ),
-                ),
+        // Clean bottom rule & optional Watermark (zero fabricated engagement counters)
+        if (showWatermark)
+          Column(
+            children: [
+              Divider(
+                height: 12,
+                color: template.textColor.withValues(alpha: 0.12),
               ),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _buildMetric(Icons.favorite_rounded, '3.4k', Colors.redAccent.withValues(alpha: 0.8)),
-                    const SizedBox(width: 14),
-                    _buildMetric(Icons.chat_bubble_outline_rounded, '184', template.textColor.withValues(alpha: 0.6)),
-                    const SizedBox(width: 14),
-                    _buildMetric(Icons.repeat_rounded, '492', template.textColor.withValues(alpha: 0.6)),
-                    const SizedBox(width: 14),
-                    _buildMetric(Icons.bookmark_border_rounded, '82', template.textColor.withValues(alpha: 0.6)),
-                  ],
-                ),
-              ),
-            ),
-            if (showWatermark) ...[
-              const SizedBox(height: 4),
               _buildWatermarkBadge(),
             ],
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildMetric(IconData icon, String count, Color color) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 13, color: color),
-        const SizedBox(width: 4),
-        Text(
-          count,
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: template.textColor.withValues(alpha: 0.6),
           ),
-        ),
       ],
     );
   }
@@ -394,15 +353,18 @@ class CardCanvas extends StatelessWidget {
           child: Center(
             child: SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
-              child: Text(
-                displayText,
-                textAlign: textAlign,
-                style: _getTextStyle(
-                  size: (fontSize + 2).clamp(16.0, 36.0),
-                  weight: FontWeight.w900,
-                  color: template.textColor,
-                  letterSpacing: 1.1,
-                  height: 1.25,
+              child: SizedBox(
+                width: double.infinity,
+                child: Text(
+                  displayText,
+                  textAlign: textAlign,
+                  style: _getTextStyle(
+                    size: (fontSize + 2).clamp(16.0, 36.0),
+                    weight: FontWeight.w900,
+                    color: template.textColor,
+                    letterSpacing: 1.1,
+                    height: 1.25,
+                  ),
                 ),
               ),
             ),
@@ -462,14 +424,17 @@ class CardCanvas extends StatelessWidget {
         Expanded(
           child: SingleChildScrollView(
             physics: const BouncingScrollPhysics(),
-            child: Text(
-              displayText,
-              textAlign: textAlign,
-              style: _getTextStyle(
-                size: fontSize,
-                weight: FontWeight.w500,
-                color: template.textColor,
-                height: 1.5,
+            child: SizedBox(
+              width: double.infinity,
+              child: Text(
+                displayText,
+                textAlign: textAlign,
+                style: _getTextStyle(
+                  size: fontSize,
+                  weight: FontWeight.w500,
+                  color: template.textColor,
+                  height: 1.5,
+                ),
               ),
             ),
           ),
@@ -497,7 +462,7 @@ class CardCanvas extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           Text(
-            'Made with VibeKit AI',
+            'Made with ReplyVibe AI',
             style: GoogleFonts.plusJakartaSans(
               fontSize: 10,
               fontWeight: FontWeight.w600,

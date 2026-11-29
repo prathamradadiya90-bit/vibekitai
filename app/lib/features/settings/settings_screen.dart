@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/config/app_config.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/providers/app_providers.dart';
+import '../../core/services/analytics_service.dart';
 import '../../core/services/share_service.dart';
 import '../../core/widgets/app_bottom_nav.dart';
 import '../../core/widgets/espresso_emblems.dart';
@@ -73,11 +74,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
 
     if (confirmed == true) {
+      bool serverEraseFailed = false;
       try {
         final client = ref.read(apiClientProvider);
         await client.deleteUserData();
       } catch (_) {
-        // Continue even if network is offline
+        serverEraseFailed = true;
       }
 
       final db = ref.read(localDatabaseProvider);
@@ -94,7 +96,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('All data successfully deleted.')),
+          SnackBar(
+            content: Text(
+              serverEraseFailed
+                  ? 'Local data cleared. Connect to internet if you still want server erasure confirmed.'
+                  : 'All data successfully deleted.',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
         );
         context.go('/onboarding');
       }
@@ -689,6 +698,44 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 _buildDivider(borderCol),
                 _buildSettingTile(
+                  icon: Icons.notifications_active_outlined,
+                  iconColor: const Color(0xFFE11D48),
+                  title: 'Daily Streak Reminders',
+                  subtitle: ref.watch(preferencesServiceProvider).getNotificationsEnabled()
+                      ? 'Scheduled daily to protect your streak'
+                      : 'Paused',
+                  trailing: Switch.adaptive(
+                    value: ref.watch(preferencesServiceProvider).getNotificationsEnabled(),
+                    onChanged: (enabled) async {
+                      HapticFeedback.selectionClick();
+                      final prefs = ref.read(preferencesServiceProvider);
+                      final notifications = ref.read(notificationServiceProvider);
+                      await prefs.setNotificationsEnabled(enabled);
+                      if (enabled) {
+                        await notifications.requestPermission();
+                        await notifications.scheduleDailyStreakReminder();
+                      } else {
+                        await notifications.cancelAll();
+                      }
+                      if (mounted) setState(() {});
+                    },
+                  ),
+                  onTap: () async {
+                    final prefs = ref.read(preferencesServiceProvider);
+                    final next = !prefs.getNotificationsEnabled();
+                    final notifications = ref.read(notificationServiceProvider);
+                    await prefs.setNotificationsEnabled(next);
+                    if (next) {
+                      await notifications.requestPermission();
+                      await notifications.scheduleDailyStreakReminder();
+                    } else {
+                      await notifications.cancelAll();
+                    }
+                    if (mounted) setState(() {});
+                  },
+                ),
+                _buildDivider(borderCol),
+                _buildSettingTile(
                   icon: Icons.restore_rounded,
                   iconColor: const Color(0xFF0284C7),
                   title: 'Restore Purchases',
@@ -718,14 +765,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   icon: Icons.share_rounded,
                   iconColor: const Color(0xFFD97706),
                   title: 'Share with Friends',
-                  subtitle: 'Spread the vibe & earn streak bonuses',
+                  subtitle: 'Invite friends & earn +2 bonus credits each',
                   trailing: const Icon(Icons.chevron_right_rounded, size: 20),
                   onTap: () {
                     HapticFeedback.selectionClick();
-                    final instId = ref.read(preferencesServiceProvider).getAppInstanceId();
-                    final link = ShareService.buildReferralLink(instId);
+                    final referralCode = ref.read(preferencesServiceProvider).getReferralCode();
+                    final link = ShareService.buildReferralLink(referralCode);
+                    AnalyticsService.instance.logEvent('referral_shared');
                     ShareService.shareText(
-                      'I use ReplyVibe AI to craft witty replies and fire captions in seconds! Try it free: $link',
+                      'I use ReplyVibe AI to craft witty replies and captions in seconds! Try it free: $link',
                     );
                   },
                 ),

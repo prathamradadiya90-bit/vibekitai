@@ -31,12 +31,14 @@ class ReplyResponse {
   final String tone;
   final String language;
   final int creditsRemaining;
+  final bool isOfflineFallback;
 
   const ReplyResponse({
     required this.suggestions,
     required this.tone,
     required this.language,
     required this.creditsRemaining,
+    this.isOfflineFallback = false,
   });
 
   factory ReplyResponse.fromJson(Map<String, dynamic> json) {
@@ -46,6 +48,7 @@ class ReplyResponse {
       tone: (json['tone'] as String?) ?? '',
       language: (json['language'] as String?) ?? '',
       creditsRemaining: (json['credits_remaining'] as num?)?.toInt() ?? 0,
+      isOfflineFallback: json['is_offline_fallback'] == true,
     );
   }
 }
@@ -87,6 +90,7 @@ class CaptionResponse {
   final List<String> callToActions;
   final List<String> hashtags;
   final int creditsRemaining;
+  final bool isOfflineFallback;
 
   const CaptionResponse({
     required this.captions,
@@ -94,6 +98,7 @@ class CaptionResponse {
     required this.callToActions,
     required this.hashtags,
     required this.creditsRemaining,
+    this.isOfflineFallback = false,
   });
 
   factory CaptionResponse.fromJson(Map<String, dynamic> json) {
@@ -151,11 +156,13 @@ class BioResponse {
   final List<String> bios;
   final List<String> usernames;
   final int creditsRemaining;
+  final bool isOfflineFallback;
 
   const BioResponse({
     required this.bios,
     required this.usernames,
     required this.creditsRemaining,
+    this.isOfflineFallback = false,
   });
 
   factory BioResponse.fromJson(Map<String, dynamic> json) {
@@ -201,6 +208,7 @@ class VibeCheckResponse {
   final List<String> tags;
   final List<String> rewrites;
   final int creditsRemaining;
+  final bool isOfflineFallback;
 
   const VibeCheckResponse({
     required this.score,
@@ -209,6 +217,7 @@ class VibeCheckResponse {
     required this.tags,
     required this.rewrites,
     required this.creditsRemaining,
+    this.isOfflineFallback = false,
   });
 
   factory VibeCheckResponse.fromJson(Map<String, dynamic> json) {

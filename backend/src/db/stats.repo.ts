@@ -1,3 +1,5 @@
+import { AnalyticsRepository } from './analytics.repo';
+
 export interface DashboardSummary {
   dau: number;
   wau: number;
@@ -39,6 +41,7 @@ export interface DashboardSummary {
     totalCount: number;
     rewardedCount: number;
   };
+  funnel: Record<string, number>;
   dailyHistory: Array<{
     stat_date: string;
     dau: number;
@@ -57,65 +60,84 @@ export class StatsRepository {
 
     const sevenDaysAgo = new Date(now.getTime() - 6 * 86400000).toISOString().substring(0, 10);
     const thirtyDaysAgo = new Date(now.getTime() - 29 * 86400000).toISOString().substring(0, 10);
+    const todayStartIso = `${today}T00:00:00.000Z`;
+    const sevenDaysIso = `${sevenDaysAgo}T00:00:00.000Z`;
+    const thirtyDaysIso = `${thirtyDaysAgo}T00:00:00.000Z`;
 
-    // 1. Activity / Active users (DAU, WAU, MAU)
+    // 1. Activity / Active users (DAU, WAU, MAU via installations.last_active_at)
     const [dauRow, wauRow, mauRow, newInstallsRow] = await Promise.all([
       this.db
-        .prepare('SELECT COUNT(DISTINCT installation_id) as count FROM daily_usage WHERE usage_date = ?')
-        .bind(today)
+        .prepare('SELECT COUNT(*) as count FROM installations WHERE last_active_at >= ?')
+        .bind(todayStartIso)
         .first<{ count: number }>(),
       this.db
-        .prepare('SELECT COUNT(DISTINCT installation_id) as count FROM daily_usage WHERE usage_date >= ?')
-        .bind(sevenDaysAgo)
+        .prepare('SELECT COUNT(*) as count FROM installations WHERE last_active_at >= ?')
+        .bind(sevenDaysIso)
         .first<{ count: number }>(),
       this.db
-        .prepare('SELECT COUNT(DISTINCT installation_id) as count FROM daily_usage WHERE usage_date >= ?')
-        .bind(thirtyDaysAgo)
+        .prepare('SELECT COUNT(*) as count FROM installations WHERE last_active_at >= ?')
+        .bind(thirtyDaysIso)
         .first<{ count: number }>(),
       this.db
         .prepare('SELECT COUNT(*) as count FROM installations WHERE created_at >= ?')
-        .bind(`${today}T00:00:00.000Z`)
+        .bind(todayStartIso)
         .first<{ count: number }>(),
     ]);
 
-    // 2. Generations breakdown (Today)
-    const genRows = await this.db
-      .prepare(
-        `SELECT category, tone, language, status, latency_ms
-         FROM generation_metadata
-         WHERE created_at >= ?`
-      )
-      .bind(`${today}T00:00:00.000Z`)
-      .all<{
-        category: string;
-        tone: string | null;
-        language: string | null;
-        status: string;
-        latency_ms: number | null;
-      }>();
+    // 2. Aggregated Generations breakdown (Today via SQL GROUP BY)
+    const [genAggRows, latRows] = await Promise.all([
+      this.db
+        .prepare(
+          `SELECT status, category, tone, language, COUNT(*) as count
+           FROM generation_metadata
+           WHERE created_at >= ?
+           GROUP BY status, category, tone, language`
+        )
+        .bind(todayStartIso)
+        .all<{
+          status: string;
+          category: string;
+          tone: string | null;
+          language: string | null;
+          count: number;
+        }>(),
+      this.db
+        .prepare(
+          `SELECT latency_ms
+           FROM generation_metadata
+           WHERE created_at >= ? AND latency_ms > 0
+           ORDER BY latency_ms ASC
+           LIMIT 2000`
+        )
+        .bind(todayStartIso)
+        .all<{ latency_ms: number }>(),
+    ]);
 
-    const genList = genRows.results ?? [];
+    let totalGenerations = 0;
     let success = 0;
     let failed = 0;
     let safetyRejected = 0;
     const byCategory: Record<string, number> = {};
     const byTone: Record<string, number> = {};
     const byLanguage: Record<string, number> = {};
-    const latencies: number[] = [];
 
-    for (const g of genList) {
-      if (g.status === 'success') success++;
-      else if (g.status === 'safety_rejected') safetyRejected++;
-      else failed++;
+    for (const g of genAggRows.results ?? []) {
+      const c = g.count ?? 0;
+      totalGenerations += c;
+      if (g.status === 'success') success += c;
+      else if (g.status === 'safety_rejected') safetyRejected += c;
+      else failed += c;
 
-      if (g.category) byCategory[g.category] = (byCategory[g.category] ?? 0) + 1;
-      if (g.tone) byTone[g.tone] = (byTone[g.tone] ?? 0) + 1;
-      if (g.language) byLanguage[g.language] = (byLanguage[g.language] ?? 0) + 1;
-      if (g.latency_ms && g.latency_ms > 0) latencies.push(g.latency_ms);
+      if (g.category) byCategory[g.category] = (byCategory[g.category] ?? 0) + c;
+      if (g.tone) byTone[g.tone] = (byTone[g.tone] ?? 0) + c;
+      if (g.language) byLanguage[g.language] = (byLanguage[g.language] ?? 0) + c;
     }
 
-    latencies.sort((a, b) => a - b);
-    const avgLatencyMs = latencies.length > 0 ? Math.round(latencies.reduce((a, b) => a + b, 0) / latencies.length) : 0;
+    const latencies = (latRows.results ?? []).map((r) => r.latency_ms);
+    const avgLatencyMs =
+      latencies.length > 0
+        ? Math.round(latencies.reduce((a, b) => a + b, 0) / latencies.length)
+        : 0;
     const p95Idx = Math.floor(latencies.length * 0.95);
     const p95LatencyMs = latencies.length > 0 ? latencies[p95Idx] ?? avgLatencyMs : 0;
 
@@ -139,28 +161,42 @@ export class StatsRepository {
       .first<{ total_ads: number | null }>();
 
     const rewardedGranted = adRow?.total_ads ?? 0;
-    // Estimated Ad Revenue: Approx ₹1.50 per rewarded impression (~$0.018 eCPM proxy)
     const estimatedAdRevenueInr = Math.round(rewardedGranted * 1.5);
 
-    // 5. Subscription Entitlements
-    const subRows = await this.db
-      .prepare(
-        `SELECT status, product_id, COUNT(*) as count
-         FROM subscription_entitlements
-         GROUP BY status, product_id`
-      )
-      .all<{ status: string; product_id: string; count: number }>();
+    // 5. Subscription Entitlements + Credit Pack Revenue
+    const [subRows, packRow] = await Promise.all([
+      this.db
+        .prepare(
+          `SELECT status, product_id, COUNT(*) as count
+           FROM subscription_entitlements
+           GROUP BY status, product_id`
+        )
+        .all<{ status: string; product_id: string; count: number }>(),
+      this.db
+        .prepare(
+          `SELECT COUNT(*) as packs
+           FROM credit_pack_purchases
+           WHERE revoked_at IS NULL`
+        )
+        .first<{ packs: number }>()
+        .catch(() => ({ packs: 0 })),
+    ]);
 
     let activeSubs = 0;
     let expiredSubs = 0;
     let canceledSubs = 0;
-    let estimatedSubscriptionRevenueInr = 0;
+    let estimatedSubscriptionRevenueInr = (packRow?.packs ?? 0) * 99;
 
     for (const s of subRows.results ?? []) {
       if (s.status === 'ACTIVE') {
         activeSubs += s.count;
-        // Estimated subscription value (avg ₹99 monthly equivalent)
-        const price = s.product_id.includes('yearly') ? 699 : s.product_id.includes('weekly') ? 49 : 99;
+        const price = s.product_id.includes('lifetime')
+          ? 1499
+          : s.product_id.includes('yearly')
+            ? 699
+            : s.product_id.includes('weekly')
+              ? 49
+              : 99;
         estimatedSubscriptionRevenueInr += s.count * price;
       } else if (s.status === 'EXPIRED') {
         expiredSubs += s.count;
@@ -169,27 +205,32 @@ export class StatsRepository {
       }
     }
 
-    // 6. Streak Distribution
-    const streakRows = await this.db
-      .prepare('SELECT current_streak FROM streaks')
-      .all<{ current_streak: number }>();
+    // 6. Streak Distribution via SQL CASE GROUP BY
+    const streakBuckets = await this.db
+      .prepare(
+        `SELECT
+           SUM(CASE WHEN current_streak < 3 THEN 1 ELSE 0 END) as r0_2,
+           SUM(CASE WHEN current_streak >= 3 AND current_streak < 7 THEN 1 ELSE 0 END) as r3_6,
+           SUM(CASE WHEN current_streak >= 7 AND current_streak < 14 THEN 1 ELSE 0 END) as r7_13,
+           SUM(CASE WHEN current_streak >= 14 AND current_streak < 30 THEN 1 ELSE 0 END) as r14_29,
+           SUM(CASE WHEN current_streak >= 30 THEN 1 ELSE 0 END) as r30p
+         FROM streaks`
+      )
+      .first<{
+        r0_2: number | null;
+        r3_6: number | null;
+        r7_13: number | null;
+        r14_29: number | null;
+        r30p: number | null;
+      }>();
 
     const streaks = {
-      range0_2: 0,
-      range3_6: 0,
-      range7_13: 0,
-      range14_29: 0,
-      range30Plus: 0,
+      range0_2: streakBuckets?.r0_2 ?? 0,
+      range3_6: streakBuckets?.r3_6 ?? 0,
+      range7_13: streakBuckets?.r7_13 ?? 0,
+      range14_29: streakBuckets?.r14_29 ?? 0,
+      range30Plus: streakBuckets?.r30p ?? 0,
     };
-
-    for (const r of streakRows.results ?? []) {
-      const s = r.current_streak;
-      if (s < 3) streaks.range0_2++;
-      else if (s < 7) streaks.range3_6++;
-      else if (s < 14) streaks.range7_13++;
-      else if (s < 30) streaks.range14_29++;
-      else streaks.range30Plus++;
-    }
 
     // 7. Referrals
     const referralRow = await this.db
@@ -201,7 +242,11 @@ export class StatsRepository {
       )
       .first<{ total: number; rewarded: number | null }>();
 
-    // 8. Historical Daily Stats (From daily_stats table)
+    // 8. 30-day Funnel Events Summary (best effort for backward-compat DB mocks)
+    const analyticsRepo = new AnalyticsRepository(this.db);
+    const funnel = await analyticsRepo.getFunnelSummarySince(thirtyDaysIso).catch(() => ({}));
+
+    // 9. Historical Daily Stats (ordered chronologically oldest -> newest)
     const dailyHistoryRows = await this.db
       .prepare(
         `SELECT stat_date, dau, total_generations as generations, failed_generations as failed, estimated_revenue_inr as revenue_inr
@@ -217,13 +262,15 @@ export class StatsRepository {
         revenue_inr: number;
       }>();
 
+    const chronologicalHistory = (dailyHistoryRows.results ?? []).slice().reverse();
+
     return {
       dau: dauRow?.count ?? 0,
       wau: wauRow?.count ?? 0,
       mau: mauRow?.count ?? 0,
       newInstallsToday: newInstallsRow?.count ?? 0,
       generations: {
-        total: genList.length,
+        total: totalGenerations,
         success,
         failed,
         safetyRejected,
@@ -252,18 +299,30 @@ export class StatsRepository {
         totalCount: referralRow?.total ?? 0,
         rewardedCount: referralRow?.rewarded ?? 0,
       },
-      dailyHistory: dailyHistoryRows.results ?? [],
+      funnel,
+      dailyHistory: chronologicalHistory,
     };
   }
 
   public async aggregateAndSaveDailyStats(dateStr: string): Promise<void> {
+    const targetEnd = new Date(`${dateStr}T23:59:59.999Z`);
     const startOfDay = `${dateStr}T00:00:00.000Z`;
-    const endOfDay = `${dateStr}T23:59:59.999Z`;
+    const endOfDay = targetEnd.toISOString();
+    const sevenDaysStart = new Date(targetEnd.getTime() - 6 * 86400000).toISOString().substring(0, 10) + 'T00:00:00.000Z';
+    const thirtyDaysStart = new Date(targetEnd.getTime() - 29 * 86400000).toISOString().substring(0, 10) + 'T00:00:00.000Z';
 
-    const [dau, genStats, ads, subs] = await Promise.all([
+    const [dau, wau, mau, genStats, ads, subs, installs] = await Promise.all([
       this.db
-        .prepare('SELECT COUNT(DISTINCT installation_id) as c FROM daily_usage WHERE usage_date = ?')
-        .bind(dateStr)
+        .prepare('SELECT COUNT(*) as c FROM installations WHERE last_active_at BETWEEN ? AND ?')
+        .bind(startOfDay, endOfDay)
+        .first<{ c: number }>(),
+      this.db
+        .prepare('SELECT COUNT(*) as c FROM installations WHERE last_active_at BETWEEN ? AND ?')
+        .bind(sevenDaysStart, endOfDay)
+        .first<{ c: number }>(),
+      this.db
+        .prepare('SELECT COUNT(*) as c FROM installations WHERE last_active_at BETWEEN ? AND ?')
+        .bind(thirtyDaysStart, endOfDay)
         .first<{ c: number }>(),
       this.db
         .prepare(
@@ -283,12 +342,11 @@ export class StatsRepository {
       this.db
         .prepare("SELECT COUNT(*) as c FROM subscription_entitlements WHERE status = 'ACTIVE'")
         .first<{ c: number }>(),
+      this.db
+        .prepare('SELECT COUNT(*) as c FROM installations WHERE created_at BETWEEN ? AND ?')
+        .bind(startOfDay, endOfDay)
+        .first<{ c: number }>(),
     ]);
-
-    const installs = await this.db
-      .prepare('SELECT COUNT(*) as c FROM installations WHERE created_at BETWEEN ? AND ?')
-      .bind(startOfDay, endOfDay)
-      .first<{ c: number }>();
 
     const totalGenerations = genStats?.total ?? 0;
     const failedGenerations = genStats?.failed ?? 0;
@@ -321,8 +379,8 @@ export class StatsRepository {
       .bind(
         dateStr,
         dau?.c ?? 0,
-        dau?.c ?? 0, // daily wau approximation
-        dau?.c ?? 0, // daily mau approximation
+        wau?.c ?? 0,
+        mau?.c ?? 0,
         installs?.c ?? 0,
         totalGenerations,
         failedGenerations,

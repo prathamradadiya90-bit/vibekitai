@@ -81,11 +81,11 @@ void main() {
 
       expect(find.text('Late night coffee & big dreams.'), findsOneWidget);
       expect(find.text('— vibekit'), findsOneWidget);
-      expect(find.text('Made with VibeKit AI'), findsOneWidget);
+      expect(find.text('Made with ReplyVibe AI'), findsOneWidget);
       expect(find.byIcon(Icons.format_quote_rounded), findsOneWidget);
     });
 
-    testWidgets('CardCanvas renders social post (tweet) layout cleanly', (tester) async {
+    testWidgets('CardCanvas renders social post (tweet) layout cleanly without fake metrics or spoofed verified badge', (tester) async {
       final key = GlobalKey();
       await tester.pumpWidget(
         MaterialApp(
@@ -93,7 +93,7 @@ void main() {
             body: CardCanvas(
               repaintKey: key,
               text: 'Texted first, put phone in fridge.',
-              author: 'alex_vibe',
+              author: '@alex_vibe',
               template: CardTemplates.all.first,
               aspectRatio: 4 / 5,
               textAlign: TextAlign.left,
@@ -107,11 +107,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Texted first, put phone in fridge.'), findsOneWidget);
-      expect(find.text('alex_vibe'), findsOneWidget);
+      expect(find.text('@alex_vibe'), findsOneWidget);
       expect(find.text('@alex_vibe • Just now'), findsOneWidget);
-      expect(find.byIcon(Icons.verified_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
-      expect(find.text('Made with VibeKit AI'), findsNothing); // Watermark suppressed
+      expect(find.text('@@alex_vibe • Just now'), findsNothing);
+      expect(find.byIcon(Icons.verified_rounded), findsNothing);
+      expect(find.text('3.4k'), findsNothing);
+      expect(find.text('Made with ReplyVibe AI'), findsNothing); // Watermark suppressed
     });
 
     testWidgets('CardCanvas renders meme impact layout cleanly', (tester) async {
@@ -138,7 +139,7 @@ void main() {
 
       expect(find.text('HOLDING IT TOGETHER WITH ICED COFFEE'), findsOneWidget);
       expect(find.text('POV: MONDAY MORNING'), findsOneWidget);
-      expect(find.text('Made with VibeKit AI'), findsOneWidget);
+      expect(find.text('Made with ReplyVibe AI'), findsOneWidget);
     });
 
     testWidgets('CardCanvas renders minimal note layout cleanly', (tester) async {
@@ -165,7 +166,7 @@ void main() {
       expect(find.text('In a world of fast trends, remain timeless.'), findsOneWidget);
       expect(find.text('Daily Epiphany'), findsOneWidget);
       expect(find.byIcon(Icons.push_pin_rounded), findsOneWidget);
-      expect(find.text('Made with VibeKit AI'), findsOneWidget);
+      expect(find.text('Made with ReplyVibe AI'), findsOneWidget);
     });
 
     testWidgets('CardMakerScreen mounts and switches editor tabs without error', (tester) async {

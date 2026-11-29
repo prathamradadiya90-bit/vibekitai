@@ -96,6 +96,8 @@ GoRouter createRouter({required bool initialOnboardingDone}) {
               state.uri.queryParameters['initialPrompt'];
           final option = state.uri.queryParameters['option'] ??
               state.uri.queryParameters['initialTone'];
+          final lang = state.uri.queryParameters['lang'];
+          final fromChallenge = state.uri.queryParameters['challenge'] == '1';
           return _buildTransitionPage(
             state: state,
             kind: _RouteTransitionKind.tabCrossFade,
@@ -103,6 +105,8 @@ GoRouter createRouter({required bool initialOnboardingDone}) {
               initialTabId: tab,
               initialPrompt: prompt,
               initialOption: option,
+              initialLanguage: lang,
+              fromChallenge: fromChallenge,
             ),
           );
         },
@@ -132,7 +136,9 @@ GoRouter createRouter({required bool initialOnboardingDone}) {
       GoRoute(
         path: '/card-maker',
         pageBuilder: (context, state) {
-          String? prompt = state.uri.queryParameters['initialPrompt'];
+          String? prompt = state.uri.queryParameters['initialPrompt'] ??
+              state.uri.queryParameters['prompt'];
+          final fromChallenge = state.uri.queryParameters['challenge'] == '1';
           if (prompt == null && state.extra != null) {
             if (state.extra is String) {
               prompt = state.extra as String;
@@ -144,7 +150,10 @@ GoRouter createRouter({required bool initialOnboardingDone}) {
           return _buildTransitionPage(
             state: state,
             kind: _RouteTransitionKind.tabCrossFade,
-            child: CardMakerScreen(initialText: prompt),
+            child: CardMakerScreen(
+              initialText: prompt,
+              fromChallenge: fromChallenge,
+            ),
           );
         },
       ),

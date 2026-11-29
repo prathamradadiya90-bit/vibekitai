@@ -31,19 +31,19 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
           'You can watch up to 2 voluntary rewarded video ads per day to unlock +3 bonus AI credits each time (+6 extra credits daily). You can also refer friends to earn +2 bonus credits per referral!',
     },
     {
-      'category': 'VibeKit Pro & Lifetime',
-      'question': 'What are the benefits of VibeKit Pro & Lifetime VIP?',
+      'category': 'ReplyVibe Pro & Lifetime',
+      'question': 'What are the benefits of ReplyVibe Pro & Lifetime VIP?',
       'answer':
-          'Pro and Lifetime VIP members enjoy a 100% ad-free experience, watermark-free high-resolution card exports, 200 monthly AI credits, full access to all designer card templates, and priority AI edge processing.',
+          'Pro and Lifetime VIP members enjoy a 100% ad-free experience, watermark-free high-resolution card exports, 200 monthly AI credits, and full access to all designer card templates.',
     },
     {
-      'category': 'VibeKit Pro & Lifetime',
+      'category': 'ReplyVibe Pro & Lifetime',
       'question': 'How do I manage or cancel my Google Play subscription?',
       'answer':
           'You can manage or cancel your subscription at any time via the Google Play Store app > Profile Icon > Payments & subscriptions > Subscriptions. Cancellation takes effect at the end of the current billing cycle.',
     },
     {
-      'category': 'VibeKit Pro & Lifetime',
+      'category': 'ReplyVibe Pro & Lifetime',
       'question': 'Can I restore my purchase on a new phone?',
       'answer':
           'Yes! Log in with the same Google Play account on your new device and tap "Restore Purchases" in Settings or on the Pro Paywall screen. Your entitlements will synchronize automatically.',
@@ -64,7 +64,7 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
       'category': 'Privacy & Data Protection',
       'question': 'Are my private messages or generated cards stored on your servers?',
       'answer':
-          'No! VibeKit operates under a privacy-first pseudonymous architecture. Prompts are processed ephemerally at edge nodes and immediately returned. Past creations are saved only on your local device SQLite storage.',
+          'No! ReplyVibe AI operates under a privacy-first pseudonymous architecture. Prompts are processed ephemerally at edge nodes and immediately returned. Past creations are saved only on your local device SQLite storage.',
     },
     {
       'category': 'Privacy & Data Protection',

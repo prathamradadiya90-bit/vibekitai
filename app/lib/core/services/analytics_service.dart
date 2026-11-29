@@ -8,6 +8,15 @@ class AnalyticsService {
 
   static final AnalyticsService instance = AnalyticsService._();
 
+  Future<void> Function(String eventName, Map<String, dynamic> params)? _remoteDispatcher;
+
+  /// Attaches an authenticated network dispatcher (called at app startup).
+  void configureDispatcher(
+    Future<void> Function(String eventName, Map<String, dynamic> params)? dispatcher,
+  ) {
+    _remoteDispatcher = dispatcher;
+  }
+
   /// Logs a privacy-safe funnel step
   void logEvent(String eventName, {Map<String, dynamic>? parameters}) {
     // Whitelist allowed event names
@@ -63,6 +72,19 @@ class AnalyticsService {
 
     if (kDebugMode) {
       debugPrint('[Analytics Event] $eventName: $sanitizedParams');
+    }
+
+    final dispatcher = _remoteDispatcher;
+    if (dispatcher != null) {
+      Future<void>(() async {
+        try {
+          await dispatcher(eventName, sanitizedParams);
+        } catch (e) {
+          if (kDebugMode) {
+            debugPrint('[Analytics] Remote dispatch skipped: $e');
+          }
+        }
+      });
     }
   }
 

@@ -5,6 +5,7 @@ import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 import '../config/app_config.dart';
 import '../network/api_client.dart';
 import '../network/api_exception.dart';
+import 'analytics_service.dart';
 
 enum SubscriptionState {
   inactive,
@@ -66,7 +67,8 @@ class BillingService extends ChangeNotifier {
         return;
       }
 
-      // Listen to purchase update stream
+      // Guard against duplicate stream listeners on re-initialization
+      await _subscription?.cancel();
       _subscription = _iap.purchaseStream.listen(
         _handlePurchaseUpdates,
         onDone: () => _subscription?.cancel(),
@@ -205,6 +207,7 @@ class BillingService extends ChangeNotifier {
         orderId: purchase.purchaseID ?? '',
       );
       if (verification['is_verified'] == true) {
+        AnalyticsService.instance.logPurchaseSuccess(purchase.productID);
         _subscriptionState = SubscriptionState.active;
         notifyListeners();
         onSubscriptionStateChanged?.call(SubscriptionState.active);
@@ -237,6 +240,7 @@ class BillingService extends ChangeNotifier {
         orderId: purchase.purchaseID ?? '',
       );
       if (packResult['success'] == true) {
+        AnalyticsService.instance.logPurchaseSuccess(purchase.productID);
         final granted = (packResult['credits_granted'] as num?)?.toInt() ?? 0;
         if (granted > 0) {
           onBillingMessage?.call('+$granted AI Credits added to your balance!');

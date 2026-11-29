@@ -108,7 +108,7 @@ describe('Shared Generation Pipeline & Central Errors', () => {
   it('verifies config endpoint includes edge cache headers and typed constants', async () => {
     const res = await app.request('/v1/config', { method: 'GET' }, env);
     expect(res.status).toBe(200);
-    expect(res.headers.get('Cache-Control')).toContain('max-age=300');
+    expect(res.headers.get('Cache-Control')).toContain('max-age=60');
     const json = (await res.json()) as any;
     expect(json.daily_free_credits).toBe(3);
     expect(json.monthly_pro_credits).toBe(200);

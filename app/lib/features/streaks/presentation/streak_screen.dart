@@ -8,17 +8,10 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_durations.dart';
 import '../../../core/constants/app_typography.dart';
 import '../../../core/providers/app_providers.dart';
-import '../../../core/services/notification_service.dart';
 import '../../../core/services/review_prompt_service.dart';
 import '../../../core/widgets/espresso_emblems.dart';
 import '../../../core/widgets/motion_widgets.dart';
 import '../providers/streak_provider.dart';
-
-final notificationServiceProvider = Provider<NotificationService>((ref) {
-  final service = NotificationService();
-  service.init();
-  return service;
-});
 
 final notificationEnabledProvider = StateProvider<bool>((ref) {
   return ref.read(preferencesServiceProvider).getNotificationsEnabled();
@@ -306,6 +299,7 @@ class StreakScreen extends ConsumerWidget {
                                   'userId': instId,
                                   if (nonce != null) 'nonce': nonce,
                                   'rewardId': rewardId,
+                                  'purpose': 'streak_freeze',
                                   'timestamp': DateTime.now().millisecondsSinceEpoch,
                                 });
 
@@ -466,9 +460,10 @@ class StreakScreen extends ConsumerWidget {
                 final notifs = ref.read(notificationServiceProvider);
                 if (val) {
                   await notifs.requestPermission();
+                  await notifs.scheduleDailyStreakReminder();
                   await notifs.showStreakNotification(
                     title: 'Streak Reminders Active',
-                    body: 'We will notify you to keep your creative streak safe.',
+                    body: 'We will notify you daily to keep your creative streak safe.',
                   );
                 } else {
                   await notifs.cancelAll();

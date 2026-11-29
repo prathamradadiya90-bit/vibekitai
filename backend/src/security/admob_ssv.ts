@@ -108,11 +108,12 @@ export async function verifyAdMobSsvSignature(
   try {
     let messageToVerify: string;
     const sigParamIdx = queryString.indexOf('&signature=');
-    if (sigParamIdx !== -1 && queryString.indexOf('&key_id=') > sigParamIdx === false) {
-      // Standard AdMob suffix placement: signed payload is everything prior to &signature=
+    const keyParamIdx = queryString.indexOf('&key_id=');
+    if (sigParamIdx !== -1 && (keyParamIdx === -1 || keyParamIdx > sigParamIdx)) {
+      // Standard AdMob suffix placement: &signature=...&key_id=...; signed payload precedes &signature=
       messageToVerify = queryString.substring(0, sigParamIdx);
     } else {
-      // Reordered query params (including leading signature=...): strip signature safely
+      // Reordered query params (e.g. leading signature=...): strip signature safely
       const params = new URLSearchParams(queryString);
       params.delete('signature');
       messageToVerify = params.toString();

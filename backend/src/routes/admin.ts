@@ -539,9 +539,15 @@ adminRoute.get('/ai-health', async (c) => {
 
   const successRate = total > 0 ? Math.round((successes / total) * 100) : 100;
 
+  const activeFallback = c.env.FALLBACK_AI_PROVIDER || 'groq';
+  const fallbackConfigured = Boolean(
+    (activeFallback === 'openrouter' && c.env.OPENROUTER_API_KEY) ||
+    (activeFallback === 'groq' && c.env.GROQ_API_KEY)
+  );
+
   return c.json({
     primaryProvider: c.env.AI_PROVIDER || 'gemini',
-    fallbackProvider: c.env.FALLBACK_AI_PROVIDER || 'groq',
+    fallbackProvider: fallbackConfigured ? activeFallback : 'none',
     todayMetrics: {
       totalCalls: total,
       successCount: successes,

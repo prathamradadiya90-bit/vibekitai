@@ -4,11 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/constants/app_colors.dart';
-import '../../core/providers/app_providers.dart';
-import '../../core/services/achievement_service.dart';
 import '../../core/widgets/motion_widgets.dart';
 import '../../models/challenge_model.dart';
-import '../streaks/providers/streak_provider.dart';
 
 class ChallengeScreen extends ConsumerStatefulWidget {
   const ChallengeScreen({super.key});
@@ -43,26 +40,18 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
   }
 
   Future<void> _startChallenge(ChallengeModel challenge) async {
-    // Record challenge accepted/solved progress & streak XP
-    final prefs = ref.read(preferencesServiceProvider);
-    await prefs.incrementChallengesSolved();
-    ref.read(streakProvider.notifier).recordAction('challenge');
-    if (mounted) {
-      await ref.read(achievementServiceProvider).checkAndUnlockAchievements(context: context);
-    }
-
     if (!mounted) return;
     if (challenge.targetFeature == 'reply') {
       context.push(
-        '/studio?tab=reply&prompt=${Uri.encodeComponent(challenge.prompt)}&option=${Uri.encodeComponent(challenge.tone)}',
+        '/studio?tab=reply&prompt=${Uri.encodeComponent(challenge.prompt)}&option=${Uri.encodeComponent(challenge.tone)}&challenge=1',
       );
     } else if (challenge.targetFeature == 'caption') {
       context.push(
-        '/studio?tab=caption&prompt=${Uri.encodeComponent(challenge.prompt)}&option=${Uri.encodeComponent(challenge.tone)}',
+        '/studio?tab=caption&prompt=${Uri.encodeComponent(challenge.prompt)}&option=${Uri.encodeComponent(challenge.tone)}&challenge=1',
       );
     } else {
       context.push(
-        '/card-maker?initialPrompt=${Uri.encodeComponent(challenge.prompt)}',
+        '/card-maker?initialPrompt=${Uri.encodeComponent(challenge.prompt)}&challenge=1',
       );
     }
   }

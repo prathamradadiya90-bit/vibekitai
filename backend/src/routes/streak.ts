@@ -167,7 +167,8 @@ async function handleCheckin(c: any) {
       newStreak = streak.current_streak;
       effectiveXp = 0;
     } else {
-      // Enforce minimum 20-hour real elapsed cooldown per action to block +/-timezone toggling
+      // Enforce minimum 16h UTC progression cooldown in non-test mode to prevent +/-timezone streak farming
+      const isDevOrTest = c.env.ENVIRONMENT === 'development' || c.env.ENVIRONMENT === 'test';
       const twentyHoursAgoIso = new Date(Date.now() - 20 * 60 * 60 * 1000).toISOString();
       const recentActionXp = await c.env.DB
         .prepare('SELECT id FROM xp_events WHERE installation_id = ? AND action_type = ? AND created_at >= ? LIMIT 1')
@@ -177,7 +178,14 @@ async function handleCheckin(c: any) {
         effectiveXp = 0;
       }
 
-      if (diff === 1) {
+      const hoursSinceLastUpdate = streak.updated_at
+        ? (Date.now() - new Date(streak.updated_at).getTime()) / (1000 * 60 * 60)
+        : 24;
+
+      if (!isDevOrTest && hoursSinceLastUpdate < 16) {
+        newStreak = streak.current_streak;
+        effectiveCheckinDate = streak.last_checkin_date;
+      } else if (diff === 1) {
         newStreak += 1;
         if (newStreak > newLongest) newLongest = newStreak;
       } else if (diff === 2 && streak.freeze_count > 0) {

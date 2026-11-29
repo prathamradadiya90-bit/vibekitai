@@ -6,6 +6,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_durations.dart';
 import '../../core/config/app_config.dart';
 import '../../core/providers/app_providers.dart';
+import '../../core/services/analytics_service.dart';
 import '../../core/widgets/motion_widgets.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
@@ -32,6 +33,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Future<void> _completeOnboarding() async {
     final prefs = ref.read(preferencesServiceProvider);
     await prefs.setOnboardingCompleted(true);
+    AnalyticsService.instance.logOnboardingComplete();
     if (mounted) {
       context.go('/home');
     }
@@ -699,7 +701,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           Icon(Icons.local_fire_department_rounded, color: AppColors.accent, size: 12),
                           SizedBox(width: 2),
                           Text(
-                            '98% Hook',
+                            'Hook Formula',
                             style: TextStyle(
                               color: AppColors.accent,
                               fontSize: 10,
@@ -736,7 +738,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        '#ViralHooks #ContentStrategy #CreatorTips #VibeKitAI',
+                        '#ViralHooks #ContentStrategy #CreatorTips #ReplyVibeAI',
                         style: TextStyle(
                           color: isDark ? AppColors.accentWarm : AppColors.primary,
                           fontSize: 11,
@@ -749,14 +751,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
                 const SizedBox(height: 12),
 
-                // Engagement Metrics Row
+                // Creator Action Strip (honest labels instead of fake vanity counts)
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    _buildMetricItem(context, Icons.favorite_rounded, '48.2K', const Color(0xFFC2410C)),
-                    _buildMetricItem(context, Icons.chat_bubble_rounded, '1,290', AppColors.accent),
-                    _buildMetricItem(context, Icons.send_rounded, '16.4K', const Color(0xFF2E7D32)),
-                    _buildMetricItem(context, Icons.bookmark_rounded, '9.8K', AppColors.accentWarm),
+                    _buildMetricItem(context, Icons.favorite_border_rounded, 'Save', const Color(0xFFC2410C)),
+                    _buildMetricItem(context, Icons.chat_bubble_outline_rounded, 'Reply', AppColors.accent),
+                    _buildMetricItem(context, Icons.send_outlined, 'Share', const Color(0xFF2E7D32)),
+                    _buildMetricItem(context, Icons.copy_rounded, 'Copy', AppColors.accentWarm),
                   ],
                 ),
               ],
@@ -894,9 +896,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    _buildPillTag(context, Icons.palette_outlined, '8 Presets'),
+                    _buildPillTag(context, Icons.palette_outlined, '14 Templates'),
                     _buildPillTag(context, Icons.translate_rounded, 'Hindi & Gujarati'),
-                    _buildPillTag(context, Icons.bolt_rounded, '100% Offline'),
+                    _buildPillTag(context, Icons.bolt_rounded, 'Offline Fallback'),
                   ],
                 ),
               ],
@@ -1033,6 +1035,55 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ),
               ],
             ),
+          ),
+
+          const SizedBox(height: 14),
+
+          // Preferred AI Language Personalization
+          Consumer(
+            builder: (context, widgetRef, _) {
+              final currentLang = widgetRef.watch(languageProvider);
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: context.surfaceCard,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: context.borderCol),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Choose Your AI Language',
+                      style: TextStyle(
+                        color: context.textPrimary,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: ['English', 'Hindi', 'Hinglish', 'Gujarati'].map((lang) {
+                        final selected = currentLang == lang;
+                        return ChoiceChip(
+                          selected: selected,
+                          label: Text(lang, style: const TextStyle(fontSize: 12)),
+                          onSelected: (v) {
+                            if (v) {
+                              HapticFeedback.selectionClick();
+                              widgetRef.read(languageProvider.notifier).setLanguage(lang);
+                            }
+                          },
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
         ],
       ),

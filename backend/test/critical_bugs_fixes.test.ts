@@ -898,4 +898,144 @@ describe('Security & Consistency Audit Regression Tests (CRIT & HIGH fixes)', ()
       vi.unstubAllGlobals();
     }
   });
+
+  it('AdMob SSV standard callback suffix order (&signature=...&key_id=...) verifies cleanly', async () => {
+    const keyPair = (await crypto.subtle.generateKey(
+      { name: 'ECDSA', namedCurve: 'P-256' },
+      true,
+      ['sign', 'verify']
+    )) as CryptoKeyPair;
+    const spkiBuf = (await crypto.subtle.exportKey('spki', keyPair.publicKey)) as ArrayBuffer;
+    const spkiB64 = btoa(String.fromCharCode(...new Uint8Array(spkiBuf)));
+
+    const signedPayload = 'ad_network=5450213213286189855&ad_unit=1234&custom_data=nonce_std_1&reward_amount=3&reward_item=credits&timestamp=1700000000&transaction_id=tx_std_1&user_id=inst_std_1';
+    const sigBuf = await crypto.subtle.sign(
+      { name: 'ECDSA', hash: 'SHA-256' },
+      keyPair.privateKey,
+      new TextEncoder().encode(signedPayload)
+    );
+    const sigB64Url = btoa(String.fromCharCode(...new Uint8Array(sigBuf)))
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+
+    const mockFetch = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ keys: [{ keyId: 888, base64: spkiB64 }] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+    vi.stubGlobal('fetch', mockFetch);
+
+    try {
+      const standardQuery = `${signedPayload}&signature=${encodeURIComponent(sigB64Url)}&key_id=888`;
+      const ok = await verifyAdMobSsvSignature(
+        standardQuery,
+        '888',
+        sigB64Url,
+        'https://gstatic.com/admob/reward/verifier-keys.json',
+        false
+      );
+      expect(ok).toBe(true);
+
+      const bad = await verifyAdMobSsvSignature(
+        standardQuery,
+        '888',
+        sigB64Url.slice(0, -4) + 'AAAA',
+        'https://gstatic.com/admob/reward/verifier-keys.json',
+        false
+      );
+      expect(bad).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('Public /privacy and /health routes return 200', async () => {
+    const { default: appEntry } = await import('../src/index');
+    const privacyRes = await appEntry.request('/privacy', { method: 'GET' });
+    expect(privacyRes.status).toBe(200);
+    expect(await privacyRes.text()).toContain('Privacy Policy');
+
+    const healthRes = await appEntry.request('/health', { method: 'GET' });
+    expect(healthRes.status).toBe(200);
+  });
+
+  it('POST /v1/analytics validates whitelisted events and rejects unknown events', async () => {
+    const { default: appEntry } = await import('../src/index');
+    const validRes = await appEntry.request(
+      '/v1/analytics',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-App-Instance-Id': '11111111-1111-4111-8111-111111111111',
+        },
+        body: JSON.stringify({ event_name: 'onboarding_complete', variant: 'v2' }),
+      },
+      { ENVIRONMENT: 'test', MAX_DAILY_FREE_CREDITS: '3' } as any
+    );
+    expect(validRes.status).toBe(200);
+
+    const invalidRes = await appEntry.request(
+      '/v1/analytics',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-App-Instance-Id': '11111111-1111-4111-8111-111111111111',
+        },
+        body: JSON.stringify({ event_name: 'arbitrary_unlisted_event' }),
+      },
+      { ENVIRONMENT: 'test', MAX_DAILY_FREE_CREDITS: '3' } as any
+    );
+    expect(invalidRes.status).toBe(400);
+  });
+
+  it('GeminiProvider throws in production when GEMINI_API_KEY is missing instead of returning mock text', async () => {
+    const { GeminiProvider } = await import('../src/ai/gemini');
+    const prodProvider = new GeminiProvider({ ENVIRONMENT: 'production' } as any);
+    await expect(
+      prodProvider.generateReplies({
+        message: 'hello',
+        tone: 'friendly',
+        language: 'English',
+        length: 'short',
+        count: 3,
+      })
+    ).rejects.toThrow(/GEMINI_API_KEY/i);
+  });
+
+  it('AdMob SSV and verify-reward fail closed in production even if SKIP_SSV_VERIFY_FOR_DEV=true', async () => {
+    const { default: appEntry } = await import('../src/index');
+    const prodEnv = {
+      ENVIRONMENT: 'production',
+      SKIP_SSV_VERIFY_FOR_DEV: 'true',
+      MAX_DAILY_FREE_CREDITS: '3',
+    } as any;
+
+    const ssvRes = await appEntry.request(
+      '/v1/ads/ssv?ad_network=5450213213286189855&transaction_id=tx_prod_1&user_id=22222222-2222-4222-8222-222222222222&key_id=1&signature=invalid_sig',
+      { method: 'GET' },
+      prodEnv
+    );
+    expect(ssvRes.status).toBe(403);
+
+    const verifyRes = await appEntry.request(
+      '/v1/ads/verify-reward',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-App-Instance-Id': '22222222-2222-4222-8222-222222222222',
+        },
+        body: JSON.stringify({ reward_id: 'rew_prod_bypass_test' }),
+      },
+      prodEnv
+    );
+    expect(verifyRes.status).toBe(200);
+    const json = (await verifyRes.json()) as { verified: boolean; credits_added: number };
+    expect(json.verified).toBe(false);
+    expect(json.credits_added).toBe(0);
+  });
 });

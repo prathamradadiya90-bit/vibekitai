@@ -39,8 +39,10 @@ adsRoute.get('/ads/ssv', async (c) => {
   } = queryResult.data;
 
   let isSignatureValid = false;
+  const isProd = c.env.ENVIRONMENT === 'production';
   const isDevOrTest = c.env.ENVIRONMENT === 'development' || c.env.ENVIRONMENT === 'test';
-  if (c.env.SKIP_SSV_VERIFY_FOR_DEV === 'true' || c.env.ENVIRONMENT === 'test') {
+  const allowBypass = !isProd && (c.env.SKIP_SSV_VERIFY_FOR_DEV === 'true' || c.env.ENVIRONMENT === 'test');
+  if (allowBypass) {
     isSignatureValid = true;
   } else {
     isSignatureValid = await verifyAdMobSsvSignature(
@@ -59,6 +61,7 @@ adsRoute.get('/ads/ssv', async (c) => {
 
   let nonce: string | undefined;
   let rewardId: string | undefined;
+  let purpose: string | undefined;
   let targetInstallationId = installationId;
 
   if (customData) {
@@ -67,6 +70,7 @@ adsRoute.get('/ads/ssv', async (c) => {
       if (parsed && typeof parsed === 'object') {
         nonce = parsed.nonce;
         rewardId = parsed.reward_id || parsed.rewardId;
+        purpose = parsed.purpose;
         if (!targetInstallationId && (parsed.userId || parsed.installationId || parsed.user_id)) {
           targetInstallationId = parsed.userId || parsed.installationId || parsed.user_id;
         }
@@ -90,6 +94,7 @@ adsRoute.get('/ads/ssv', async (c) => {
     keyId: parseInt(keyId, 10) || 0,
     adNetwork: adNetwork || 'admob',
     nonce,
+    isStreakFreeze: purpose === 'streak_freeze',
   });
 
   if (!recordResult.success) {
@@ -125,7 +130,9 @@ adsRoute.post('/ads/verify-reward', async (c) => {
   const quota = await quotaManager.getQuotaStatus(installationId);
   const creditsPerAd = parseInt(c.env.REWARD_CREDITS_PER_AD || '3', 10);
 
-  if (c.env.SKIP_SSV_VERIFY_FOR_DEV === 'true' || c.env.ENVIRONMENT === 'test') {
+  const isProd = c.env.ENVIRONMENT === 'production';
+  const allowBypass = !isProd && (c.env.SKIP_SSV_VERIFY_FOR_DEV === 'true' || c.env.ENVIRONMENT === 'test');
+  if (allowBypass) {
     const rewardId = bodyResult.data.reward_id || `dev_reward_${Date.now()}`;
     const recordResult = await quotaManager.recordSsvReward({
       installationId,

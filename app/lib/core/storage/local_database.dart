@@ -140,7 +140,9 @@ class LocalDatabase {
             .replaceAll(r'\', r'\\')
             .replaceAll('%', r'\%')
             .replaceAll('_', r'\_');
-        whereClauses.add(r"(title LIKE ? ESCAPE '\' OR content LIKE ? ESCAPE '\')");
+        whereClauses.add(
+            r"(title LIKE ? ESCAPE '\' OR content LIKE ? ESCAPE '\' OR category LIKE ? ESCAPE '\')");
+        whereArgs.add('%$escaped%');
         whereArgs.add('%$escaped%');
         whereArgs.add('%$escaped%');
       }
@@ -171,7 +173,8 @@ class LocalDatabase {
         list = list
             .where((i) =>
                 i.title.toLowerCase().contains(q) ||
-                i.content.toLowerCase().contains(q))
+                i.content.toLowerCase().contains(q) ||
+                i.category.toLowerCase().contains(q))
             .toList();
       }
       if (offset >= list.length) return [];

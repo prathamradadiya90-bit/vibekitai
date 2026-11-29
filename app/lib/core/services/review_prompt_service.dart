@@ -109,7 +109,7 @@ class ReviewPromptService {
               ),
               const SizedBox(height: 16),
               Text(
-                'Enjoying VibeKit AI?',
+                'Enjoying ${AppConfig.appName}?',
                 style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,

@@ -55,7 +55,7 @@ class PreferencesService {
   }
 
   String getThemeMode() {
-    return _prefs.getString(_keyThemeMode) ?? 'system';
+    return _prefs.getString(_keyThemeMode) ?? 'light';
   }
 
   Future<void> setThemeMode(String mode) async {
@@ -77,14 +77,20 @@ class PreferencesService {
   static const String _keyAchievementBonusXp = 'achievement_bonus_xp';
   static const String _keyWebHistoryJson = 'web_history_items_json';
   static const String _keyNotificationsEnabled = 'streak_notifications_enabled';
+  static const String _keyReferralCode = 'public_referral_code';
+  static const String _keySavedPresets = 'studio_context_presets_v1';
 
-  String getTodayLocalDateStr() {
-    final now = DateTime.now();
+  /// Returns the current UTC calendar date (YYYY-MM-DD) used to align daily resets with the server.
+  String getTodayUtcDateStr() {
+    final now = DateTime.now().toUtc();
     final y = now.year.toString().padLeft(4, '0');
     final m = now.month.toString().padLeft(2, '0');
     final d = now.day.toString().padLeft(2, '0');
     return '$y-$m-$d';
   }
+
+  /// Backward-compatible alias that now returns the canonical UTC calendar date.
+  String getTodayLocalDateStr() => getTodayUtcDateStr();
 
   String? getLastCreditResetDate() {
     return _prefs.getString(_keyLastCreditResetDate);
@@ -135,6 +141,27 @@ class PreferencesService {
 
   Future<void> setNotificationsEnabled(bool enabled) async {
     await _prefs.setBool(_keyNotificationsEnabled, enabled);
+  }
+
+  String? getReferralCode() {
+    final code = _prefs.getString(_keyReferralCode)?.trim();
+    return (code != null && code.isNotEmpty) ? code : null;
+  }
+
+  Future<void> setReferralCode(String? code) async {
+    if (code == null || code.trim().isEmpty) {
+      await _prefs.remove(_keyReferralCode);
+    } else {
+      await _prefs.setString(_keyReferralCode, code.trim());
+    }
+  }
+
+  List<String> getSavedPresets() {
+    return _prefs.getStringList(_keySavedPresets) ?? [];
+  }
+
+  Future<void> setSavedPresets(List<String> presets) async {
+    await _prefs.setStringList(_keySavedPresets, presets.take(8).toList());
   }
 
   String? getWebHistoryJson() {

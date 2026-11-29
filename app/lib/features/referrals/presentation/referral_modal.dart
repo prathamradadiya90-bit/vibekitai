@@ -30,6 +30,7 @@ class _ReferralModalState extends ConsumerState<ReferralModal> {
   final _codeController = TextEditingController();
   bool _isLoading = true;
   bool _isClaiming = false;
+  String? _statsError;
   int _totalReferred = 0;
   int _creditsEarned = 0;
   int _maxReferrals = 10;
@@ -48,6 +49,10 @@ class _ReferralModalState extends ConsumerState<ReferralModal> {
   }
 
   Future<void> _fetchStats() async {
+    setState(() {
+      _isLoading = true;
+      _statsError = null;
+    });
     final apiClient = ref.read(apiClientProvider);
     try {
       final res = await apiClient.getReferralStats();
@@ -60,16 +65,29 @@ class _ReferralModalState extends ConsumerState<ReferralModal> {
           _isLoading = false;
         });
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
-        setState(() => _isLoading = false);
+        setState(() {
+          _isLoading = false;
+          _statsError = e is ApiException
+              ? e.message
+              : 'Could not load referral details. Check your connection and retry.';
+        });
       }
     }
   }
 
   Future<void> _claimReferral() async {
-    final code = _codeController.text.trim();
-    if (code.isEmpty) return;
+    final code = _codeController.text.trim().toUpperCase();
+    if (code.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter your friend\'s referral code first.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
 
     setState(() => _isClaiming = true);
     final apiClient = ref.read(apiClientProvider);
@@ -169,7 +187,31 @@ class _ReferralModalState extends ConsumerState<ReferralModal> {
             const SizedBox(height: 24),
             if (_isLoading)
               const ResultCardSkeleton()
-            else ...[
+            else if (_statsError != null) ...[
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppColors.error.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      _statsError!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: isDark ? Colors.white : AppColors.textPrimaryLight),
+                    ),
+                    const SizedBox(height: 10),
+                    ElevatedButton.icon(
+                      onPressed: _fetchStats,
+                      icon: const Icon(Icons.refresh_rounded, size: 18),
+                      label: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+            ] else ...[
               // Stats Card
               Container(
                 padding: const EdgeInsets.all(16),
@@ -278,6 +320,11 @@ class _ReferralModalState extends ConsumerState<ReferralModal> {
                   Expanded(
                     child: TextField(
                       controller: _codeController,
+                      textCapitalization: TextCapitalization.characters,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) {
+                        if (!_isClaiming) _claimReferral();
+                      },
                       decoration: InputDecoration(
                         hintText: "Enter friend's code",
                         isDense: true,

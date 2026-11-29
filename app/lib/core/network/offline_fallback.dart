@@ -298,6 +298,7 @@ class OfflineFallback {
       tone: request.tone,
       language: request.language,
       creditsRemaining: remainingCredits,
+      isOfflineFallback: true,
     );
   }
 
@@ -326,6 +327,7 @@ class OfflineFallback {
         ],
         hashtags: ['#GujaratiVibes', '#RealMoments', '#DailyLife', vibeTag],
         creditsRemaining: remainingCredits,
+        isOfflineFallback: true,
       );
     }
 
@@ -346,6 +348,7 @@ class OfflineFallback {
         ],
         hashtags: ['#DesiVibes', '#RealMoments', '#DailyLife', vibeTag],
         creditsRemaining: remainingCredits,
+        isOfflineFallback: true,
       );
     }
 
@@ -366,6 +369,7 @@ class OfflineFallback {
         ],
         hashtags: ['#HindiQuotes', '#RealMoments', '#DailyLife', vibeTag],
         creditsRemaining: remainingCredits,
+        isOfflineFallback: true,
       );
     }
 
@@ -391,6 +395,7 @@ class OfflineFallback {
         "#CreatorLife",
       ],
       creditsRemaining: remainingCredits,
+      isOfflineFallback: true,
     );
   }
 
@@ -451,6 +456,7 @@ class OfflineFallback {
         "@curated_${vibeSlug.isEmpty ? 'aesthetic' : vibeSlug}",
       ],
       creditsRemaining: remainingCredits,
+      isOfflineFallback: true,
     );
   }
 
@@ -474,6 +480,7 @@ class OfflineFallback {
           'સરસ! મને કહેજો કે કયો સમય ફાવશે.',
         ],
         creditsRemaining: remainingCredits,
+        isOfflineFallback: true,
       );
     }
 
@@ -490,6 +497,7 @@ class OfflineFallback {
           'Scene sorted rakhte hain — batao kab free ho.',
         ],
         creditsRemaining: remainingCredits,
+        isOfflineFallback: true,
       );
     }
 
@@ -506,6 +514,7 @@ class OfflineFallback {
           'ठीक है, जब आपका शेड्यूल बने तब बात करते हैं।',
         ],
         creditsRemaining: remainingCredits,
+        isOfflineFallback: true,
       );
     }
 
@@ -521,6 +530,7 @@ class OfflineFallback {
         "Let's catch up soon. Let me know when you have a free evening.",
       ],
       creditsRemaining: remainingCredits,
+      isOfflineFallback: true,
     );
   }
 }

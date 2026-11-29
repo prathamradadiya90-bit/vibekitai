@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../core/constants/app_colors.dart';
@@ -59,6 +62,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   }
 
   int _searchRequestId = 0;
+  int _currentLimit = 50;
+  bool _hasMore = false;
 
   Future<void> _loadItems() async {
     final currentRequestId = ++_searchRequestId;
@@ -74,21 +79,37 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       type: typeFilter,
       onlyFavorites: isFavoritesOnly,
       query: query.isEmpty ? null : query,
+      limit: _currentLimit + 1,
     );
 
     if (mounted && currentRequestId == _searchRequestId) {
       setState(() {
-        _items = results;
+        _hasMore = results.length > _currentLimit;
+        _items = results.take(_currentLimit).toList();
         _isLoading = false;
       });
     }
   }
 
-  Future<void> _deleteItem(String id) async {
+  Future<void> _deleteItem(HistoryItem item) async {
     final db = ref.read(localDatabaseProvider);
-    await db.deleteItem(id);
+    await db.deleteItem(item.id);
     ref.read(historyRevisionProvider.notifier).state++;
-    _loadItems();
+    await _loadItems();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('Creation deleted'),
+        behavior: SnackBarBehavior.floating,
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () async {
+            await db.insertItem(item);
+            ref.read(historyRevisionProvider.notifier).state++;
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> _toggleFavorite(HistoryItem item) async {
@@ -136,6 +157,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    ref.listen<int>(historyRevisionProvider, (_, __) {
+      if (mounted) _loadItems();
+    });
 
     return Scaffold(
       appBar: AppBar(
@@ -187,7 +211,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       label: Text(tab['label']!),
                       selected: isSelected,
                       onSelected: (val) {
-                        setState(() => _selectedFilter = tab['id']!);
+                        setState(() {
+                          _selectedFilter = tab['id']!;
+                          _currentLimit = 50;
+                        });
                         _loadItems();
                       },
                       selectedColor: isDark ? AppColors.accent : AppColors.primary,
@@ -232,10 +259,22 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           physics: const BouncingScrollPhysics(),
                           padding: const EdgeInsets.symmetric(
                               horizontal: 20, vertical: 12),
-                          itemCount: _items.length,
+                          itemCount: _items.length + (_hasMore ? 1 : 0),
                           separatorBuilder: (_, __) =>
                               const SizedBox(height: 12),
                           itemBuilder: (context, index) {
+                            if (index >= _items.length) {
+                              return Center(
+                                child: TextButton.icon(
+                                  onPressed: () {
+                                    setState(() => _currentLimit += 50);
+                                    _loadItems();
+                                  },
+                                  icon: const Icon(Icons.expand_more_rounded),
+                                  label: const Text('Load Older Creations'),
+                                ),
+                              );
+                            }
                             final item = _items[index];
                             final formattedDate = DateFormat('MMM d, h:mm a')
                                 .format(item.createdAt);
@@ -263,7 +302,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                             final dateLabel = _dateGroupLabel(item.createdAt);
                             final showDateHeader = index == 0 ||
                                 _dateGroupLabel(_items[index - 1].createdAt) != dateLabel;
-                            final thumbBytes = _decodeCardPreview(item);
+                            final cardThumb = _buildCardThumbnail(item);
 
                             return StaggeredEntrance(
                               key: ValueKey<String>('hist_${item.id}'),
@@ -394,13 +433,32 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                                   child: IconButton(
                                                     padding: const EdgeInsets.all(6),
                                                     constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                                    icon: Icon(
+                                                      Icons.auto_fix_high_rounded,
+                                                      size: 18,
+                                                      color: isDark ? Colors.white70 : AppColors.textSecondaryLight,
+                                                    ),
+                                                    tooltip: 'Remix in Studio',
+                                                    onPressed: () {
+                                                      if (item.type == 'card') {
+                                                        context.push('/card-maker?initialPrompt=${Uri.encodeComponent(item.content)}');
+                                                      } else {
+                                                        context.push('/studio?tab=${Uri.encodeQueryComponent(item.type)}&prompt=${Uri.encodeComponent(item.content)}');
+                                                      }
+                                                    },
+                                                  ),
+                                                ),
+                                                TactileScale(
+                                                  child: IconButton(
+                                                    padding: const EdgeInsets.all(6),
+                                                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                                                     icon: const Icon(
                                                         Icons.delete_outline_rounded,
                                                         size: 18,
                                                         color: AppColors.error),
                                                     tooltip: 'Delete',
                                                     onPressed: () =>
-                                                        _deleteItem(item.id),
+                                                        _deleteItem(item),
                                                   ),
                                                 ),
                                               ],
@@ -411,18 +469,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                         Row(
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
-                                            if (thumbBytes != null) ...[
-                                              ClipRRect(
-                                                borderRadius: BorderRadius.circular(10),
-                                                child: Image.memory(
-                                                  thumbBytes,
-                                                  width: 56,
-                                                  height: 56,
-                                                  fit: BoxFit.cover,
-                                                  errorBuilder: (_, __, ___) =>
-                                                      const SizedBox.shrink(),
-                                                ),
-                                              ),
+                                            if (cardThumb != null) ...[
+                                              cardThumb,
                                               const SizedBox(width: 12),
                                             ],
                                             Expanded(
@@ -462,16 +510,43 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     return DateFormat('MMM d, y').format(dt);
   }
 
-  Uint8List? _decodeCardPreview(HistoryItem item) {
+  Widget? _buildCardThumbnail(HistoryItem item) {
     final raw = item.extraData;
-    if (item.type != 'card' || raw == null) return null;
+    if (item.type != 'card' || raw == null || raw.isEmpty) return null;
     const prefix = 'data:image/png;base64,';
-    if (!raw.startsWith(prefix)) return null;
-    try {
-      return base64Decode(raw.substring(prefix.length));
-    } catch (_) {
-      return null;
+    if (raw.startsWith(prefix)) {
+      try {
+        final bytes = base64Decode(raw.substring(prefix.length));
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Image.memory(
+            bytes,
+            width: 56,
+            height: 56,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+          ),
+        );
+      } catch (_) {
+        return null;
+      }
     }
+    if (!kIsWeb && !raw.startsWith('web_export:')) {
+      final file = File(raw);
+      if (file.existsSync()) {
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Image.file(
+            file,
+            width: 56,
+            height: 56,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+          ),
+        );
+      }
+    }
+    return null;
   }
 
   Widget _buildEmptyState(bool isDark) {

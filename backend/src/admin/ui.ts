@@ -9,7 +9,7 @@ export function getAdminHtml(): string {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <title>VibeKit AI - Admin Console</title>
+  <title>ReplyVibe AI - Admin Console</title>
   <style>
     :root {
       --bg-primary: #0a0e17;
@@ -199,7 +199,7 @@ export function getAdminHtml(): string {
 <body>
   <header>
     <div class="brand">
-      <span>✨ VibeKit AI</span>
+      <span>ReplyVibe AI</span>
       <span class="badge-pro">Admin</span>
       <span id="userRoleBadge" class="badge-role">authenticating...</span>
     </div>
@@ -258,7 +258,7 @@ export function getAdminHtml(): string {
         </div>
       </div>
 
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem;">
         <div class="card">
           <div class="card-title">Streak Distribution</div>
           <div id="streakDistribution" style="display: flex; flex-direction: column; gap: 0.5rem;"></div>
@@ -266,6 +266,10 @@ export function getAdminHtml(): string {
         <div class="card">
           <div class="card-title">Generations by Category</div>
           <div id="categoryBreakdown" style="display: flex; flex-direction: column; gap: 0.5rem;"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">30-Day Funnel & Conversion</div>
+          <div id="funnelBreakdown" style="display: flex; flex-direction: column; gap: 0.5rem;"></div>
         </div>
       </div>
     </div>
@@ -358,7 +362,7 @@ export function getAdminHtml(): string {
           <div class="form-group">
             <label class="form-label">Primary AI Provider</label>
             <select id="cfgAiProvider" class="input-field">
-              <option value="gemini">Google Gemini 1.5</option>
+              <option value="gemini">Google Gemini 2.0 Flash</option>
               <option value="groq">Groq Llama 3</option>
               <option value="openrouter">OpenRouter Multi</option>
               <option value="openai">OpenAI GPT-4o-mini</option>
@@ -589,12 +593,13 @@ export function getAdminHtml(): string {
 
     async function init() {
       const me = await apiFetch('/v1/admin/me');
-      if (me) {
-        currentRole = me.role;
-        document.getElementById('userRoleBadge').textContent = me.role.toUpperCase();
-        document.getElementById('userRoleBadge').style.borderColor = me.role === 'admin' ? '#10b981' : '#f59e0b';
-        document.getElementById('userEmailText').textContent = me.email;
+      if (!me) {
+        return;
       }
+      currentRole = me.role;
+      document.getElementById('userRoleBadge').textContent = me.role.toUpperCase();
+      document.getElementById('userRoleBadge').style.borderColor = me.role === 'admin' ? '#10b981' : '#f59e0b';
+      document.getElementById('userEmailText').textContent = me.email;
       loadDashboard();
     }
 
@@ -625,9 +630,17 @@ export function getAdminHtml(): string {
 
       // Render Categories
       const catHtml = Object.entries(data.generations.byCategory).map(([k, v]) =>
-        \`<div>\${k.toUpperCase()}: <strong>\${v}</strong></div>\`
+        \`<div>\${escapeHtml(String(k).toUpperCase())}: <strong>\${Number(v)}</strong></div>\`
       ).join('');
       document.getElementById('categoryBreakdown').innerHTML = catHtml || '<div>No generations recorded today yet.</div>';
+
+      // Render 30-day Privacy-Safe Analytics Funnel
+      const funnelEntries = Object.entries(data.funnel || {});
+      const funnelHtml = funnelEntries
+        .sort((a, b) => Number(b[1]) - Number(a[1]))
+        .map(([k, v]) => \`<div style="display:flex;justify-content:space-between;"><span>\${escapeHtml(k)}</span><strong>\${Number(v).toLocaleString()}</strong></div>\`)
+        .join('');
+      document.getElementById('funnelBreakdown').innerHTML = funnelHtml || '<div>No funnel telemetry recorded yet.</div>';
 
       // Render SVG Sparkline
       renderTrendSvg(data.dailyHistory || []);
@@ -641,17 +654,26 @@ export function getAdminHtml(): string {
       }
       const width = 800;
       const height = 180;
+      const padX = 24;
+      const plotW = width - padX * 2;
       const maxVal = Math.max(...history.map(h => h.generations), 10);
-      const stepX = width / Math.max(history.length - 1, 1);
+      const stepX = plotW / Math.max(history.length - 1, 1);
 
-      let points = history.map((h, i) => {
-        const x = i * stepX;
-        const y = height - (h.generations / maxVal) * (height - 30) - 10;
-        return \`\${x},\${y}\`;
-      }).join(' ');
+      const coords = history.map((h, i) => {
+        const x = padX + i * stepX;
+        const y = height - (h.generations / maxVal) * (height - 40) - 22;
+        return { x, y, label: escapeHtml(String(h.stat_date || '')), val: Number(h.generations || 0) };
+      });
+      const points = coords.map(c => \`\${c.x},\${c.y}\`).join(' ');
+      const circles = coords.map(c => \`<circle cx="\${c.x}" cy="\${c.y}" r="4" fill="#818cf8"><title>\${c.label}: \${c.val} gens</title></circle>\`).join('');
+      const startLabel = coords[0]?.label || '';
+      const endLabel = coords[coords.length - 1]?.label || '';
 
       svg.innerHTML = \`
         <polyline fill="none" stroke="#6366f1" stroke-width="3" points="\${points}" />
+        \${circles}
+        <text x="\${padX}" y="\${height}" fill="#94a3b8" font-size="11">\${startLabel}</text>
+        <text x="\${width - padX}" y="\${height}" fill="#94a3b8" font-size="11" text-anchor="end">\${endLabel}</text>
       \`;
     }
 

@@ -342,7 +342,8 @@ describe('Phase 9: Admin Panel Security, RBAC & Endpoints', () => {
     const res = await app.request('/admin', { method: 'GET' }, mockEnv);
     expect(res.status).toBe(200);
     const html = await res.text();
-    expect(html).toContain('VibeKit AI - Admin Console');
+    expect(html).toContain('ReplyVibe AI - Admin Console');
+    expect(html).toContain('30-Day Funnel & Conversion');
     expect(html).toContain('Dashboard');
   });
 });

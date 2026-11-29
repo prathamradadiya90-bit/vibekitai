@@ -1183,7 +1183,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                       ),
                                       Text(
                                         quota.isPro
-                                            ? '${quota.proCreditsRemaining} credits available'
+                                            ? (quota.proCreditsRemaining > 0
+                                                ? '${quota.proCreditsRemaining} monthly credits available'
+                                                : '${quota.rewardedCreditsRemaining} bonus credits available')
                                             : '${quota.totalCreditsRemaining} remaining today',
                                         style: TextStyle(
                                           color: isDark
@@ -1580,13 +1582,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         final c = _todaysChallenge!;
                         if (c.targetFeature == 'reply') {
                           context.push(
-                              '/studio?tab=reply&prompt=${Uri.encodeComponent(c.prompt)}&option=${c.tone}');
+                              '/studio?tab=reply&prompt=${Uri.encodeComponent(c.prompt)}&option=${Uri.encodeComponent(c.tone)}&challenge=1');
                         } else if (c.targetFeature == 'caption') {
                           context.push(
-                              '/studio?tab=caption&prompt=${Uri.encodeComponent(c.prompt)}&option=${c.tone}');
+                              '/studio?tab=caption&prompt=${Uri.encodeComponent(c.prompt)}&option=${Uri.encodeComponent(c.tone)}&challenge=1');
                         } else {
                           context.push(
-                              '/card-maker?initialPrompt=${Uri.encodeComponent(c.prompt)}');
+                              '/card-maker?initialPrompt=${Uri.encodeComponent(c.prompt)}&challenge=1');
                         }
                       },
                       borderRadius: BorderRadius.circular(20),
@@ -1708,7 +1710,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         final item = _recentCreations[index];
                         return TactileScale(
                           child: InkWell(
-                            onTap: () => context.push('/history'),
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              if (item.type == 'card') {
+                                context.push('/card-maker?initialPrompt=${Uri.encodeComponent(item.content)}');
+                              } else {
+                                context.push('/studio?tab=${Uri.encodeQueryComponent(item.type)}&prompt=${Uri.encodeComponent(item.content)}');
+                              }
+                            },
                             borderRadius: BorderRadius.circular(14),
                             child: Container(
                               width: 200,
@@ -1754,7 +1763,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     if (item.isFavorite)
                                       const Icon(Icons.favorite,
                                           size: 12,
-                                          color: AppColors.accentPink),
+                                          color: AppColors.accentPink)
+                                    else
+                                      Icon(
+                                        Icons.auto_fix_high_rounded,
+                                        size: 12,
+                                        color: isDark ? AppColors.accentWarm : AppColors.primary,
+                                      ),
                                   ],
                                 ),
                                 const SizedBox(height: 8),

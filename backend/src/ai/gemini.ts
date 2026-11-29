@@ -82,7 +82,8 @@ export class GeminiProvider {
     count: number;
   }): Promise<string[]> {
     if (!this.apiKey) {
-      return mockReplies(params);
+      if (this.isDevelopmentOrTest) return mockReplies(params);
+      throw new Error('GEMINI_API_KEY is not configured in production.');
     }
 
     const prompt = buildReplyPrompt(params);
@@ -108,7 +109,8 @@ export class GeminiProvider {
     hashtags: string[];
   }> {
     if (!this.apiKey) {
-      return mockCaptions(params);
+      if (this.isDevelopmentOrTest) return mockCaptions(params);
+      throw new Error('GEMINI_API_KEY is not configured in production.');
     }
 
     const prompt = buildCaptionPrompt(params);
@@ -137,7 +139,8 @@ export class GeminiProvider {
     usernames: string[];
   }> {
     if (!this.apiKey) {
-      return mockBios(params);
+      if (this.isDevelopmentOrTest) return mockBios(params);
+      throw new Error('GEMINI_API_KEY is not configured in production.');
     }
 
     const prompt = buildBioPrompt(params);
@@ -165,7 +168,8 @@ export class GeminiProvider {
     rewrites: string[];
   }> {
     if (!this.apiKey) {
-      return mockVibeCheck(params);
+      if (this.isDevelopmentOrTest) return mockVibeCheck(params);
+      throw new Error('GEMINI_API_KEY is not configured in production.');
     }
 
     const prompt = buildVibeCheckPrompt(params);

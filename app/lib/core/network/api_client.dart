@@ -223,6 +223,13 @@ class ApiClient {
     }
   }
 
+  int _effectiveCachedCredits() {
+    if (_prefs.getCachedIsPro() && _prefs.getCachedProCredits() > 0) {
+      return _prefs.getCachedProCredits();
+    }
+    return _prefs.getCachedCredits();
+  }
+
   Future<T> _runGenerationWithFallback<T>({
     required String endpoint,
     required Map<String, dynamic> body,
@@ -234,7 +241,12 @@ class ApiClient {
     try {
       final res = await _post(endpoint, body);
       final parsed = fromJson(res);
-      await _prefs.setCachedCredits(getCreditsRemaining(parsed));
+      final remaining = getCreditsRemaining(parsed);
+      if (_prefs.getCachedIsPro() && _prefs.getCachedProCredits() > 0) {
+        await _prefs.setCachedProCredits(remaining);
+      } else {
+        await _prefs.setCachedCredits(remaining);
+      }
       return parsed;
     } on ApiException catch (e) {
       // Never mask quota, rate-limit, client validation, auth, ban, or safety errors with offline fallback
@@ -250,17 +262,11 @@ class ApiClient {
           e.code == 'VALIDATION_ERROR' ||
           e.message.toUpperCase().contains('SAFETY');
       if (isClientOrPolicyError) rethrow;
-      debugPrint('ApiClient.$logTag server/network error ($e). Using smart fallback.');
-      final current = _prefs.getCachedCredits();
-      final newCredits = (current - 1).clamp(0, 999);
-      await _prefs.setCachedCredits(newCredits);
-      return fallbackBuilder(newCredits);
+      debugPrint('ApiClient.$logTag server/network error ($e). Using offline fallback without deducting credits.');
+      return fallbackBuilder(_effectiveCachedCredits());
     } catch (e) {
-      debugPrint('ApiClient.$logTag unexpected error ($e). Using smart fallback.');
-      final current = _prefs.getCachedCredits();
-      final newCredits = (current - 1).clamp(0, 999);
-      await _prefs.setCachedCredits(newCredits);
-      return fallbackBuilder(newCredits);
+      debugPrint('ApiClient.$logTag unexpected error ($e). Using offline fallback without deducting credits.');
+      return fallbackBuilder(_effectiveCachedCredits());
     }
   }
 
@@ -438,17 +444,33 @@ class ApiClient {
 
   /// Fetches referral code and statistics
   Future<Map<String, dynamic>> getReferralStats() async {
-    try {
-      return await _get(ApiEndpoints.referralStats);
-    } catch (e) {
-      return {
-        'referral_code': '',
-        'total_referred': 0,
-        'max_referrals': 10,
-        'credits_earned': 0,
-        'can_refer_more': true,
-      };
+    final res = await _get(ApiEndpoints.referralStats);
+    final code = res['referral_code'] as String?;
+    if (code != null && code.trim().isNotEmpty) {
+      await _prefs.setReferralCode(code);
     }
+    return res;
+  }
+
+  /// Sends a privacy-safe discrete funnel analytics event to the backend.
+  Future<void> logAnalyticsEvent(
+    String eventName, {
+    Map<String, dynamic>? parameters,
+  }) async {
+    final payload = <String, dynamic>{'event_name': eventName};
+    if (parameters != null) {
+      for (final entry in parameters.entries) {
+        if (const {'action_type', 'plan_id', 'source', 'variant', 'error_code'}
+            .contains(entry.key)) {
+          payload[entry.key] = entry.value.toString();
+        }
+      }
+    }
+    await _post(
+      ApiEndpoints.analytics,
+      payload,
+      timeout: const Duration(seconds: 6),
+    );
   }
 
   /// Fetches remote configuration and feature flags

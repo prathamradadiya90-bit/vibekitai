@@ -46,9 +46,9 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
       'desc': 'Unlock exclusive Sapphire, Nebula, Aura, and modern styles.',
     },
     {
-      'icon': Icons.speed_rounded,
-      'title': 'Priority AI Edge Processing',
-      'desc': 'Near-zero latency generation through dedicated compute nodes.',
+      'icon': Icons.auto_awesome_motion_rounded,
+      'title': 'Saved Presets & Remix Studio',
+      'desc': 'One-tap tone, platform, and length controls across every creator mode.',
     },
   ];
 
@@ -137,6 +137,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
     // Resolve live localized prices & verified trial phases from Play Billing when loaded.
     String yearlyPrice = 'Annual auto-renewing plan (view price in Google Play)';
     String monthlyPrice = 'Monthly auto-renewing plan (view price in Google Play)';
+    String weeklyPrice = 'Weekly auto-renewing pass (view price in Google Play)';
     String lifetimePrice = 'One-time non-consumable purchase (view price in Google Play)';
     String creditPackPrice = 'One-time 50 Credits pack (view price in Google Play)';
     bool hasYearlyFreeTrial = false;
@@ -165,6 +166,8 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
       } else if (prod.id == AppConfig.proMonthlyId) {
         monthlyPrice = '${prod.price} / month • Auto-renews monthly';
         monthlyRecurringRaw = prod.rawPrice;
+      } else if (prod.id == AppConfig.proWeeklyId) {
+        weeklyPrice = '${prod.price} / week • Auto-renews weekly';
       } else if (prod.id == AppConfig.proLifetimeId) {
         lifetimePrice = '${prod.price} • One-time payment';
       } else if (prod.id == AppConfig.creditPack50Id) {
@@ -344,8 +347,19 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
               const SizedBox(height: 16),
 
               // Plan Selection Cards
-              Text('Choose Your Pass',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textCol)),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Choose Your Pass',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textCol)),
+                  if (billing.isAvailable && billing.products.isEmpty)
+                    TextButton.icon(
+                      onPressed: () => billing.loadProducts(),
+                      icon: const Icon(Icons.refresh_rounded, size: 16),
+                      label: const Text('Reload Prices', style: TextStyle(fontSize: 12)),
+                    ),
+                ],
+              ),
               const SizedBox(height: 12),
 
               // 1. Yearly Plan (Best Value)
@@ -388,6 +402,18 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                 isDark: isDark,
               ),
 
+              const SizedBox(height: 10),
+
+              // 4. Weekly Starter Pass
+              _buildPlanCard(
+                planId: AppConfig.proWeeklyId,
+                title: 'Weekly Pass',
+                subtitle: weeklyPrice,
+                badgeText: 'FLEXIBLE',
+                savings: null,
+                isDark: isDark,
+              ),
+
               // 4. Consumable Credit Pack Top-Up (only when the server has packs enabled)
               if (billing.creditPacksEnabled) ...[
                 const SizedBox(height: 10),
@@ -423,16 +449,16 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                     Divider(height: 1, color: borderCol),
                     _buildComparisonRow('Watermark-Free Cards', 'No', 'Yes', 'Yes', isDark: isDark),
                     Divider(height: 1, color: borderCol),
-                    _buildComparisonRow('Exclusive Templates', 'Basic', 'All', 'All + Future', isDark: isDark),
+                    _buildComparisonRow('Exclusive Templates', 'Basic', 'All Styles', 'All Styles', isDark: isDark),
                     Divider(height: 1, color: borderCol),
-                    _buildComparisonRow('Priority Edge Queue', 'Standard', 'High', 'Highest VIP', isDark: isDark),
+                    _buildComparisonRow('Plan Flexibility', 'Daily Free', 'Auto-Renews', 'Pay Once Forever', isDark: isDark),
                   ],
                 ),
               ),
 
               const SizedBox(height: 24),
 
-              // Social Proof & Creator Testimonials
+              // Honest Product Value Breakdown (zero fabricated testimonials/reviews)
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
@@ -453,31 +479,31 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Icon(
-                            Icons.forum_outlined,
+                            Icons.workspace_premium_outlined,
                             size: 16,
                             color: isDark ? AppColors.accentWarm : AppColors.primary,
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Text('What Creators Say',
+                        Text('Built for Daily Creators',
                             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: textCol)),
                       ],
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      '"VibeKit Pro transformed my social workflow. The reply tones and aesthetic watermark-free cards saved me hours every week."',
+                      'Reply in English, Hindi, Hinglish, or Gujarati, refine outputs with 1-tap Remix controls, and export crisp shareable quote & meme cards without watermarks.',
                       style: TextStyle(
                         fontSize: 13,
-                        fontStyle: FontStyle.italic,
-                        color: isDark ? Colors.white.withOpacity(0.8) : AppColors.textPrimaryLight,
-                        height: 1.4,
+                        color: isDark ? Colors.white.withOpacity(0.85) : AppColors.textPrimaryLight,
+                        height: 1.45,
                       ),
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      '— VibeKit Creator Community',
+                      'Transparent credit tracking • Cancel anytime in Google Play',
                       style: TextStyle(
                         fontSize: 11,
+                        fontWeight: FontWeight.w600,
                         color: isDark ? AppColors.accentWarm : AppColors.primary,
                       ),
                     ),
@@ -563,7 +589,9 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
               child: ElevatedButton(
                 onPressed: _isPurchasing
                     ? null
-                    : (quota.isPro && _selectedPlan != AppConfig.creditPack50Id
+                    : (quota.isPro &&
+                            _selectedPlan != AppConfig.creditPack50Id &&
+                            _selectedPlan != AppConfig.proLifetimeId
                         ? _openPlaySubscriptions
                         : _handlePurchase),
                 child: _isPurchasing
@@ -574,7 +602,9 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                             strokeWidth: 2, color: Colors.white),
                       )
                     : Text(
-                        quota.isPro && _selectedPlan != AppConfig.creditPack50Id
+                        quota.isPro &&
+                                _selectedPlan != AppConfig.creditPack50Id &&
+                                _selectedPlan != AppConfig.proLifetimeId
                             ? 'Manage Active Subscription'
                             : _selectedPlan == AppConfig.proLifetimeId
                                 ? 'Get Lifetime VIP Access'

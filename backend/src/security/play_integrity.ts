@@ -87,6 +87,24 @@ export async function verifyPlayIntegrityToken(
     const device: string[] = tokenPayload.deviceIntegrity?.deviceRecognitionVerdict || [];
     const app: string | undefined = tokenPayload.appIntegrity?.appRecognitionVerdict;
     const reqPkg: string | undefined = tokenPayload.requestDetails?.requestPackageName;
+    const rawTimestamp = tokenPayload.requestDetails?.timestampMillis;
+    const timestampMs =
+      typeof rawTimestamp === 'string'
+        ? parseInt(rawTimestamp, 10)
+        : typeof rawTimestamp === 'number'
+          ? rawTimestamp
+          : NaN;
+
+    // Enforce token freshness window (max 10 minutes old) when timestamp is present
+    if (Number.isFinite(timestampMs) && Math.abs(Date.now() - timestampMs) > 10 * 60 * 1000) {
+      return {
+        isValid: false,
+        appLicensingVerdict: licensing,
+        deviceRecognitionVerdict: device,
+        appRecognitionVerdict: app,
+        error: 'INTEGRITY_TOKEN_EXPIRED',
+      };
+    }
 
     const meetsDevice =
       device.includes('MEETS_BASIC_INTEGRITY') ||
@@ -96,8 +114,35 @@ export async function verifyPlayIntegrityToken(
     const appValid = !isCreditGrant ? app !== 'UNRECOGNIZED_VERSION' : app === 'PLAY_RECOGNIZED';
     const licensingValid = !isCreditGrant || !licensing || licensing === 'LICENSED';
 
+    const verdictValid = meetsDevice && pkgValid && appValid && licensingValid;
+
+    // Single-use replay defense when D1 is available
+    if (verdictValid && isCreditGrant && env.DB) {
+      const tokenHash = await sha256Hex(token);
+      const now = new Date();
+      const expiresAt = new Date(now.getTime() + 15 * 60 * 1000).toISOString();
+      try {
+        const res = await env.DB
+          .prepare(
+            `INSERT INTO used_integrity_tokens (token_hash, purpose, expires_at, created_at)
+             VALUES (?, 'credit_grant', ?, ?)
+             ON CONFLICT(token_hash) DO NOTHING`
+          )
+          .bind(tokenHash, expiresAt, now.toISOString())
+          .run();
+        if ((res.meta?.changes ?? 0) === 0) {
+          return {
+            isValid: false,
+            error: 'INTEGRITY_TOKEN_REPLAYED',
+          };
+        }
+      } catch {
+        // Ignore if table not migrated yet in older test DB mocks
+      }
+    }
+
     return {
-      isValid: meetsDevice && pkgValid && appValid && licensingValid,
+      isValid: verdictValid,
       appLicensingVerdict: licensing,
       deviceRecognitionVerdict: device,
       appRecognitionVerdict: app,

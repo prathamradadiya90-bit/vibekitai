@@ -25,6 +25,8 @@ export interface Env {
   ADMOB_SSV_KEY_URL?: string;
   SKIP_SSV_VERIFY_FOR_DEV?: string;
   ENABLE_CREDIT_PACKS?: string;
+  RTDN_WEBHOOK_TOKEN?: string;
+  REQUIRE_PLAY_INTEGRITY_FOR_REFERRALS?: string;
   // Local dev only: accept purchases without Google Play verification when no service account is set
   ALLOW_UNVERIFIED_PURCHASES?: string;
   // Admin & Security Bindings

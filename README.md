@@ -1,69 +1,73 @@
-# VibeKit AI ⚡
+# ReplyVibe AI
 
-> **Create your next reply, caption and shareable card.**
+> **Create your next reply, caption, bio, vibe check, and shareable card.**
 
-VibeKit AI is a production-oriented Android application engineered with **Flutter (Material 3, Riverpod, GoRouter)** and an edge backend running on **Cloudflare Workers (TypeScript, Cloudflare D1, Google Gemini)**.
-
----
-
-## 📱 Features
-
-- **💬 Reply Studio:** Context-aware suggestions across 8 distinct tones (Funny, Friendly, Flirty, Confident, Professional, Polite, Supportive, Witty) and 4 languages (English, Hindi, Hinglish, Gujarati).
-- **✨ Caption Lab:** Scroll-stopping Reel hooks, viral captions, CTAs, and categorized hashtags for Instagram Reels, Posts, WhatsApp Status, and YouTube Shorts.
-- **🎨 Meme & Card Maker:** 100% offline local-first visual card engine. 8+ original templates, custom typography, aspect ratios (1:1, 9:16, 4:5), and high-resolution PNG rendering via Flutter's `RepaintBoundary`.
-- **🎯 Daily Creative Challenge:** Offline-capable rotating daily prompts to jumpstart creativity.
-- **📁 Local History & Favorites:** SQLite storage with search, filters, one-tap copy/share, and data deletion.
-- **🔒 Privacy First:** Zero mandatory account registration. Transient edge AI processing with zero permanent storage of user prompts.
-- **💎 Monetisation Architecture:** Sustainable Google AdMob integration (banner + verified rewarded ads) and Google Play In-App Billing (`vibekit_pro_monthly`, `vibekit_pro_yearly`) with authoritative backend token verification.
+ReplyVibe AI (`com.vibekit.vibekit_ai`) is a full-stack mobile and web application built with **Flutter (Material 3, Riverpod, GoRouter, SQLite)** and an edge API running on **Hono / TypeScript / Cloudflare Workers & D1 / Vercel**, powered by **Google Gemini** with multi-provider fallbacks.
 
 ---
 
-## 🏗️ Architecture & Project Structure
+## Features
+
+- **Unified AI Studio (4 Modes):**
+  - **Reply Studio:** Context-aware responses across 13 tones, 3 length options (`short`, `medium`, `detailed`), optional relationship contexts, 4 languages (`English`, `Hindi`, `Hinglish`, `Gujarati`), and 1-tap Remix actions (`Regenerate`, `Shorter`, `Warmer`, `Bolder`).
+  - **Vibe Check:** 12 specialized modes (Flag Scanner, Story Slider, Chemistry Match, Roast Me, Date Doctor, Boss Mode, Text Decrypter, and more).
+  - **Caption Lab:** Platform-specific captions, reel hooks, CTAs, and hashtags with toggle controls.
+  - **Bio Lab:** Profile bios and handle ideas tailored across Instagram, X, LinkedIn, TikTok, and Dating apps.
+- **Meme & Card Studio:** Offline-first visual canvas (`CardCanvas`) with 14 color palettes, 4 card styles (Quote, Post, Meme, Note), 4 aspect ratios (1:1, 9:16, 4:5, 16:9), saved favorites/exports, and PNG sharing.
+- **Retention & Gamification:** Daily UTC-aligned streak tracker, Streak Freezes (Pro weekly refill or ad-earned), XP levels, Achievements, Daily Creative Challenges, Aura Radar quiz, Saved Context Presets, and scheduled daily notifications.
+- **Privacy & Monetization:** Zero mandatory login, ephemeral prompt processing, single-use Play Integrity replay protection, AdMob Rewarded SSV verification, Play Billing verification (`vibekit_pro_weekly`, `vibekit_pro_monthly`, `vibekit_pro_yearly`, `vibekit_pro_lifetime`, `vibekit_credits_50`), and GDPR/Play Store data deletion (`/v1/privacy/delete-data`).
+
+---
+
+## Architecture & Project Structure
 
 ```
-vibekit-ai/
-├── app/                        # Production Flutter Android Client
-│   ├── android/                # Gradle wrapper, manifests, targetSdk 35
-│   ├── assets/                 # Bundled challenges & icons
+replyvibe-ai/
+├── app/                        # Flutter Client (Android & Web)
+│   ├── android/                # Gradle build config, share-intent receiver, targetSdk 35
+│   ├── assets/                 # Bundled challenges & assets
 │   ├── lib/
-│   │   ├── core/               # Theme, constants, network client, SQLite, providers
-│   │   ├── features/           # All 8 feature screens
-│   │   └── main.dart           # App entry point
-│   ├── test/                   # Comprehensive unit & widget tests
-│   └── pubspec.yaml            # Dependency manifest
-├── backend/                    # Cloudflare Workers TypeScript Edge API
-│   ├── migrations/             # D1 distributed SQLite schema migrations
+│   │   ├── core/               # Theme, custom vector emblems, API client, SQLite, Riverpod providers
+│   │   ├── features/           # Home, Unified Studio, Card Maker, History, Paywall, Streaks, Settings, etc.
+│   │   └── main.dart           # Entry point, lifecycle & share-intent handler
+│   ├── test/                   # Automated unit & widget regression tests
+│   └── pubspec.yaml            # Dependencies
+├── backend/                    # Hono Edge API (Workers/D1 + Vercel Node)
+│   ├── migrations/             # Sequential SQLite/D1 migrations (0001..0012)
 │   ├── src/
-│   │   ├── ai/                 # Gemini API adapter & prompt safety defense
-│   │   ├── quota/              # Atomic rate limiting & daily quota accounting
-│   │   ├── routes/             # Versioned REST endpoints (/v1/*)
-│   │   └── index.ts            # Hono application & security headers
-│   ├── test/                   # Vitest automated test suite (17/17 passed)
+│   │   ├── admin/              # RBAC auth & HTML/SVG Admin Console + funnel charts
+│   │   ├── ai/                 # Gemini adapter, Groq/OpenRouter fallback chain & pipeline
+│   │   ├── quota/              # Atomic rate limiting & daily/Pro credit accounting
+│   │   ├── routes/             # REST endpoints (/v1/*, /privacy, /terms, /health)
+│   │   ├── security/           # AdMob SSV ECDSA, Play Integrity, Play Billing & RTDN verification
+│   │   └── index.ts            # Hono application, CORS & security headers
+│   ├── test/                   # Vitest unit, security & concurrency test suites
 │   ├── wrangler.toml           # Worker & D1 database configuration
-│   └── package.json            # Node/TS dependencies
-└── docs/                       # Complete architecture, test, and release documentation
+│   └── package.json            # Dependencies
+└── docs/                       # Architecture, API, setup, audit, and rollout docs
 ```
 
 ---
 
-## 🚀 Quick Start & Testing
+## Quick Start & Verification
 
-### 1. Flutter Mobile App
+### 1. Flutter App (`app/`)
 ```bash
 cd app
 flutter pub get
-flutter test       # Runs unit & widget test suite (All 7 passed)
-flutter analyze    # Static analysis (No issues found)
-flutter run        # Run locally
+flutter analyze --no-pub lib test
+flutter test --no-pub --timeout 20s --concurrency=1
+flutter run -d web-server --web-port=8888 --dart-define=API_URL=http://127.0.0.1:8787
 ```
 
-### 2. Cloudflare Workers Backend
+### 2. Backend Edge API (`backend/`)
 ```bash
 cd backend
 npm install
-npm test           # Runs Vitest test suite (17/17 passed)
-npm run typecheck  # TypeScript strict type check (100% clean)
-npx wrangler dev   # Starts local edge server at http://127.0.0.1:8787
+npx wrangler d1 migrations apply vibekit-prod --local
+npm run typecheck
+npm test
+npx wrangler dev --port 8787
 ```
 
 ---

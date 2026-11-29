@@ -8,10 +8,11 @@ export const configRoute = new Hono<AppHonoEnv>();
 configRoute.get('/config', async (c) => {
   const cfg = getAppConfig(c.env);
 
-  c.header('Cache-Control', 'public, max-age=300, s-maxage=300');
+  c.header('Cache-Control', 'public, max-age=60, s-maxage=60');
 
   const baseConfig = {
     app_name: 'VibeKit AI',
+    display_name: 'ReplyVibe AI',
     version: '1.1.0',
     model: cfg.geminiModel,
     daily_free_credits: cfg.maxDailyFreeCredits,
@@ -39,8 +40,8 @@ configRoute.get('/config', async (c) => {
       variant: 'default',
       max_full_screens_per_session: 1,
     },
-    privacy_policy_url: 'https://vibekit.ai/privacy',
-    terms_of_service_url: 'https://vibekit.ai/terms',
+    privacy_policy_url: 'https://replyvibe-api.vercel.app/privacy-policy',
+    terms_of_service_url: 'https://replyvibe-api.vercel.app/terms',
   };
 
   try {
@@ -48,6 +49,7 @@ configRoute.get('/config', async (c) => {
     const dynamicOverrides = await remoteRepo.getLatestConfig<Record<string, any>>('app_remote_config');
     if (dynamicOverrides?.value) {
       const ov = dynamicOverrides.value;
+      const flatVariant = typeof ov.paywall_variant === 'string' ? { variant: ov.paywall_variant } : {};
       return c.json({
         ...baseConfig,
         ...ov,
@@ -65,6 +67,7 @@ configRoute.get('/config', async (c) => {
         },
         paywall: {
           ...baseConfig.paywall,
+          ...flatVariant,
           ...(ov.paywall ?? {}),
         },
       });

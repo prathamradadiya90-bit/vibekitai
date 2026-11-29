@@ -35,7 +35,9 @@ class ResponsiveAppShell extends StatelessWidget {
         const frameWidth = maxMobileWidth;
         final maxHeight = constraints.maxHeight;
         final verticalMargin = maxHeight > 860 ? 24.0 : 8.0;
-        final frameHeight = (maxHeight - (verticalMargin * 2)).clamp(600.0, 940.0);
+        final availableHeight = (maxHeight - (verticalMargin * 2)).clamp(320.0, 940.0);
+        final frameHeight = availableHeight;
+        final showSideBadge = constraints.maxWidth >= frameWidth + 420;
 
         return Scaffold(
           backgroundColor: const Color(0xFF0F0B07), // Deep Roasted Coffee Obsidian
@@ -184,7 +186,8 @@ class ResponsiveAppShell extends StatelessWidget {
                 ),
               ),
 
-              // 3. Desktop Floating Header Hint (Top Left)
+              // 3. Desktop Floating Header Hint (only when wide enough to avoid bezel overlap)
+              if (showSideBadge)
               Positioned(
                 top: 16,
                 left: 24,
@@ -204,7 +207,7 @@ class ResponsiveAppShell extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
-                          'VibeKit Studio Web',
+                          'ReplyVibe Studio Web',
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 14,

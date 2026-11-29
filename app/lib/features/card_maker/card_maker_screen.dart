@@ -25,8 +25,13 @@ import 'card_templates.dart';
 
 class CardMakerScreen extends ConsumerStatefulWidget {
   final String? initialText;
+  final bool fromChallenge;
 
-  const CardMakerScreen({super.key, this.initialText});
+  const CardMakerScreen({
+    super.key,
+    this.initialText,
+    this.fromChallenge = false,
+  });
 
   @override
   ConsumerState<CardMakerScreen> createState() => _CardMakerScreenState();
@@ -124,7 +129,17 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
       _textController.text = widget.initialText!;
     } else {
       _textController.text = 'Late night coffee & big dreams.';
-      _authorController.text = 'vibekit';
+      _authorController.text = 'replyvibe';
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant CardMakerScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialText != null &&
+        widget.initialText != oldWidget.initialText &&
+        widget.initialText!.isNotEmpty) {
+      _textController.text = widget.initialText!;
     }
   }
 
@@ -228,17 +243,22 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
           ),
         );
         ref.read(historyRevisionProvider.notifier).state++;
-        final instId = ref.read(preferencesServiceProvider).getAppInstanceId();
+        final prefs = ref.read(preferencesServiceProvider);
+        final publicReferralCode = prefs.getReferralCode();
         await ShareService.shareImage(
           filePath ?? '',
           text: text,
-          installationId: instId,
+          installationId: publicReferralCode,
           imageBytes: pngBytes,
         );
         AnalyticsService.instance.logShareCard();
         ref.read(streakProvider.notifier).recordAction('card_export');
+        if (widget.fromChallenge) {
+          await prefs.incrementChallengesSolved();
+          ref.read(streakProvider.notifier).recordAction('challenge');
+        }
 
-        await ref.read(preferencesServiceProvider).incrementCardsExported();
+        await prefs.incrementCardsExported();
         if (mounted) {
           await ref.read(achievementServiceProvider).checkAndUnlockAchievements(context: context);
         }
@@ -1094,32 +1114,55 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
 
   // 4. Modern Primary Action Bar
   Widget _buildBottomActionBar(bool isDark) {
-    return TactileScale(
-      enabled: !_isExporting,
-      child: SizedBox(
-        height: 48,
-        width: double.infinity,
-        child: ElevatedButton.icon(
-          onPressed: _isExporting ? null : _exportAndShare,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            foregroundColor: Colors.white,
+    return Row(
+      children: [
+        OutlinedButton.icon(
+          onPressed: (_isSavingFavorite || _isExporting) ? null : _saveToFavorites,
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(0, 48),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            elevation: 2,
+            side: BorderSide(color: isDark ? AppColors.borderDark : AppColors.borderLight),
           ),
-          icon: _isExporting
+          icon: _isSavingFavorite
               ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Icon(Icons.share_rounded, size: 18),
-          label: Text(
-            _isExporting ? 'Exporting High-Res...' : 'Export & Share Card',
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              : const Icon(Icons.save_alt_rounded, size: 18),
+          label: const Text('Save', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: TactileScale(
+            enabled: !_isExporting,
+            child: SizedBox(
+              height: 48,
+              child: ElevatedButton.icon(
+                onPressed: _isExporting ? null : _exportAndShare,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  elevation: 2,
+                ),
+                icon: _isExporting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Icon(Icons.share_rounded, size: 18),
+                label: Text(
+                  _isExporting ? 'Exporting High-Res...' : 'Export & Share Card',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                ),
+              ),
+            ),
           ),
         ),
-      ),
+      ],
     );
   }
 }

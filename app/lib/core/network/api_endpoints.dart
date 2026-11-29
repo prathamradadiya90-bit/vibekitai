@@ -21,4 +21,5 @@ class ApiEndpoints {
   static const String vibeCheck = '/v1/generations/vibe-check';
   static const String claimReferral = '/v1/referrals/claim';
   static const String referralStats = '/v1/referrals/stats';
+  static const String analytics = '/v1/analytics';
 }

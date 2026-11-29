@@ -36,10 +36,15 @@ class AdMobService {
   bool get isShowingAd => _isShowingRewardedAd;
 
   void updateProStatus(bool isPro) {
+    final wasPro = _isProUser;
     _isProUser = isPro;
     if (_isProUser) {
       // Free memory on Pro upgrade
       dispose();
+    } else if (wasPro && _isInitialized) {
+      // Preload ads again if a user's Pro pass expired or refunded
+      loadRewardedAd();
+      loadInterstitialAd();
     }
   }
 

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../../core/services/analytics_service.dart';
 import '../../../models/streak_model.dart';
 
 class StreakNotifier extends StateNotifier<StreakModel> {
@@ -53,14 +54,19 @@ class StreakNotifier extends StateNotifier<StreakModel> {
       if (!mounted) return -1;
       if (res['success'] == true) {
         final xpAwarded = (res['xp_awarded'] as num?)?.toInt() ?? 0;
+        final prevStreak = state.currentStreak;
+        final nextStreak = (res['current_streak'] as num?)?.toInt() ?? state.currentStreak;
         final newXp = state.totalXp + xpAwarded;
         state = state.copyWith(
-          currentStreak: (res['current_streak'] as num?)?.toInt() ?? state.currentStreak,
+          currentStreak: nextStreak,
           longestStreak: (res['longest_streak'] as num?)?.toInt() ?? state.longestStreak,
           totalXp: newXp,
           level: (newXp / 100).floor() + 1,
           checkedInToday: true,
         );
+        if (nextStreak > prevStreak) {
+          AnalyticsService.instance.logStreakDay(nextStreak);
+        }
         return xpAwarded;
       }
       return -1;

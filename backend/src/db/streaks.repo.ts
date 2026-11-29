@@ -62,14 +62,18 @@ export class StreaksRepository {
     );
   }
 
-  async refillProFreeze(installationId: string, nowIso: string): Promise<boolean> {
+  async refillProFreeze(installationId: string, nowIso: string, cutoffIso?: string): Promise<boolean> {
+    const sevenDaysAgoIso =
+      cutoffIso ?? new Date(new Date(nowIso).getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
     const res = await this.db
       .prepare(
         `UPDATE streaks
          SET freeze_count = freeze_count + 1, pro_freeze_refilled_at = ?, updated_at = ?
-         WHERE installation_id = ? AND freeze_count < 2`
+         WHERE installation_id = ?
+           AND freeze_count < 2
+           AND (pro_freeze_refilled_at IS NULL OR pro_freeze_refilled_at <= ?)`
       )
-      .bind(nowIso, nowIso, installationId)
+      .bind(nowIso, nowIso, installationId, sevenDaysAgoIso)
       .run();
     return (res.meta?.changes ?? 0) > 0;
   }
@@ -213,7 +217,7 @@ export class StreaksRepository {
       .bind(installationId, nowIso, nowIso)
       .run();
 
-    // Enforce freeze_count < 2 atomically in SQL
+    // Enforce freeze_count < 2 and 1 freeze per watched ad atomically in SQL
     const res = await this.db
       .prepare(
         `UPDATE streaks
@@ -221,9 +225,18 @@ export class StreaksRepository {
              last_freeze_ad_date = ?,
              last_freeze_ads_count = ?,
              updated_at = ?
-         WHERE installation_id = ? AND freeze_count < 2`
+         WHERE installation_id = ?
+           AND freeze_count < 2
+           AND (last_freeze_ad_date IS NULL OR last_freeze_ad_date != ? OR last_freeze_ads_count < ?)`
       )
-      .bind(todayUtc, currentAdsWatched, nowIso, installationId)
+      .bind(
+        todayUtc,
+        currentAdsWatched,
+        nowIso,
+        installationId,
+        todayUtc,
+        currentAdsWatched
+      )
       .run();
 
     const updated = await this.getStreak(installationId);

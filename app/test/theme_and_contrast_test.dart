@@ -158,7 +158,8 @@ void main() {
         expect(find.text('VibeKit VIP & Pro'), findsOneWidget);
         expect(find.text('Annual Creator Pass'), findsOneWidget);
         expect(find.text('Tier Comparison Matrix'), findsOneWidget);
-        expect(find.text('What Creators Say'), findsOneWidget);
+        expect(find.text('Built for Daily Creators'), findsOneWidget);
+        expect(find.text('What Creators Say'), findsNothing);
         expect(find.text('⭐ 4.9 Rating'), findsNothing);
         expect(find.text('UNLIMITED CREATIVITY'), findsNothing);
         expect(find.textContaining('Sarah K.'), findsNothing);

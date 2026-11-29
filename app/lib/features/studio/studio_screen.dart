@@ -61,12 +61,16 @@ class StudioScreen extends ConsumerStatefulWidget {
   final String? initialTabId;
   final String? initialPrompt;
   final String? initialOption;
+  final String? initialLanguage;
+  final bool fromChallenge;
 
   const StudioScreen({
     super.key,
     this.initialTabId,
     this.initialPrompt,
     this.initialOption,
+    this.initialLanguage,
+    this.fromChallenge = false,
   });
 
   @override
@@ -80,18 +84,25 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
   final Set<String> _favoritedTexts = {};
   final Set<String> _reportedContents = {};
   final Set<String> _copiedContents = {};
+  List<String> _savedPresets = [];
+  bool _challengeAwarded = false;
+  bool _isWatchingAd = false;
 
   // Mode/Tone state per tab
   String _replyTone = 'Funny';
-  final String _replyLength = 'medium';
+  String _replyLength = 'medium';
+  String? _replyContext;
 
   String _vibeMode = 'roast';
 
   String _captionVibe = 'Aesthetic';
-  final String _captionPlatform = 'Instagram Reels';
+  String _captionPlatform = 'Instagram Reels';
+  bool _captionIncludeHooks = true;
+  bool _captionIncludeHashtags = true;
 
   String _bioVibe = 'Aesthetic';
-  final String _bioPlatform = 'Instagram';
+  String _bioPlatform = 'Instagram';
+  bool _bioIncludeUsernames = true;
 
   String _selectedLanguage = 'English';
 
@@ -166,6 +177,29 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
     'Bold',
   ];
 
+  static const List<String> _replyLengths = ['short', 'medium', 'detailed'];
+  static const List<String> _replyContexts = [
+    'Crush / Dating',
+    'Friend',
+    'Work / Client',
+    'Acquaintance',
+  ];
+  static const List<String> _captionPlatforms = [
+    'Instagram',
+    'Instagram Reels',
+    'WhatsApp Status',
+    'YouTube Shorts',
+    'LinkedIn',
+    'General',
+  ];
+  static const List<String> _bioPlatforms = [
+    'Instagram',
+    'X',
+    'LinkedIn',
+    'TikTok',
+    'Dating',
+  ];
+
   static const Map<StudioTab, List<_StudioSample>> _sampleChips = {
     StudioTab.reply: [
       _StudioSample('Reply to "k."', Icons.chat_bubble_outline_rounded, 'k.'),
@@ -212,9 +246,13 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
   void initState() {
     super.initState();
     _activeTab = StudioTab.fromId(widget.initialTabId);
-    final savedLang = ref.read(languageProvider);
-    if (_languages.contains(savedLang)) {
-      _selectedLanguage = savedLang;
+    final prefs = ref.read(preferencesServiceProvider);
+    _savedPresets = prefs.getSavedPresets();
+    final preferredLang = (widget.initialLanguage != null && _languages.contains(widget.initialLanguage))
+        ? widget.initialLanguage!
+        : ref.read(languageProvider);
+    if (_languages.contains(preferredLang)) {
+      _selectedLanguage = preferredLang;
     }
 
     if (widget.initialPrompt != null) {
@@ -226,37 +264,96 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
     }
 
     if (widget.initialOption != null) {
-      if (_replyTones.contains(widget.initialOption)) _replyTone = widget.initialOption!;
-      if (_vibeModes.any((m) => m.id == widget.initialOption)) _vibeMode = widget.initialOption!;
-      if (_captionVibes.contains(widget.initialOption)) _captionVibe = widget.initialOption!;
-      if (_bioVibes.contains(widget.initialOption)) _bioVibe = widget.initialOption!;
+      _applyOption(widget.initialOption!);
     }
+    _syncFavoritesFromDb();
+  }
+
+  void _applyOption(String option) {
+    if (_replyTones.contains(option)) _replyTone = option;
+    if (_vibeModes.any((m) => m.id == option)) _vibeMode = option;
+    if (_captionVibes.contains(option)) _captionVibe = option;
+    if (_bioVibes.contains(option)) _bioVibe = option;
+  }
+
+  Future<void> _syncFavoritesFromDb() async {
+    try {
+      final db = ref.read(localDatabaseProvider);
+      final favs = await db.getItems(onlyFavorites: true, limit: 150);
+      if (!mounted) return;
+      setState(() {
+        _favoritedTexts
+          ..clear()
+          ..addAll(favs.map((i) => i.content));
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _saveCurrentAsPreset() async {
+    final text = _textController.text.trim();
+    if (text.isEmpty) return;
+    final prefs = ref.read(preferencesServiceProvider);
+    final updated = [text, ..._savedPresets.where((p) => p != text)].take(8).toList();
+    await prefs.setSavedPresets(updated);
+    if (!mounted) return;
+    HapticFeedback.selectionClick();
+    setState(() => _savedPresets = updated);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Saved as quick preset for one-tap reuse'),
+        duration: Duration(seconds: 2),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Future<void> _deletePreset(String preset) async {
+    final prefs = ref.read(preferencesServiceProvider);
+    final updated = _savedPresets.where((p) => p != preset).toList();
+    await prefs.setSavedPresets(updated);
+    if (mounted) setState(() => _savedPresets = updated);
   }
 
   @override
   void didUpdateWidget(covariant StudioScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialTabId != null && widget.initialTabId != oldWidget.initialTabId) {
-      final nextTab = StudioTab.fromId(widget.initialTabId);
-      final currentText = _textController.text.trim();
-      final isCurrentSampleOrEmpty = currentText.isEmpty ||
-          (_sampleChips[_activeTab]?.any((s) => s.text.trim() == currentText) ?? false);
-      _activeTab = nextTab;
-      if (isCurrentSampleOrEmpty && widget.initialPrompt == null) {
-        _textController.text = _sampleChips[nextTab]?.first.text ?? '';
+    bool shouldUpdate = false;
+    setState(() {
+      if (widget.initialTabId != null && widget.initialTabId != oldWidget.initialTabId) {
+        final nextTab = StudioTab.fromId(widget.initialTabId);
+        final currentText = _textController.text.trim();
+        final isCurrentSampleOrEmpty = currentText.isEmpty ||
+            (_sampleChips[_activeTab]?.any((s) => s.text.trim() == currentText) ?? false);
+        _activeTab = nextTab;
+        if (isCurrentSampleOrEmpty && widget.initialPrompt == null) {
+          _textController.text = _sampleChips[nextTab]?.first.text ?? '';
+        }
+        shouldUpdate = true;
       }
-    }
-    if (widget.initialPrompt != null && widget.initialPrompt != oldWidget.initialPrompt) {
-      final incoming = widget.initialPrompt!;
-      _textController.text = incoming.length > _maxChars ? incoming.substring(0, _maxChars) : incoming;
-    } else if (_textController.text.length > _maxChars) {
-      _textController.text = _textController.text.substring(0, _maxChars);
-    }
-    if (widget.initialOption != null && widget.initialOption != oldWidget.initialOption) {
-      if (_replyTones.contains(widget.initialOption)) _replyTone = widget.initialOption!;
-      if (_vibeModes.any((m) => m.id == widget.initialOption)) _vibeMode = widget.initialOption!;
-      if (_captionVibes.contains(widget.initialOption)) _captionVibe = widget.initialOption!;
-      if (_bioVibes.contains(widget.initialOption)) _bioVibe = widget.initialOption!;
+      if (widget.initialPrompt != null && widget.initialPrompt != oldWidget.initialPrompt) {
+        final incoming = widget.initialPrompt!;
+        _textController.text = incoming.length > _maxChars ? incoming.substring(0, _maxChars) : incoming;
+        shouldUpdate = true;
+      } else if (_textController.text.length > _maxChars) {
+        _textController.text = _textController.text.substring(0, _maxChars);
+        shouldUpdate = true;
+      }
+      if (widget.initialOption != null && widget.initialOption != oldWidget.initialOption) {
+        _applyOption(widget.initialOption!);
+        shouldUpdate = true;
+      }
+      if (widget.initialLanguage != null &&
+          widget.initialLanguage != oldWidget.initialLanguage &&
+          _languages.contains(widget.initialLanguage)) {
+        _selectedLanguage = widget.initialLanguage!;
+        shouldUpdate = true;
+      }
+      if (widget.fromChallenge != oldWidget.fromChallenge) {
+        _challengeAwarded = false;
+      }
+    });
+    if (shouldUpdate) {
+      _syncFavoritesFromDb();
     }
   }
 
@@ -337,8 +434,14 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
 
     switch (_activeTab) {
       case StudioTab.reply:
+        final contextualMsg = _replyContext != null
+            ? '[Context: $_replyContext] $text'
+            : text;
+        final trimmedMsg = contextualMsg.length > 500
+            ? contextualMsg.substring(0, 500)
+            : contextualMsg;
         final req = ReplyRequest(
-          message: text,
+          message: trimmedMsg,
           tone: _replyTone,
           language: _selectedLanguage,
           length: _replyLength,
@@ -348,6 +451,7 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
           request: req,
           caller: () => ref.read(apiClientProvider).generateReply(req),
           getCreditsRemaining: (res) => res.creditsRemaining,
+          isOfflineFallback: (res) => res.isOfflineFallback,
           buildHistoryItems: (res) => res.suggestions
               .map((s) => HistoryItem(
                     id: const Uuid().v4(),
@@ -372,6 +476,7 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
           request: req,
           caller: () => ref.read(apiClientProvider).checkVibe(req),
           getCreditsRemaining: (res) => res.creditsRemaining,
+          isOfflineFallback: (res) => res.isOfflineFallback,
           buildHistoryItems: (res) => [
             HistoryItem(
               id: const Uuid().v4(),
@@ -392,11 +497,14 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
           tone: _captionVibe,
           language: _selectedLanguage,
           platform: _captionPlatform,
+          includeHooks: _captionIncludeHooks,
+          includeHashtags: _captionIncludeHashtags,
         );
         success = await ref.read(captionGenerationProvider.notifier).execute(
           request: req,
           caller: () => ref.read(apiClientProvider).generateCaption(req),
           getCreditsRemaining: (res) => res.creditsRemaining,
+          isOfflineFallback: (res) => res.isOfflineFallback,
           buildHistoryItems: (res) => res.captions
               .map((c) => HistoryItem(
                     id: const Uuid().v4(),
@@ -417,12 +525,13 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
           platform: _bioPlatform,
           vibe: _bioVibe,
           language: _selectedLanguage,
-          includeUsernames: true,
+          includeUsernames: _bioIncludeUsernames,
         );
         success = await ref.read(bioGenerationProvider.notifier).execute(
           request: req,
           caller: () => ref.read(apiClientProvider).generateBio(req),
           getCreditsRemaining: (res) => res.creditsRemaining,
+          isOfflineFallback: (res) => res.isOfflineFallback,
           buildHistoryItems: (res) => res.bios
               .map((b) => HistoryItem(
                     id: const Uuid().v4(),
@@ -446,7 +555,7 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
         StudioTab.bio => ref.read(bioGenerationProvider).isQuotaExceeded,
       };
       if (isQuotaExceeded) {
-        context.push('/paywall');
+        _showOutOfCreditsSheet();
         return;
       }
       if (success) {
@@ -461,6 +570,11 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
         final prefs = ref.read(preferencesServiceProvider);
         await prefs.recordToneUsed(activeOption);
         await prefs.recordLanguageUsed(_selectedLanguage);
+        if (widget.fromChallenge && !_challengeAwarded) {
+          _challengeAwarded = true;
+          await prefs.incrementChallengesSolved();
+          ref.read(streakProvider.notifier).recordAction('challenge');
+        }
         if (mounted) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             final resultsCtx = _resultsAnchorKey.currentContext;
@@ -478,6 +592,134 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
         }
       }
     }
+  }
+
+  void _handleRefine(String preset) {
+    setState(() {
+      if (preset == 'shorter') {
+        if (_activeTab == StudioTab.reply) {
+          _replyLength = 'short';
+        }
+      } else if (preset == 'warmer') {
+        if (_activeTab == StudioTab.reply) {
+          _replyTone = 'Friendly';
+        } else if (_activeTab == StudioTab.caption) {
+          _captionVibe = 'Aesthetic';
+        } else if (_activeTab == StudioTab.bio) {
+          _bioVibe = 'Aesthetic';
+        } else {
+          _vibeMode = 'polish';
+        }
+      } else if (preset == 'bolder') {
+        if (_activeTab == StudioTab.reply) {
+          _replyTone = 'Confident';
+        } else if (_activeTab == StudioTab.caption) {
+          _captionVibe = 'Confident';
+        } else if (_activeTab == StudioTab.bio) {
+          _bioVibe = 'Bold';
+        } else {
+          _vibeMode = 'roast';
+        }
+      }
+    });
+    _handleGenerate();
+  }
+
+  Future<void> _showOutOfCreditsSheet() async {
+    final quota = ref.read(quotaProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceLight,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setModalState) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(22),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Daily AI Credits Used Up',
+                    style: Theme.of(ctx).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    quota.canWatchRewardedAd
+                        ? 'Watch a quick rewarded ad for +3 free credits now, or upgrade to Pro for 200 monthly credits.'
+                        : 'Daily rewarded ad limit reached. Upgrade to Pro for 200 monthly credits and zero ads.',
+                    style: Theme.of(ctx).textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 18),
+                  if (quota.canWatchRewardedAd) ...[
+                    ElevatedButton.icon(
+                      onPressed: _isWatchingAd
+                          ? null
+                          : () async {
+                              setModalState(() => _isWatchingAd = true);
+                              final apiClient = ref.read(apiClientProvider);
+                              final adMob = ref.read(adMobServiceProvider);
+                              final nonce = await apiClient.requestAdNonce();
+                              final rewardId = 'rew_${DateTime.now().millisecondsSinceEpoch}';
+                              final shown = await adMob.showRewardedAd(
+                                userId: ref.read(preferencesServiceProvider).getAppInstanceId(),
+                                customData: nonce ?? rewardId,
+                                onRewardEarned: (_) async {
+                                  final ok = await ref.read(quotaProvider.notifier).grantRewardCredit(
+                                        nonce: nonce,
+                                        rewardId: rewardId,
+                                      );
+                                  if (ctx.mounted) Navigator.pop(ctx);
+                                  if (mounted && ok) {
+                                    await _handleGenerate();
+                                  }
+                                },
+                                onAdFailed: () {
+                                  if (ctx.mounted) {
+                                    setModalState(() => _isWatchingAd = false);
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('Rewarded ad is loading. Try again in a moment.'),
+                                        behavior: SnackBarBehavior.floating,
+                                      ),
+                                    );
+                                  }
+                                },
+                              );
+                              if (!shown && ctx.mounted) {
+                                setModalState(() => _isWatchingAd = false);
+                              }
+                            },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                      icon: const Icon(Icons.play_circle_outline_rounded),
+                      label: Text(_isWatchingAd ? 'Loading Ad...' : 'Watch Ad (+3 Credits)'),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      context.push('/paywall');
+                    },
+                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                    icon: const Icon(Icons.workspace_premium_outlined),
+                    label: const Text('View Pro & Credit Packs'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -656,18 +898,33 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           if (_textController.text.isNotEmpty)
-                            TextButton.icon(
-                              onPressed: () {
-                                _textController.clear();
-                                setState(() {});
-                              },
-                              icon: const Icon(Icons.clear, size: 14),
-                              label: const Text('Clear', style: TextStyle(fontSize: 12)),
-                              style: TextButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
+                            Wrap(
+                              spacing: 4,
+                              children: [
+                                TextButton.icon(
+                                  onPressed: () {
+                                    _textController.clear();
+                                    setState(() {});
+                                  },
+                                  icon: const Icon(Icons.clear, size: 14),
+                                  label: const Text('Clear', style: TextStyle(fontSize: 12)),
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                ),
+                                TextButton.icon(
+                                  onPressed: _saveCurrentAsPreset,
+                                  icon: const Icon(Icons.bookmark_add_outlined, size: 14),
+                                  label: const Text('Save Preset', style: TextStyle(fontSize: 12)),
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                ),
+                              ],
                             )
                           else
                             const SizedBox.shrink(),
@@ -683,6 +940,40 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
                     ],
                   ),
                 ),
+                if (_savedPresets.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    child: Row(
+                      children: _savedPresets.map((preset) {
+                        final shortLabel = preset.length > 26
+                            ? '${preset.substring(0, 26)}...'
+                            : preset;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: InputChip(
+                            label: Text(shortLabel, style: const TextStyle(fontSize: 11.5)),
+                            avatar: Icon(
+                              Icons.bookmark_rounded,
+                              size: 14,
+                              color: isDark ? AppColors.accentWarm : AppColors.primary,
+                            ),
+                            onPressed: () {
+                              HapticFeedback.selectionClick();
+                              setState(() {
+                                _textController.text = preset.length > _maxChars
+                                    ? preset.substring(0, _maxChars)
+                                    : preset;
+                              });
+                            },
+                            onDeleted: () => _deletePreset(preset),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.md),
 
                 // Mode / Tone Option Chips
@@ -846,14 +1137,53 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
   Widget _buildModeOptions(bool isDark, ThemeData theme) {
     switch (_activeTab) {
       case StudioTab.reply:
-        return _buildChipSelector<String>(
-          title: 'Select Tone',
-          items: _replyTones,
-          isSelectedFn: (tone) => _replyTone == tone,
-          labelFn: (tone) => tone,
-          onSelectedFn: (tone) => setState(() => _replyTone = tone),
-          isDark: isDark,
-          theme: theme,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildChipSelector<String>(
+              title: 'Select Tone',
+              items: _replyTones,
+              isSelectedFn: (tone) => _replyTone == tone,
+              labelFn: (tone) => tone,
+              onSelectedFn: (tone) => setState(() => _replyTone = tone),
+              isDark: isDark,
+              theme: theme,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            _buildChipSelector<String>(
+              title: 'Reply Length',
+              items: _replyLengths,
+              isSelectedFn: (l) => _replyLength == l,
+              labelFn: (l) => l[0].toUpperCase() + l.substring(1),
+              onSelectedFn: (l) => setState(() => _replyLength = l),
+              isDark: isDark,
+              theme: theme,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              'Relationship Context (Optional)',
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _replyContexts.map((ctx) {
+                final selected = _replyContext == ctx;
+                return FilterChip(
+                  selected: selected,
+                  label: Text(ctx, style: const TextStyle(fontSize: 12)),
+                  onSelected: (v) {
+                    HapticFeedback.selectionClick();
+                    setState(() => _replyContext = v ? ctx : null);
+                  },
+                );
+              }).toList(),
+            ),
+          ],
         );
 
       case StudioTab.vibeCheck:
@@ -869,25 +1199,77 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
         );
 
       case StudioTab.caption:
-        return _buildChipSelector<String>(
-          title: 'Caption Vibe',
-          items: _captionVibes,
-          isSelectedFn: (vibe) => _captionVibe == vibe,
-          labelFn: (vibe) => vibe,
-          onSelectedFn: (vibe) => setState(() => _captionVibe = vibe),
-          isDark: isDark,
-          theme: theme,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildChipSelector<String>(
+              title: 'Caption Vibe',
+              items: _captionVibes,
+              isSelectedFn: (vibe) => _captionVibe == vibe,
+              labelFn: (vibe) => vibe,
+              onSelectedFn: (vibe) => setState(() => _captionVibe = vibe),
+              isDark: isDark,
+              theme: theme,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            _buildChipSelector<String>(
+              title: 'Platform',
+              items: _captionPlatforms,
+              isSelectedFn: (p) => _captionPlatform == p,
+              labelFn: (p) => p,
+              onSelectedFn: (p) => setState(() => _captionPlatform = p),
+              isDark: isDark,
+              theme: theme,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Wrap(
+              spacing: 8,
+              children: [
+                FilterChip(
+                  label: const Text('Include Hooks'),
+                  selected: _captionIncludeHooks,
+                  onSelected: (v) => setState(() => _captionIncludeHooks = v),
+                ),
+                FilterChip(
+                  label: const Text('Include Hashtags'),
+                  selected: _captionIncludeHashtags,
+                  onSelected: (v) => setState(() => _captionIncludeHashtags = v),
+                ),
+              ],
+            ),
+          ],
         );
 
       case StudioTab.bio:
-        return _buildChipSelector<String>(
-          title: 'Bio Vibe',
-          items: _bioVibes,
-          isSelectedFn: (vibe) => _bioVibe == vibe,
-          labelFn: (vibe) => vibe,
-          onSelectedFn: (vibe) => setState(() => _bioVibe = vibe),
-          isDark: isDark,
-          theme: theme,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildChipSelector<String>(
+              title: 'Bio Vibe',
+              items: _bioVibes,
+              isSelectedFn: (vibe) => _bioVibe == vibe,
+              labelFn: (vibe) => vibe,
+              onSelectedFn: (vibe) => setState(() => _bioVibe = vibe),
+              isDark: isDark,
+              theme: theme,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            _buildChipSelector<String>(
+              title: 'Profile Platform',
+              items: _bioPlatforms,
+              isSelectedFn: (p) => _bioPlatform == p,
+              labelFn: (p) => p,
+              onSelectedFn: (p) => setState(() => _bioPlatform = p),
+              isDark: isDark,
+              theme: theme,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            FilterChip(
+              label: const Text('Suggest Matching Usernames'),
+              selected: _bioIncludeUsernames,
+              onSelected: (v) => setState(() => _bioIncludeUsernames = v),
+            ),
+          ],
         );
     }
   }
@@ -963,25 +1345,102 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
     );
   }
 
+  Widget _buildRefineBar(bool isDark, bool isOfflineFallback) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (isOfflineFallback)
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.amber.withValues(alpha: isDark ? 0.16 : 0.14),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.cloud_off_rounded, size: 16, color: Colors.amber),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Offline Mode — local suggestions shown (0 credits deducted).',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isDark ? Colors.amber[200] : Colors.brown[900],
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              Text(
+                'Remix:',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                ),
+              ),
+              const SizedBox(width: 8),
+              ActionChip(
+                avatar: const Icon(Icons.refresh_rounded, size: 14),
+                label: const Text('Regenerate', style: TextStyle(fontSize: 12)),
+                onPressed: _handleGenerate,
+              ),
+              const SizedBox(width: 6),
+              ActionChip(
+                avatar: const Icon(Icons.short_text_rounded, size: 14),
+                label: const Text('Shorter', style: TextStyle(fontSize: 12)),
+                onPressed: () => _handleRefine('shorter'),
+              ),
+              const SizedBox(width: 6),
+              ActionChip(
+                avatar: const Icon(Icons.favorite_outline_rounded, size: 14),
+                label: const Text('Warmer', style: TextStyle(fontSize: 12)),
+                onPressed: () => _handleRefine('warmer'),
+              ),
+              const SizedBox(width: 6),
+              ActionChip(
+                avatar: const Icon(Icons.bolt_rounded, size: 14),
+                label: const Text('Bolder', style: TextStyle(fontSize: 12)),
+                onPressed: () => _handleRefine('bolder'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+      ],
+    );
+  }
+
   Widget _buildResultsForActiveTab(bool isDark, ThemeData theme) {
     switch (_activeTab) {
       case StudioTab.reply:
         final res = ref.watch(replyGenerationProvider).result;
         if (res == null) return const SizedBox.shrink();
         return Column(
-          children: res.suggestions.asMap().entries.map((e) {
-            return StaggeredEntrance(
-              key: ValueKey('reply_${e.key}_${e.value.hashCode}'),
-              index: e.key,
-              child: _buildOutputCard(
-                context: context,
-                title: 'Option ${e.key + 1}',
-                content: e.value,
-                isDark: isDark,
-                theme: theme,
-              ),
-            );
-          }).toList(),
+          children: [
+            _buildRefineBar(isDark, res.isOfflineFallback),
+            ...res.suggestions.asMap().entries.map((e) {
+              return StaggeredEntrance(
+                key: ValueKey('reply_${e.key}_${e.value.hashCode}'),
+                index: e.key,
+                child: _buildOutputCard(
+                  context: context,
+                  title: 'Option ${e.key + 1}',
+                  content: e.value,
+                  isDark: isDark,
+                  theme: theme,
+                ),
+              );
+            }),
+          ],
         );
 
       case StudioTab.vibeCheck:
@@ -990,6 +1449,7 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            _buildRefineBar(isDark, res.isOfflineFallback),
             // Score & Roast Summary with Animated Score Dial
             StaggeredEntrance(
               key: ValueKey('vc_summary_${res.title}_${res.score}'),
@@ -1166,6 +1626,7 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
         ];
         return Column(
           children: [
+            _buildRefineBar(isDark, res.isOfflineFallback),
             for (int i = 0; i < cards.length; i++)
               StaggeredEntrance(
                 key: ValueKey('cap_${i}_${res.captions.hashCode}'),
@@ -1199,6 +1660,7 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
         ];
         return Column(
           children: [
+            _buildRefineBar(isDark, res.isOfflineFallback),
             for (int i = 0; i < cards.length; i++)
               StaggeredEntrance(
                 key: ValueKey('bio_${i}_${res.bios.hashCode}'),

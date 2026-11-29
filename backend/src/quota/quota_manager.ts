@@ -109,9 +109,10 @@ export class QuotaManager {
     let isPro = inst?.is_pro === 1;
     let proCycleResetsAt: string | null = null;
     let proRemaining = 0;
+    const nowIso = new Date().toISOString();
 
     if (isPro && inst?.pro_expires_at && new Date(inst.pro_expires_at) < new Date()) {
-      // Expire timed rows but preserve active Lifetime passes if one exists
+      // Expire only truly expired timed rows while preserving future-dated subs & Lifetime passes
       await this.db
         .prepare(
           `UPDATE subscription_entitlements
@@ -119,9 +120,10 @@ export class QuotaManager {
            WHERE installation_id = ?
              AND status IN ('ACTIVE', 'IN_GRACE_PERIOD', 'CANCELED')
              AND expires_at IS NOT NULL
+             AND expires_at < ?
              AND product_id NOT IN ('vibekit_pro_lifetime', 'vibekit_lifetime')`
         )
-        .bind(installationId)
+        .bind(installationId, nowIso)
         .run();
 
       const activeLifetime = await this.db
@@ -222,9 +224,9 @@ export class QuotaManager {
       }
       const cycleStart = nowIso;
       const cycleEnd = (entitlementEnd && entitlementEnd < monthEnd ? entitlementEnd : monthEnd).toISOString();
-      // Deterministic minute-bucket ID + ON CONFLICT DO NOTHING eliminates concurrent PK 500s
-      const minuteBucket = Math.floor(Date.now() / 60000);
-      const cycleId = `pcu_${installationId}_${minuteBucket}`;
+      // Deterministic daily-bucket ID + ON CONFLICT DO NOTHING avoids minute-boundary race duplicates
+      const dayBucket = nowIso.slice(0, 10);
+      const cycleId = `pcu_${installationId}_${dayBucket}`;
 
       await this.db
         .prepare(
@@ -528,8 +530,13 @@ export class QuotaManager {
     keyId: number;
     adNetwork?: string;
     nonce?: string;
+    isStreakFreeze?: boolean;
   }): Promise<{ success: boolean; reason?: string }> {
-    if (this.maxDailyRewards <= 0) {
+    const effectiveMaxRewards = params.isStreakFreeze
+      ? this.maxDailyRewards + 1
+      : this.maxDailyRewards;
+
+    if (effectiveMaxRewards <= 0) {
       return { success: false, reason: 'DAILY_REWARD_LIMIT_REACHED' };
     }
 
@@ -541,11 +548,13 @@ export class QuotaManager {
         entry = { date: today, freeUsed: 0, rewardedEarned: 0, rewardedAdsWatched: 0 };
         memoryUsageStore.set(params.installationId, entry);
       }
-      if (entry.rewardedAdsWatched >= this.maxDailyRewards) {
+      if (entry.rewardedAdsWatched >= effectiveMaxRewards) {
         return { success: false, reason: 'DAILY_REWARD_LIMIT_REACHED' };
       }
       entry.rewardedAdsWatched += 1;
-      entry.rewardedEarned += this.creditsPerReward;
+      if (!params.isStreakFreeze) {
+        entry.rewardedEarned += this.creditsPerReward;
+      }
       return { success: true };
     }
 
@@ -568,7 +577,7 @@ export class QuotaManager {
 
     // 2. Enforce cap early
     const quota = await this.getQuotaStatus(installationId);
-    if (quota.rewarded_ads_watched_today >= this.maxDailyRewards) {
+    if (quota.rewarded_ads_watched_today >= effectiveMaxRewards) {
       return { success: false, reason: 'DAILY_REWARD_LIMIT_REACHED' };
     }
 
@@ -588,6 +597,8 @@ export class QuotaManager {
       }
     }
 
+    const creditsGrant = params.isStreakFreeze ? 0 : this.creditsPerReward;
+
     // 4. Atomically reserve daily ad reward slot BEFORE persisting SSV transaction
     const creditRes = await this.db
       .prepare(
@@ -599,7 +610,7 @@ export class QuotaManager {
            updated_at = excluded.updated_at
          WHERE daily_usage.rewarded_ads_watched < ?`
       )
-      .bind(`${installationId}_${today}`, installationId, today, this.creditsPerReward, nowIso, this.maxDailyRewards)
+      .bind(`${installationId}_${today}`, installationId, today, creditsGrant, nowIso, effectiveMaxRewards)
       .run();
 
     if ((creditRes.meta?.changes ?? 0) === 0) {
@@ -828,14 +839,17 @@ export class QuotaManager {
   async reconcileEntitlementsNightly(): Promise<{ checked: number; expired: number }> {
     if (!this.db) return { checked: 0, expired: 0 };
 
+    const nowIso = new Date().toISOString();
     const rows = await this.db
       .prepare(
         `SELECT id, installation_id, product_id, purchase_token, status, expires_at
          FROM subscription_entitlements
          WHERE status IN ('ACTIVE', 'IN_GRACE_PERIOD', 'CANCELED')
            AND expires_at IS NOT NULL
+           AND expires_at < ?
            AND product_id NOT IN ('vibekit_pro_lifetime', 'vibekit_lifetime')`
       )
+      .bind(nowIso)
       .all<{
         id: string;
         installation_id: string;
@@ -849,7 +863,7 @@ export class QuotaManager {
     let expiredCount = 0;
 
     for (const sub of activeList) {
-      if (sub.expires_at && new Date(sub.expires_at) < new Date()) {
+      if (sub.expires_at) {
         await this.handleSubscriptionLifecycleUpdate({
           purchaseToken: sub.purchase_token,
           status: 'EXPIRED',

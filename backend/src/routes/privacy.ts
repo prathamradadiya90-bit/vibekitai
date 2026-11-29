@@ -179,6 +179,10 @@ privacyRoute.get('/privacy', (c) => {
   return c.html(privacyHtml);
 });
 
+privacyPublicRoute.get('/privacy', (c) => {
+  return c.html(privacyHtml);
+});
+
 privacyPublicRoute.get('/privacy-policy', (c) => {
   return c.html(privacyHtml);
 });
