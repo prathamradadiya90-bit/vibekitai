@@ -11,6 +11,7 @@ import '../../core/widgets/app_bottom_nav.dart';
 import '../../core/widgets/espresso_emblems.dart';
 import '../../core/widgets/motion_widgets.dart';
 import '../streaks/providers/streak_provider.dart';
+import '../studio/widgets/voice_profile_sheet.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -90,6 +91,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
       ref.read(quotaProvider.notifier).reset();
       ref.read(streakProvider.notifier).reset();
+      await ref.read(voiceProfileProvider.notifier).reset();
       await ref.read(languageProvider.notifier).setLanguage('English');
       await ref.read(themeModeProvider.notifier).setTheme(ThemeMode.light);
       ref.read(historyRevisionProvider.notifier).state++;
@@ -695,6 +697,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   subtitle: selectedLanguage,
                   trailing: const Icon(Icons.chevron_right_rounded, size: 20),
                   onTap: () => _showLanguagePickerModal(selectedLanguage, isDark),
+                ),
+                _buildDivider(borderCol),
+                _buildSettingTile(
+                  icon: Icons.record_voice_over_rounded,
+                  iconColor: const Color(0xFFB45309),
+                  title: 'My Texting Voice',
+                  subtitle: ref.watch(voiceProfileProvider).enabled
+                      ? '${ref.watch(voiceProfileProvider).casing.label} • ${ref.watch(voiceProfileProvider).emojiHabit.shortLabel}'
+                      : 'Off (standard formatting)',
+                  trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                  onTap: () => VoiceProfileSheet.show(context),
+                ),
+                _buildDivider(borderCol),
+                _buildSettingTile(
+                  icon: Icons.insights_rounded,
+                  iconColor: const Color(0xFF9C4D1E),
+                  title: 'Your Vibe Insights',
+                  subtitle: 'Creation trends, top vibes & weekly rhythm',
+                  trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                  onTap: () => context.push('/insights'),
                 ),
                 _buildDivider(borderCol),
                 _buildSettingTile(

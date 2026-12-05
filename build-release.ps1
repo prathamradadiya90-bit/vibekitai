@@ -2,17 +2,14 @@
 .SYNOPSIS
   One-Click Production Release Bundle Builder for VibeKit AI.
 .DESCRIPTION
-  Builds a signed, minified, production-ready Android App Bundle (AAB)
-  with custom Cloudflare Worker API URL and AdMob Unit IDs.
+  Builds a signed, minified Android App Bundle (AAB) with custom API URL.
+  AdMob is currently locked to Google Official Test Ads across all build modes.
 .EXAMPLE
-  .\build-release.ps1 -ApiUrl "https://api.vibekit.ai"
+  .\build-release.ps1 -ApiUrl "https://replyvibe-api.vercel.app"
 #>
 
 param(
-    [string]$ApiUrl = "https://api.vibekit.ai",
-    [string]$AdmobBannerId = "",
-    [string]$AdmobRewardedId = "",
-    [string]$AdmobInterstitialId = ""
+    [string]$ApiUrl = "https://replyvibe-api.vercel.app"
 )
 
 $ErrorActionPreference = "Stop"
@@ -21,34 +18,14 @@ Write-Host "==========================================================" -Foregro
 Write-Host "     VibeKit AI - Android Release Bundle Generator        " -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host "Target API URL: $ApiUrl" -ForegroundColor Yellow
-
-$buildArgs = @(
-    "build", "appbundle", "--release",
-    "--dart-define=API_URL=$ApiUrl"
-)
-
-if ($AdmobBannerId) {
-    $buildArgs += "--dart-define=ADMOB_BANNER_ID=$AdmobBannerId"
-    Write-Host "AdMob Banner: $AdmobBannerId" -ForegroundColor Yellow
-}
-if ($AdmobRewardedId) {
-    $buildArgs += "--dart-define=ADMOB_REWARDED_ID=$AdmobRewardedId"
-    Write-Host "AdMob Rewarded: $AdmobRewardedId" -ForegroundColor Yellow
-}
-if ($AdmobInterstitialId) {
-    $buildArgs += "--dart-define=ADMOB_INTERSTITIAL_ID=$AdmobInterstitialId"
-    Write-Host "AdMob Interstitial: $AdmobInterstitialId" -ForegroundColor Yellow
-}
+Write-Host "AdMob Mode: Google Official Test Ads Only" -ForegroundColor Yellow
 
 Write-Host "`n[1/2] Resolving Flutter dependencies..." -ForegroundColor Yellow
 Set-Location app
 flutter pub get
 
-Write-Host "`n[2/2] Generating signed Android App Bundle (AAB) with production flags..." -ForegroundColor Yellow
+Write-Host "`n[2/2] Generating signed Android App Bundle (AAB) with test-ads-only configuration..." -ForegroundColor Yellow
 $flutterCmd = @("build", "appbundle", "--release", "--dart-define=API_URL=$ApiUrl")
-if ($AdmobBannerId) { $flutterCmd += "--dart-define=ADMOB_BANNER_ID=$AdmobBannerId" }
-if ($AdmobRewardedId) { $flutterCmd += "--dart-define=ADMOB_REWARDED_ID=$AdmobRewardedId" }
-if ($AdmobInterstitialId) { $flutterCmd += "--dart-define=ADMOB_INTERSTITIAL_ID=$AdmobInterstitialId" }
 
 & flutter $flutterCmd
 

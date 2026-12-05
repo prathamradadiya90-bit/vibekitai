@@ -15,6 +15,7 @@ import '../../core/services/card_export_service.dart';
 import '../../core/services/share_service.dart';
 import '../../core/services/analytics_service.dart';
 import '../../core/services/achievement_service.dart';
+import '../../core/utils/clipboard_parser.dart';
 import '../../core/widgets/app_bottom_nav.dart';
 import '../../core/widgets/motion_widgets.dart';
 import '../../models/history_item.dart';
@@ -191,6 +192,25 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
         behavior: SnackBarBehavior.floating,
       ),
     );
+  }
+
+  Future<void> _pasteQuoteFromClipboard() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final raw = data?.text ?? '';
+    if (!mounted) return;
+    if (raw.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Clipboard is empty.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    final cleaned = ClipboardParser.cleanChatSnippet(raw);
+    final bounded = cleaned.length > 300 ? cleaned.substring(0, 300) : cleaned;
+    HapticFeedback.selectionClick();
+    setState(() => _textController.text = bounded);
   }
 
   Future<void> _copyTextToClipboard() async {
@@ -587,15 +607,25 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
           ),
           decoration: InputDecoration(
             hintText: 'Enter your quote, funny text, tweet or meme...',
-            suffixIcon: _textController.text.isNotEmpty
-                ? IconButton(
+            suffixIcon: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.content_paste_go_rounded, size: 16),
+                  tooltip: 'Paste quote from clipboard',
+                  onPressed: _pasteQuoteFromClipboard,
+                ),
+                if (_textController.text.isNotEmpty)
+                  IconButton(
                     icon: const Icon(Icons.clear, size: 16),
+                    tooltip: 'Clear quote',
                     onPressed: () {
                       _textController.clear();
                       setState(() {});
                     },
-                  )
-                : null,
+                  ),
+              ],
+            ),
           ),
           onChanged: (_) => setState(() {}),
         ),

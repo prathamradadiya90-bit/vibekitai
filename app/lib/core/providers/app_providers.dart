@@ -12,6 +12,7 @@ import '../services/review_service.dart';
 import '../services/analytics_service.dart';
 import '../../models/quota_model.dart';
 import '../../models/generation_models.dart';
+import '../../models/voice_profile.dart';
 import '../controllers/generation_controller.dart';
 
 // Singletons / Dependencies injected at startup
@@ -319,6 +320,35 @@ class LanguageNotifier extends StateNotifier<String> {
 final languageProvider = StateNotifierProvider<LanguageNotifier, String>((ref) {
   final prefs = ref.watch(preferencesServiceProvider);
   return LanguageNotifier(prefs);
+});
+
+/// Stores and persists the user's personalized AI Texting Voice style settings.
+class VoiceProfileNotifier extends StateNotifier<VoiceProfile> {
+  final PreferencesService _prefs;
+
+  VoiceProfileNotifier(this._prefs)
+      : super(VoiceProfile.fromJsonString(_prefs.getVoiceProfileJson()));
+
+  Future<void> save(VoiceProfile profile) async {
+    state = profile;
+    await _prefs.setVoiceProfileJson(profile.toJsonString());
+  }
+
+  Future<void> toggleEnabled(bool enabled) async {
+    await save(state.copyWith(enabled: enabled));
+  }
+
+  Future<void> reset() async {
+    const empty = VoiceProfile();
+    state = empty;
+    await _prefs.setVoiceProfileJson(empty.toJsonString());
+  }
+}
+
+final voiceProfileProvider =
+    StateNotifierProvider<VoiceProfileNotifier, VoiceProfile>((ref) {
+  final prefs = ref.watch(preferencesServiceProvider);
+  return VoiceProfileNotifier(prefs);
 });
 
 // Auto-dispose Generic Generation Providers

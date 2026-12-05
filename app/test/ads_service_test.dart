@@ -63,11 +63,17 @@ void main() {
       expect(firstCall, isFalse);
     });
 
-    test('Production AdMob Banner and Rewarded IDs are valid live publisher unit IDs', () {
-      expect(AppConfig.prodBannerAdUnitId, matches(RegExp(r'^ca-app-pub-\d+/\d+$')));
-      expect(AppConfig.prodRewardedAdUnitId, matches(RegExp(r'^ca-app-pub-\d+/\d+$')));
+    test('Test-ads-only mode serves Google Official Test IDs with zero live publisher IDs', () {
+      expect(AppConfig.forceTestAdsOnly, isTrue);
       expect(AppConfig.bannerAdUnitId, equals(AppConfig.testBannerAdUnitId));
       expect(AppConfig.rewardedAdUnitId, equals(AppConfig.testRewardedAdUnitId));
+      expect(AppConfig.interstitialAdUnitId, equals(AppConfig.testInterstitialAdUnitId));
+      expect(AppConfig.prodBannerAdUnitId, equals(AppConfig.testBannerAdUnitId));
+      expect(AppConfig.prodRewardedAdUnitId, equals(AppConfig.testRewardedAdUnitId));
+      expect(AppConfig.prodInterstitialAdUnitId, equals(AppConfig.testInterstitialAdUnitId));
+      expect(AppConfig.bannerAdUnitId, isNot(contains('2168884661772447')));
+      expect(AppConfig.rewardedAdUnitId, isNot(contains('2168884661772447')));
+      expect(AppConfig.interstitialAdUnitId, isNot(contains('2168884661772447')));
     });
 
     test('StreakNotifier.earnFreeze retries on AD_REQUIRED when awaiting SSV webhook', () async {

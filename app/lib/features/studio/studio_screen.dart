@@ -10,6 +10,8 @@ import '../../core/constants/app_durations.dart';
 import '../../core/constants/app_spacing.dart';
 import '../../core/constants/app_typography.dart';
 import '../../core/providers/app_providers.dart';
+import '../../core/services/voice_profile_service.dart';
+import '../../core/utils/clipboard_parser.dart';
 import '../../core/widgets/app_bottom_nav.dart';
 import '../../core/widgets/error_view.dart';
 import '../../core/widgets/loading_shimmer.dart';
@@ -21,6 +23,7 @@ import '../../models/generation_models.dart';
 import '../../models/history_item.dart';
 import '../../core/services/achievement_service.dart';
 import '../streaks/providers/streak_provider.dart';
+import 'widgets/voice_profile_sheet.dart';
 
 enum StudioTab {
   reply('reply', 'Reply', 'Smart response to any text or DM', Icons.chat_bubble_outline_rounded),
@@ -418,6 +421,64 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
     }
   }
 
+  Future<void> _pasteFromClipboard() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final raw = data?.text ?? '';
+    if (!mounted) return;
+    if (raw.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Clipboard is empty. Copy a message first.'),
+          behavior: SnackBarBehavior.floating,
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+
+    final needsClean = ClipboardParser.needsCleanup(raw);
+    final cleaned = needsClean ? ClipboardParser.cleanChatSnippet(raw) : raw.trim();
+    final bounded = cleaned.length > _maxChars ? cleaned.substring(0, _maxChars) : cleaned;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _textController.text = bounded;
+      _textController.selection = TextSelection.fromPosition(
+        TextPosition(offset: bounded.length),
+      );
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          needsClean
+              ? 'Pasted & cleaned chat timestamps.'
+              : 'Pasted from clipboard.',
+        ),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _cleanCurrentChatText() {
+    final current = _textController.text;
+    final cleaned = ClipboardParser.cleanChatSnippet(current);
+    final bounded = cleaned.length > _maxChars ? cleaned.substring(0, _maxChars) : cleaned;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _textController.text = bounded;
+      _textController.selection = TextSelection.fromPosition(
+        TextPosition(offset: bounded.length),
+      );
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Removed chat timestamps & boilerplate.'),
+        behavior: SnackBarBehavior.floating,
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
   Future<void> _handleGenerate() async {
     final text = _textController.text.trim();
     if (text.isEmpty) {
@@ -431,15 +492,18 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
     }
 
     bool success = false;
+    final voiceProfile = ref.read(voiceProfileProvider);
 
     switch (_activeTab) {
       case StudioTab.reply:
         final contextualMsg = _replyContext != null
             ? '[Context: $_replyContext] $text'
             : text;
-        final trimmedMsg = contextualMsg.length > 500
-            ? contextualMsg.substring(0, 500)
-            : contextualMsg;
+        final trimmedMsg = VoiceProfileService.applyToInputPrompt(
+          contextualMsg,
+          profile: voiceProfile,
+          maxLength: _maxChars,
+        );
         final req = ReplyRequest(
           message: trimmedMsg,
           tone: _replyTone,
@@ -449,7 +513,10 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
         );
         success = await ref.read(replyGenerationProvider.notifier).execute(
           request: req,
-          caller: () => ref.read(apiClientProvider).generateReply(req),
+          caller: () async {
+            final res = await ref.read(apiClientProvider).generateReply(req);
+            return VoiceProfileService.formatReplyResponse(res, voiceProfile);
+          },
           getCreditsRemaining: (res) => res.creditsRemaining,
           isOfflineFallback: (res) => res.isOfflineFallback,
           buildHistoryItems: (res) => res.suggestions
@@ -467,14 +534,22 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
         break;
 
       case StudioTab.vibeCheck:
+        final framedText = VoiceProfileService.applyToInputPrompt(
+          text,
+          profile: voiceProfile,
+          maxLength: _maxChars,
+        );
         final req = VibeCheckRequest(
-          text: text,
+          text: framedText,
           mode: _vibeMode,
           language: _selectedLanguage,
         );
         success = await ref.read(vibeCheckGenerationProvider.notifier).execute(
           request: req,
-          caller: () => ref.read(apiClientProvider).checkVibe(req),
+          caller: () async {
+            final res = await ref.read(apiClientProvider).checkVibe(req);
+            return VoiceProfileService.formatVibeCheckResponse(res, voiceProfile);
+          },
           getCreditsRemaining: (res) => res.creditsRemaining,
           isOfflineFallback: (res) => res.isOfflineFallback,
           buildHistoryItems: (res) => [
@@ -492,8 +567,13 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
         break;
 
       case StudioTab.caption:
+        final framedTopic = VoiceProfileService.applyToInputPrompt(
+          text,
+          profile: voiceProfile,
+          maxLength: _maxChars,
+        );
         final req = CaptionRequest(
-          topic: text,
+          topic: framedTopic,
           tone: _captionVibe,
           language: _selectedLanguage,
           platform: _captionPlatform,
@@ -502,7 +582,10 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
         );
         success = await ref.read(captionGenerationProvider.notifier).execute(
           request: req,
-          caller: () => ref.read(apiClientProvider).generateCaption(req),
+          caller: () async {
+            final res = await ref.read(apiClientProvider).generateCaption(req);
+            return VoiceProfileService.formatCaptionResponse(res, voiceProfile);
+          },
           getCreditsRemaining: (res) => res.creditsRemaining,
           isOfflineFallback: (res) => res.isOfflineFallback,
           buildHistoryItems: (res) => res.captions
@@ -520,8 +603,13 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
         break;
 
       case StudioTab.bio:
+        final framedInterests = VoiceProfileService.applyToInputPrompt(
+          text,
+          profile: voiceProfile,
+          maxLength: _maxChars,
+        );
         final req = BioRequest(
-          interests: text,
+          interests: framedInterests,
           platform: _bioPlatform,
           vibe: _bioVibe,
           language: _selectedLanguage,
@@ -529,7 +617,10 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
         );
         success = await ref.read(bioGenerationProvider.notifier).execute(
           request: req,
-          caller: () => ref.read(apiClientProvider).generateBio(req),
+          caller: () async {
+            final res = await ref.read(apiClientProvider).generateBio(req);
+            return VoiceProfileService.formatBioResponse(res, voiceProfile);
+          },
           getCreditsRemaining: (res) => res.creditsRemaining,
           isOfflineFallback: (res) => res.isOfflineFallback,
           buildHistoryItems: (res) => res.bios
@@ -897,37 +988,62 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          if (_textController.text.isNotEmpty)
-                            Wrap(
-                              spacing: 4,
-                              children: [
-                                TextButton.icon(
-                                  onPressed: () {
-                                    _textController.clear();
-                                    setState(() {});
-                                  },
-                                  icon: const Icon(Icons.clear, size: 14),
-                                  label: const Text('Clear', style: TextStyle(fontSize: 12)),
-                                  style: TextButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                    minimumSize: Size.zero,
-                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          Expanded(
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  TextButton.icon(
+                                    onPressed: _pasteFromClipboard,
+                                    icon: const Icon(Icons.content_paste_go_rounded, size: 14),
+                                    label: const Text('Paste', style: TextStyle(fontSize: 12)),
+                                    style: TextButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                      minimumSize: Size.zero,
+                                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    ),
                                   ),
-                                ),
-                                TextButton.icon(
-                                  onPressed: _saveCurrentAsPreset,
-                                  icon: const Icon(Icons.bookmark_add_outlined, size: 14),
-                                  label: const Text('Save Preset', style: TextStyle(fontSize: 12)),
-                                  style: TextButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                    minimumSize: Size.zero,
-                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                  ),
-                                ),
-                              ],
-                            )
-                          else
-                            const SizedBox.shrink(),
+                                  if (ClipboardParser.needsCleanup(_textController.text))
+                                    TextButton.icon(
+                                      onPressed: _cleanCurrentChatText,
+                                      icon: const Icon(Icons.cleaning_services_outlined, size: 14),
+                                      label: const Text('Clean Chat', style: TextStyle(fontSize: 12)),
+                                      style: TextButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        minimumSize: Size.zero,
+                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                    ),
+                                  if (_textController.text.isNotEmpty) ...[
+                                    TextButton.icon(
+                                      onPressed: () {
+                                        _textController.clear();
+                                        setState(() {});
+                                      },
+                                      icon: const Icon(Icons.clear, size: 14),
+                                      label: const Text('Clear', style: TextStyle(fontSize: 12)),
+                                      style: TextButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        minimumSize: Size.zero,
+                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                    ),
+                                    TextButton.icon(
+                                      onPressed: _saveCurrentAsPreset,
+                                      icon: const Icon(Icons.bookmark_add_outlined, size: 14),
+                                      label: const Text('Save Preset', style: TextStyle(fontSize: 12)),
+                                      style: TextButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                        minimumSize: Size.zero,
+                                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
                           Text(
                             '${_textController.text.length}/$_maxChars',
                             style: theme.textTheme.labelSmall?.copyWith(
@@ -980,60 +1096,120 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
                 _buildModeOptions(isDark, theme),
                 const SizedBox(height: AppSpacing.md),
 
-                // Language Selector Pill
-                Row(
+                // Language & Texting Voice Selector Row
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Icon(
-                      Icons.translate_rounded,
-                      size: 15,
-                      color: isDark ? AppColors.accentWarm : AppColors.primary,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Language:',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.translate_rounded,
+                          size: 15,
+                          color: isDark ? AppColors.accentWarm : AppColors.primary,
                         ),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<String>(
-                          value: _selectedLanguage,
-                          isDense: true,
-                          borderRadius: BorderRadius.circular(14),
-                          dropdownColor: isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight,
-                          items: _languages.map((l) {
-                            return DropdownMenuItem<String>(
-                              value: l,
-                              child: Text(
-                                l,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                        const SizedBox(width: 6),
+                        Text(
+                          'Language:',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                            ),
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<String>(
+                              value: _selectedLanguage,
+                              isDense: true,
+                              borderRadius: BorderRadius.circular(14),
+                              dropdownColor: isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight,
+                              items: _languages.map((l) {
+                                return DropdownMenuItem<String>(
+                                  value: l,
+                                  child: Text(
+                                    l,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                              onChanged: (val) {
+                                if (val != null) {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _selectedLanguage = val);
+                                  ref.read(languageProvider.notifier).setLanguage(val);
+                                }
+                              },
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Consumer(
+                      builder: (context, ref, _) {
+                        final voiceProfile = ref.watch(voiceProfileProvider);
+                        final accent = isDark ? AppColors.accentWarm : AppColors.primary;
+                        return TactileScale(
+                          child: InkWell(
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              VoiceProfileSheet.show(context);
+                            },
+                            borderRadius: BorderRadius.circular(20),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: voiceProfile.enabled
+                                    ? accent.withValues(alpha: 0.14)
+                                    : (isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: voiceProfile.enabled
+                                      ? accent
+                                      : (isDark ? AppColors.borderDark : AppColors.borderLight),
                                 ),
                               ),
-                            );
-                          }).toList(),
-                          onChanged: (val) {
-                            if (val != null) {
-                              HapticFeedback.selectionClick();
-                              setState(() => _selectedLanguage = val);
-                              ref.read(languageProvider.notifier).setLanguage(val);
-                            }
-                          },
-                        ),
-                      ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.record_voice_over_rounded,
+                                    size: 14,
+                                    color: voiceProfile.enabled
+                                        ? accent
+                                        : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'Voice: ${voiceProfile.statusLabel}',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: voiceProfile.enabled
+                                          ? accent
+                                          : (isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ],
                 ),

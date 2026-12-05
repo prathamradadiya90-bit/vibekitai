@@ -20,6 +20,7 @@ import '../../features/settings/help_support_screen.dart';
 import '../../features/vibe_check/vibe_check_screen.dart';
 import '../../features/studio/studio_screen.dart';
 import '../../features/aura_radar/presentation/aura_radar_screen.dart';
+import '../../features/insights/presentation/vibe_insights_screen.dart';
 
 enum _RouteTransitionKind { tabCrossFade, drillSlide, modalRise }
 
@@ -255,6 +256,13 @@ GoRouter createRouter({required bool initialOnboardingDone}) {
         pageBuilder: (context, state) => _buildTransitionPage(
           state: state,
           child: const AuraRadarScreen(),
+        ),
+      ),
+      GoRoute(
+        path: '/insights',
+        pageBuilder: (context, state) => _buildTransitionPage(
+          state: state,
+          child: const VibeInsightsScreen(),
         ),
       ),
     ],

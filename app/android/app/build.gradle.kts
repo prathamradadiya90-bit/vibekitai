@@ -29,20 +29,11 @@ android {
         applicationId = "com.vibekit.vibekit_ai"
         minSdk = 24
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.0.4"
+        versionCode = 6
+        versionName = "1.0.5"
 
-        val isReleaseRequested = gradle.startParameter.taskNames.any {
-            it.contains("Release", ignoreCase = true)
-        }
-        val resolvedAdmobAppId = (project.findProperty("admobAppId") as String?)
-            ?: keystoreProperties.getProperty("admobAppId")
-            ?: if (isReleaseRequested) {
-                throw GradleException("Missing production admobAppId property or key.properties entry for release build.")
-            } else {
-                "ca-app-pub-3940256099942544~3347511713"
-            }
-        manifestPlaceholders["admobAppId"] = resolvedAdmobAppId
+        // Test-Ads-Only Mode: always bind Google's official sample AdMob App ID.
+        manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
     }
 
     signingConfigs {

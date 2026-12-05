@@ -30,6 +30,8 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   ChallengeModel? _todaysChallenge;
   List<HistoryItem> _recentCreations = [];
+  List<HistoryItem> _savedFavorites = [];
+  bool _showSavedPlaybook = false;
   int _sparkIndex = 0;
   int _sparkDirection = 1;
   bool _showAllShortcuts = false;
@@ -157,14 +159,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ChallengeModel.fromJson(list[index] as Map<String, dynamic>);
       }
 
-      // 2. Load recent items from LocalDatabase
+      // 2. Load recent items & favorited Playbook entries from LocalDatabase
       final db = ref.read(localDatabaseProvider);
       final recent = await db.getItems(limit: 5);
+      final favorites = await db.getItems(onlyFavorites: true, limit: 8);
 
       if (mounted) {
         setState(() {
           _todaysChallenge = challenge;
           _recentCreations = recent;
+          _savedFavorites = favorites;
         });
         ref.read(achievementServiceProvider).checkAndUnlockAchievements(context: context);
       }
@@ -177,8 +181,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     try {
       final db = ref.read(localDatabaseProvider);
       final recent = await db.getItems(limit: 5);
+      final favorites = await db.getItems(onlyFavorites: true, limit: 8);
       if (mounted) {
-        setState(() => _recentCreations = recent);
+        setState(() {
+          _recentCreations = recent;
+          _savedFavorites = favorites;
+        });
       }
     } catch (_) {}
   }
@@ -368,6 +376,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            // Vibe Insights Shortcut
+                            TactileScale(
+                              child: IconButton(
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                onPressed: () {
+                                  HapticFeedback.selectionClick();
+                                  context.push('/insights');
+                                },
+                                icon: Icon(
+                                  Icons.insights_rounded,
+                                  color: isDark ? AppColors.accentWarm : AppColors.primary,
+                                  size: 20,
+                                ),
+                                tooltip: 'Your Vibe Insights',
+                              ),
+                            ),
                             // Quick Light / Dark Theme Switcher
                             TactileScale(
                               child: IconButton(
@@ -1672,127 +1697,254 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   const SizedBox(height: 24),
                 ],
 
-                // Recent Creations Section
-                if (_recentCreations.isNotEmpty) ...[
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Recent Creations',
-                        style: GoogleFonts.outfit(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => context.push('/history'),
-                        child: Text(
-                          'View All',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: isDark ? AppColors.accentWarm : AppColors.primary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    height: 125,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      physics: const BouncingScrollPhysics(),
-                      itemCount: _recentCreations.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 12),
-                      itemBuilder: (context, index) {
-                        final item = _recentCreations[index];
-                        return TactileScale(
-                          child: InkWell(
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              if (item.type == 'card') {
-                                context.push('/card-maker?initialPrompt=${Uri.encodeComponent(item.content)}');
-                              } else {
-                                context.push('/studio?tab=${Uri.encodeQueryComponent(item.type)}&prompt=${Uri.encodeComponent(item.content)}');
-                              }
-                            },
-                            borderRadius: BorderRadius.circular(14),
-                            child: Container(
-                              width: 200,
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
+                // Recent Creations & Saved Playbook Quick-Copy Section
+                if (_recentCreations.isNotEmpty || _savedFavorites.isNotEmpty) ...[
+                  Builder(
+                    builder: (context) {
+                      final activeTabIsPlaybook =
+                          _showSavedPlaybook && _savedFavorites.isNotEmpty;
+                      final displayList = activeTabIsPlaybook
+                          ? _savedFavorites
+                          : _recentCreations;
+
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: Row(
                                     children: [
-                                      Icon(
-                                        item.type == 'reply'
-                                            ? Icons.chat_bubble_outline_rounded
-                                            : item.type == 'caption'
-                                                ? Icons.auto_awesome_rounded
-                                                : item.type == 'bio'
-                                                    ? Icons.badge_outlined
-                                                    : item.type == 'vibe_check'
-                                                        ? Icons.local_fire_department_rounded
-                                                        : Icons.brush_outlined,
-                                        size: 14,
-                                        color: item.type == 'bio'
-                                            ? AppColors.sageGreen
-                                            : item.type == 'vibe_check'
-                                                ? AppColors.emberOrange
-                                                : AppColors.primaryLight,
+                                      InkWell(
+                                        onTap: () => setState(() => _showSavedPlaybook = false),
+                                        borderRadius: BorderRadius.circular(10),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 10, vertical: 5),
+                                          decoration: BoxDecoration(
+                                            color: !activeTabIsPlaybook
+                                                ? (isDark
+                                                    ? AppColors.accentWarm.withValues(alpha: 0.16)
+                                                    : AppColors.primary.withValues(alpha: 0.1))
+                                                : Colors.transparent,
+                                            borderRadius: BorderRadius.circular(10),
+                                          ),
+                                          child: Text(
+                                            'Recent Creations',
+                                            style: GoogleFonts.outfit(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.bold,
+                                              color: !activeTabIsPlaybook
+                                                  ? (isDark ? AppColors.accentWarm : AppColors.primary)
+                                                  : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                                            ),
+                                          ),
+                                        ),
                                       ),
-                                    const SizedBox(width: 6),
-                                    Expanded(
-                                      child: Text(
-                                        item.category.toUpperCase(),
-                                        style: TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.bold,
-                                            color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    if (item.isFavorite)
-                                      const Icon(Icons.favorite,
-                                          size: 12,
-                                          color: AppColors.accentPink)
-                                    else
-                                      Icon(
-                                        Icons.auto_fix_high_rounded,
-                                        size: 12,
-                                        color: isDark ? AppColors.accentWarm : AppColors.primary,
-                                      ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                Expanded(
-                                  child: Text(
-                                    item.content,
-                                    maxLines: 3,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                                    ),
+                                      if (_savedFavorites.isNotEmpty) ...[
+                                        const SizedBox(width: 6),
+                                        InkWell(
+                                          onTap: () => setState(() => _showSavedPlaybook = true),
+                                          borderRadius: BorderRadius.circular(10),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 10, vertical: 5),
+                                            decoration: BoxDecoration(
+                                              color: activeTabIsPlaybook
+                                                  ? AppColors.accentPink.withValues(alpha: 0.14)
+                                                  : Colors.transparent,
+                                              borderRadius: BorderRadius.circular(10),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(
+                                                  Icons.bookmark_rounded,
+                                                  size: 13,
+                                                  color: activeTabIsPlaybook
+                                                      ? AppColors.accentPink
+                                                      : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                                                ),
+                                                const SizedBox(width: 4),
+                                                Text(
+                                                  'Playbook (${_savedFavorites.length})',
+                                                  style: GoogleFonts.outfit(
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: activeTabIsPlaybook
+                                                        ? AppColors.accentPink
+                                                        : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
                                   ),
                                 ),
-                              ],
+                              ),
+                              TextButton(
+                                onPressed: () => context.push('/history'),
+                                child: Text(
+                                  'View All',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: isDark ? AppColors.accentWarm : AppColors.primary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            height: 132,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              physics: const BouncingScrollPhysics(),
+                              itemCount: displayList.length,
+                              separatorBuilder: (_, __) => const SizedBox(width: 12),
+                              itemBuilder: (context, index) {
+                                final item = displayList[index];
+                                void openItemForRemix() {
+                                  HapticFeedback.selectionClick();
+                                  if (item.type == 'card') {
+                                    context.push('/card-maker?initialPrompt=${Uri.encodeComponent(item.content)}');
+                                  } else {
+                                    context.push('/studio?tab=${Uri.encodeQueryComponent(item.type)}&prompt=${Uri.encodeComponent(item.content)}');
+                                  }
+                                }
+
+                                return TactileScale(
+                                  child: InkWell(
+                                    onTap: activeTabIsPlaybook
+                                        ? () async {
+                                            await Clipboard.setData(
+                                              ClipboardData(text: item.content),
+                                            );
+                                            HapticFeedback.lightImpact();
+                                            if (context.mounted) {
+                                              ScaffoldMessenger.of(context).showSnackBar(
+                                                const SnackBar(
+                                                  content: Text('Copied from Saved Playbook!'),
+                                                  backgroundColor: AppColors.success,
+                                                  duration: Duration(seconds: 2),
+                                                  behavior: SnackBarBehavior.floating,
+                                                ),
+                                              );
+                                            }
+                                          }
+                                        : openItemForRemix,
+                                    borderRadius: BorderRadius.circular(14),
+                                    child: Container(
+                                      width: 205,
+                                      padding: const EdgeInsets.all(12),
+                                      decoration: BoxDecoration(
+                                        color: isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight,
+                                        borderRadius: BorderRadius.circular(14),
+                                        border: Border.all(
+                                          color: activeTabIsPlaybook
+                                              ? AppColors.accentPink.withValues(alpha: 0.35)
+                                              : (isDark ? AppColors.borderDark : AppColors.borderLight),
+                                        ),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Icon(
+                                                item.type == 'reply'
+                                                    ? Icons.chat_bubble_outline_rounded
+                                                    : item.type == 'caption'
+                                                        ? Icons.auto_awesome_rounded
+                                                        : item.type == 'bio'
+                                                            ? Icons.badge_outlined
+                                                            : item.type == 'vibe_check'
+                                                                ? Icons.local_fire_department_rounded
+                                                                : Icons.brush_outlined,
+                                                size: 14,
+                                                color: item.type == 'bio'
+                                                    ? AppColors.sageGreen
+                                                    : item.type == 'vibe_check'
+                                                        ? AppColors.emberOrange
+                                                        : AppColors.primaryLight,
+                                              ),
+                                              const SizedBox(width: 6),
+                                              Expanded(
+                                                child: Text(
+                                                  item.category.toUpperCase(),
+                                                  style: TextStyle(
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.bold,
+                                                      color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight),
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                              if (activeTabIsPlaybook)
+                                                InkWell(
+                                                  onTap: openItemForRemix,
+                                                  borderRadius: BorderRadius.circular(8),
+                                                  child: Padding(
+                                                    padding: const EdgeInsets.all(2),
+                                                    child: Icon(
+                                                      Icons.auto_fix_high_rounded,
+                                                      size: 14,
+                                                      color: isDark ? AppColors.accentWarm : AppColors.primary,
+                                                    ),
+                                                  ),
+                                                )
+                                              else if (item.isFavorite)
+                                                const Icon(Icons.favorite,
+                                                    size: 12,
+                                                    color: AppColors.accentPink)
+                                              else
+                                                Icon(
+                                                  Icons.auto_fix_high_rounded,
+                                                  size: 12,
+                                                  color: isDark ? AppColors.accentWarm : AppColors.primary,
+                                                ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Expanded(
+                                            child: Text(
+                                              item.content,
+                                              maxLines: activeTabIsPlaybook ? 2 : 3,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                              ),
+                                            ),
+                                          ),
+                                          if (activeTabIsPlaybook)
+                                            const Text(
+                                              'Tap to copy',
+                                              style: TextStyle(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.accentPink,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
                           ),
-                        ),
+                          const SizedBox(height: 20),
+                        ],
                       );
                     },
-                    ),
                   ),
-                  const SizedBox(height: 20),
                 ],
               ],
             ),

@@ -1,27 +1,20 @@
 # VibeKit AI — 1-Click Release Builder (Google Play AAB & Test APK)
 param(
     [string]$ApiUrl = "",
-    [string]$AdmobBannerId = "",
-    [string]$AdmobRewardedId = "",
     [switch]$ApkOnly = $false
 )
 
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "  VibeKit AI — Building Production Release Artifacts" -ForegroundColor Cyan
+Write-Host "  VibeKit AI — Building Release Artifacts (Test Ads Only)" -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
+Write-Host "AdMob Mode: Google Official Test Ads Only" -ForegroundColor Yellow
 
 # Build defines
 $defines = @()
 if ($ApiUrl -ne "") {
     $defines += "--dart-define=API_URL=$ApiUrl"
 } else {
-    $defines += "--dart-define=API_URL=https://api.vibekit.ai"
-}
-if ($AdmobBannerId -ne "") {
-    $defines += "--dart-define=ADMOB_BANNER_ID=$AdmobBannerId"
-}
-if ($AdmobRewardedId -ne "") {
-    $defines += "--dart-define=ADMOB_REWARDED_ID=$AdmobRewardedId"
+    $defines += "--dart-define=API_URL=https://replyvibe-api.vercel.app"
 }
 
 Write-Host "`n[1/2] Assembling Signed Android App Bundle (AAB for Google Play)..." -ForegroundColor Yellow

@@ -259,11 +259,15 @@ void main() {
       await service.cancelAll();
     });
 
-    test('Play Store Policy Compliance: accurate Pro quota strings, configured prod ad IDs, and cooldown guard', () async {
+    test('Play Store Policy Compliance: accurate Pro quota strings, test-only AdMob IDs, and cooldown guard', () async {
       expect(AppStrings.outOfCreditsMessage.toLowerCase(), isNot(contains('unlimited')));
       expect(AppStrings.outOfCreditsMessage, contains('200 monthly'));
-      expect(AppConfig.prodBannerAdUnitId, startsWith('ca-app-pub-'));
-      expect(AppConfig.prodRewardedAdUnitId, startsWith('ca-app-pub-'));
+      expect(AppConfig.forceTestAdsOnly, isTrue);
+      expect(AppConfig.bannerAdUnitId, equals(AppConfig.testBannerAdUnitId));
+      expect(AppConfig.rewardedAdUnitId, equals(AppConfig.testRewardedAdUnitId));
+      expect(AppConfig.interstitialAdUnitId, equals(AppConfig.testInterstitialAdUnitId));
+      expect(AppConfig.prodBannerAdUnitId, equals(AppConfig.testBannerAdUnitId));
+      expect(AppConfig.prodRewardedAdUnitId, equals(AppConfig.testRewardedAdUnitId));
 
       // ReviewService instance respects shared cooldown state without throwing
       SharedPreferences.setMockInitialValues({'vibekit_review_interacted': true});

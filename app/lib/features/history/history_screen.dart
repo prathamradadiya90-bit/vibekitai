@@ -154,6 +154,22 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     }
   }
 
+  Future<void> _exportFilteredPlaybook() async {
+    if (_items.isEmpty) return;
+    HapticFeedback.lightImpact();
+    final header = _selectedFilter == 'favorites'
+        ? 'ReplyVibe AI — Saved Playbook (${_items.length} items)'
+        : 'ReplyVibe AI — Exported Creations (${_items.length} items)';
+    final buffer = StringBuffer('$header\n${'=' * header.length}\n\n');
+    for (int i = 0; i < _items.length; i++) {
+      final item = _items[i];
+      buffer.writeln('${i + 1}. [${item.type.toUpperCase()} • ${item.category}]');
+      buffer.writeln(item.content.trim());
+      buffer.writeln();
+    }
+    await ShareService.shareText(buffer.toString().trim());
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -165,6 +181,17 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       appBar: AppBar(
         title: const Text('History & Favorites'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.insights_rounded),
+            tooltip: 'Your Vibe Insights',
+            onPressed: () => context.push('/insights'),
+          ),
+          if (_items.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.ios_share_rounded),
+              tooltip: 'Export Filtered Playbook',
+              onPressed: _exportFilteredPlaybook,
+            ),
           if (_items.isNotEmpty)
             IconButton(
               icon: const Icon(Icons.delete_sweep_outlined),

@@ -79,6 +79,7 @@ class PreferencesService {
   static const String _keyNotificationsEnabled = 'streak_notifications_enabled';
   static const String _keyReferralCode = 'public_referral_code';
   static const String _keySavedPresets = 'studio_context_presets_v1';
+  static const String _keyVoiceProfile = 'user_voice_profile_v1';
 
   /// Returns the current UTC calendar date (YYYY-MM-DD) used to align daily resets with the server.
   String getTodayUtcDateStr() {
@@ -162,6 +163,14 @@ class PreferencesService {
 
   Future<void> setSavedPresets(List<String> presets) async {
     await _prefs.setStringList(_keySavedPresets, presets.take(8).toList());
+  }
+
+  String? getVoiceProfileJson() {
+    return _prefs.getString(_keyVoiceProfile);
+  }
+
+  Future<void> setVoiceProfileJson(String rawJson) async {
+    await _prefs.setString(_keyVoiceProfile, rawJson);
   }
 
   String? getWebHistoryJson() {
