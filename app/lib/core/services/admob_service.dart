@@ -9,6 +9,7 @@ import 'analytics_service.dart';
 /// exponential backoff preloading, and UMP consent for all Google AdMob units.
 class AdMobService {
   bool _isInitialized = false;
+  Future<void>? _initialization;
 
   // Rewarded Ad State
   RewardedAd? _rewardedAd;
@@ -49,8 +50,10 @@ class AdMobService {
     }
   }
 
-  /// Non-blocking initialization executed after the first frame
-  Future<void> init() async {
+  /// Startup and the Home banner share one SDK and consent initialization.
+  Future<void> init() => _initialization ??= _initialize();
+
+  Future<void> _initialize() async {
     if (kIsWeb) {
       debugPrint('AdMobService: Web platform detected. MobileAds skipped.');
       return;
@@ -70,8 +73,10 @@ class AdMobService {
       await _requestConsent();
 
       // 3. Initialize Mobile Ads SDK
-      await MobileAds.instance.initialize();
+      final status = await MobileAds.instance.initialize();
       _isInitialized = true;
+      debugPrint('[AdMob] SDK initialized. Adapters: '
+          '${status.adapterStatuses.map((name, adapter) => MapEntry(name, adapter.state.name))}');
 
       // 4. Preload initial ads only if free user
       if (!_isProUser) {
@@ -81,6 +86,7 @@ class AdMobService {
     } catch (e) {
       debugPrint('AdMobService: Initialization failed ($e). Ads disabled.');
       _isInitialized = false;
+      _initialization = null;
     }
   }
 
@@ -214,7 +220,7 @@ class AdMobService {
     // Set Server-Side Verification (SSV) parameters if provided
     if (userId != null || customData != null) {
       try {
-        _rewardedAd!.setServerSideOptions(
+        await _rewardedAd!.setServerSideOptions(
           ServerSideVerificationOptions(
             userId: userId,
             customData: customData,
@@ -222,9 +228,16 @@ class AdMobService {
         );
       } catch (e) {
         debugPrint('[AdMob] Error configuring SSV options: $e');
+        _isShowingRewardedAd = false;
+        onAdFailed?.call();
+        return false;
       }
     }
 
+    if (_isProUser || _rewardedAd == null) {
+      _isShowingRewardedAd = false;
+      return false;
+    }
     _rewardedAd!.fullScreenContentCallback = FullScreenContentCallback(
       onAdShowedFullScreenContent: (ad) {
         AnalyticsService.instance.logAdImpression('rewarded');

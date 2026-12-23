@@ -14,6 +14,27 @@ import 'core/services/crash_reporting_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/launch_splash.dart';
 import 'features/streaks/providers/streak_provider.dart';
+import 'features/quick_reply/quick_reply_panel.dart';
+
+// A temporary, transparent Android activity. No splash, ads, billing,
+// history database or background Flutter engine for the bubble.
+@pragma('vm:entry-point')
+Future<void> quickReplyMain() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final prefs = await PreferencesService.create();
+  runApp(ProviderScope(
+    overrides: [preferencesServiceProvider.overrideWithValue(prefs)],
+    child: Consumer(
+      builder: (context, ref, _) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        themeMode: ref.watch(themeModeProvider),
+        home: const QuickReplyPanel(),
+      ),
+    ),
+  ));
+}
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();

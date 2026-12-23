@@ -19,11 +19,19 @@ class ChatShortcutService : InputMethodService() {
             orientation = LinearLayout.VERTICAL
             setPadding(inset, inset, inset, inset)
             addView(Button(context).apply {
-                setText(R.string.open_replyvibe)
+                setText(R.string.quick_reply)
                 isAllCaps = false
                 val icon = getDrawable(R.mipmap.ic_launcher)
                 icon?.setBounds(0, 0, inset * 3, inset * 3)
                 setCompoundDrawablesRelative(icon, null, null, null)
+                setOnClickListener {
+                    QuickReplyActivity.open(this@ChatShortcutService)
+                    restoreKeyboard(manager)
+                }
+            })
+            addView(Button(context).apply {
+                setText(R.string.open_replyvibe)
+                isAllCaps = false
                 setOnClickListener {
                     val launch = packageManager.getLaunchIntentForPackage(packageName)
                         ?: return@setOnClickListener

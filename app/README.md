@@ -15,6 +15,18 @@ VibeKit AI is a production-grade Android application built with **Flutter (Mater
 
 ---
 
+## Quick Chat Bubble on Android
+
+1. In Settings, turn on **Quick Chat Bubble**, allow ReplyVibe AI to display over other apps and return to ReplyVibe.
+2. Copy a message in a chat, then tap the floating icon. Review or edit the text, choose a tone and tap **Generate replies**. Tap Copy to return to the chat and paste. Drag the button to reposition it.
+3. Disable the bubble in Settings or tap **Stop bubble** in the foreground notification. Enable it again after a reboot or if Android stops the service.
+
+Without overlay access, select text and choose **Reply with ReplyVibe** in apps that expose Android text actions. An editable selection also allows replacing that selection. **Share → ReplyVibe AI** opens the full studio. The optional ReplyVibe keyboard shortcut opens the same compact panel without changing another keyboard’s toolbar.
+
+The native overlay uses the bottom edge of the space Android makes available above the keyboard. It docks near the screen edge when no keyboard inset is supplied. Some apps and protected system screens suppress overlays. The service has no Accessibility integration, clipboard listener, screen capture or polling loop. Only the focused panel reads copied text on open. Marked sensitive clips are skipped. Quick replies use the existing reply API and credits and do not create local History entries.
+
+Before publishing, complete the [Google Play foreground service declaration](https://support.google.com/googleplay/android-developer/answer/13392821) for the [specialUse service](https://developer.android.com/develop/background-work/services/fgs/service-types#special-use). Explain why the visible shortcut needs to stay available across apps and what users lose if interrupted. Include a video of enabling, using and stopping the bubble, and review the Data safety disclosure. Play approval is subject to review.
+
 ## 🛠️ Technology Stack & Dependencies
 
 - **Framework:** Flutter SDK `3.24+` / `3.47+` (Dart 3.x)

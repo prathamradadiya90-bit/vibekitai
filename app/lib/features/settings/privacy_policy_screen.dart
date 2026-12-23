@@ -18,6 +18,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
         (
           '2. Information We Process',
           '• Pseudonymous Installation ID: A random UUID stored locally on your device to manage daily credits, streaks, referral bonuses, subscriptions, and abuse prevention.\n'
+              '• Quick Chat Bubble: You can allow a movable shortcut over other apps. It does not monitor chats, typing, or the clipboard. Opening Quick Reply from the bubble or keyboard previews copied text once. “Reply with ReplyVibe” uses your selection instead. Only Generate sends the message to our AI service. Quick replies are excluded from local History. Copy puts a reply on the system clipboard. Stop the bubble in Settings or from its notification.\n'
               '• AI Input & Retry Cache: Text prompts submitted to Studio features are sent via TLS encryption to Google Gemini (and configured AI fallback providers). We do not store personal chat logs; temporary idempotency retry responses expire and are purged automatically within 24 hours. Anonymized non-text telemetry (category, tone, latency, status) and voluntary feedback/content reports are recorded for service reliability and safety moderation.\n'
               '• Local Storage: Your saved creations, favorites, and exported cards stay locally on your device.\n'
               '• Advertising & Billing: Free-tier ads use Google AdMob (which may process Advertising ID and Server-Side Verification tokens). In-app purchases are handled via Google Play Billing.',

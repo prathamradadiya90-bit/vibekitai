@@ -85,14 +85,13 @@ class GenerationNotifier<TRequest, TResult>
       }
 
       // 4. Record to Local History Database
-      final db = ref.read(localDatabaseProvider);
       final historyItems = buildHistoryItems(result);
-      for (final item in historyItems) {
-        await db.insertItem(item);
-      }
-      if (!mounted) return false;
-
       if (historyItems.isNotEmpty) {
+        final db = ref.read(localDatabaseProvider);
+        for (final item in historyItems) {
+          await db.insertItem(item);
+        }
+        if (!mounted) return false;
         ref.read(historyRevisionProvider.notifier).state++;
       }
 

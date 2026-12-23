@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,36 +21,31 @@ class _AdaptiveBannerWidgetState extends ConsumerState<AdaptiveBannerWidget> {
   BannerAd? _bannerAd;
   bool _isLoaded = false;
   bool _loadFailed = false;
-  int _initCheckAttempts = 0;
-  Timer? _initCheckTimer;
 
   @override
   void initState() {
     super.initState();
-    _loadBanner();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadBanner());
   }
 
-  void _loadBanner() {
+  Future<void> _loadBanner() async {
     if (!mounted || kIsWeb || AppConfig.bannerAdUnitId.isEmpty) return;
     final isPro = ref.read(quotaProvider).isPro;
     if (isPro) return;
 
     final adMob = ref.read(adMobServiceProvider);
-    if (!adMob.isInitialized) {
-      // AdMob SDK may still be initializing asynchronously post-first-frame on cold start
-      if (_initCheckAttempts < 10) {
-        _initCheckAttempts++;
-        _initCheckTimer = Timer(const Duration(milliseconds: 500), () {
-          if (mounted) _loadBanner();
-        });
-      }
+    if (!adMob.isInitialized) await adMob.init();
+    if (!mounted ||
+        !adMob.isInitialized ||
+        ref.read(quotaProvider).isPro ||
+        _bannerAd != null) {
       return;
     }
 
-    _bannerAd?.dispose();
-    _bannerAd = adMob.createBannerAd(
+    late final BannerAd banner;
+    banner = adMob.createBannerAd(
       onAdLoaded: () {
-        if (mounted) {
+        if (mounted && identical(_bannerAd, banner)) {
           setState(() {
             _isLoaded = true;
             _loadFailed = false;
@@ -59,9 +53,9 @@ class _AdaptiveBannerWidgetState extends ConsumerState<AdaptiveBannerWidget> {
         }
       },
       onAdFailed: (error) {
-        _bannerAd = null;
-        if (mounted) {
+        if (mounted && identical(_bannerAd, banner)) {
           setState(() {
+            _bannerAd = null;
             _isLoaded = false;
             _loadFailed = true;
           });
@@ -69,13 +63,21 @@ class _AdaptiveBannerWidgetState extends ConsumerState<AdaptiveBannerWidget> {
       },
     );
 
-    _bannerAd?.load();
+    _bannerAd = banner;
+    try {
+      await banner.load();
+    } catch (error) {
+      debugPrint('[AdMob] Banner load failed: $error');
+      if (mounted && identical(_bannerAd, banner)) {
+        _bannerAd = null;
+        banner.dispose();
+        setState(() => _isLoaded = false);
+      }
+    }
   }
 
   @override
   void dispose() {
-    _initCheckTimer?.cancel();
-    _initCheckTimer = null;
     _bannerAd?.dispose();
     _bannerAd = null;
     super.dispose();
@@ -90,7 +92,6 @@ class _AdaptiveBannerWidgetState extends ConsumerState<AdaptiveBannerWidget> {
         if (mounted) setState(() => _isLoaded = false);
       } else if (prev == true && !next && _bannerAd == null) {
         _loadFailed = false;
-        _initCheckAttempts = 0;
         _loadBanner();
       }
     });

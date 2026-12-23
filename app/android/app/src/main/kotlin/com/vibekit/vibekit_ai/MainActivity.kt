@@ -1,7 +1,10 @@
 package com.vibekit.vibekit_ai
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.os.Build
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -23,6 +26,50 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        val bubble = MethodChannel(flutterEngine.dartExecutor.binaryMessenger,
+            "com.vibekit.vibekit_ai/bubble")
+        QuickChatBubbleService.onStateChanged = { enabled ->
+            bubble.invokeMethod("bubbleChanged", enabled)
+        }
+        bubble.setMethodCallHandler { call, result ->
+            val service = Intent(this, QuickChatBubbleService::class.java)
+            try {
+                when (call.method) {
+                    "status" -> {
+                        val allowed = Settings.canDrawOverlays(this)
+                        if (!allowed && QuickChatBubbleService.running) stopService(service)
+                        result.success(mapOf("allowed" to allowed,
+                            "enabled" to (allowed && QuickChatBubbleService.running)))
+                    }
+                    "openOverlaySettings" -> {
+                        val settings = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:$packageName"))
+                        try {
+                            startActivity(settings)
+                        } catch (_: android.content.ActivityNotFoundException) {
+                            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+                        }
+                        result.success(null)
+                    }
+                    "startBubble" -> {
+                        if (!Settings.canDrawOverlays(this)) {
+                            result.error("permission", "Overlay access is off", null)
+                        } else {
+                            if (Build.VERSION.SDK_INT >= 26) startForegroundService(service)
+                            else startService(service)
+                            result.success(null)
+                        }
+                    }
+                    "stopBubble" -> {
+                        stopService(service)
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            } catch (_: RuntimeException) {
+                result.error("unavailable", "Quick Chat Bubble is unavailable", null)
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger,
             "com.vibekit.vibekit_ai/keyboard").setMethodCallHandler { call, result ->
             if (call.method == "openKeyboardSettings") {
@@ -46,6 +93,11 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        QuickChatBubbleService.onStateChanged = null
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onNewIntent(intent: Intent) {

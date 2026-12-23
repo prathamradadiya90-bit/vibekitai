@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:vibekit_ai/core/constants/writing_languages.dart';
 import 'package:vibekit_ai/core/widgets/language_picker.dart';
 import '../studio/widgets/voice_profile_sheet.dart';
@@ -14,6 +18,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/services/achievement_service.dart';
 import '../../core/services/voice_profile_service.dart';
 import '../../core/utils/clipboard_parser.dart';
+import '../../core/widgets/adaptive_banner_widget.dart';
 import '../../core/widgets/app_bottom_nav.dart';
 import '../../core/widgets/dribbble_widgets.dart';
 import '../../core/widgets/error_view.dart';
@@ -648,6 +653,72 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _handleGenerate();
   }
 
+  Future<void> _watchRewardedAd() async {
+    final quota = ref.read(quotaProvider);
+    if (_isWatchingAd || quota.isPro || !quota.canWatchRewardedAd) return;
+
+    void notify(String message) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    }
+
+    if (kIsWeb && !kDebugMode) {
+      notify('Rewarded ads are only available on mobile.');
+      return;
+    }
+
+    setState(() => _isWatchingAd = true);
+    try {
+      final adMob = ref.read(adMobServiceProvider);
+      final apiClient = ref.read(apiClientProvider);
+      final quotaNotifier = ref.read(quotaProvider.notifier);
+      final userId = ref.read(preferencesServiceProvider).getAppInstanceId();
+      final nonce = await apiClient.requestAdNonce();
+      if (!mounted || ref.read(quotaProvider).isPro) return;
+
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final rewardId = 'rew_$timestamp';
+      // Android's show() returns before the full-screen ad closes. Keep the
+      // button locked through dismissal and verify each earned reward once.
+      final closed = Completer<bool>();
+      Future<bool>? verification;
+      final shown = await adMob.showRewardedAd(
+        userId: userId,
+        customData: jsonEncode({
+          'userId': userId,
+          if (nonce != null) 'nonce': nonce,
+          'rewardId': rewardId,
+          'timestamp': timestamp,
+        }),
+        onRewardEarned: (_) {
+          if (closed.isCompleted) return;
+          verification ??= quotaNotifier
+              .grantRewardCredit(nonce: nonce, rewardId: rewardId)
+              .catchError((_) => false);
+        },
+        onAdClosed: () {
+          if (!closed.isCompleted) closed.complete(true);
+        },
+        onAdFailed: () {
+          if (!closed.isCompleted) closed.complete(false);
+        },
+      );
+      if (!shown || !await closed.future) {
+        notify('Ad is loading. Please try again in a moment.');
+      } else if (verification != null) {
+        notify(await verification!
+            ? '+3 credits added'
+            : 'Could not verify reward. Please try again.');
+      }
+    } catch (_) {
+      notify('Could not load the ad. Please try again.');
+    } finally {
+      if (mounted) setState(() => _isWatchingAd = false);
+    }
+  }
+
   Future<void> _showOutOfCreditsSheet() async {
     final quota = ref.read(quotaProvider);
     showModalBottomSheet<void>(
@@ -686,7 +757,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   child: const Text('Upgrade to Pro'),
                 ),
               ),
-              if (quota.canWatchRewardedAd) ...[
+              if (!quota.isPro && quota.canWatchRewardedAd) ...[
                 const SizedBox(height: 10),
                 SizedBox(
                   width: double.infinity,
@@ -695,22 +766,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ? null
                         : () async {
                             Navigator.pop(sheetCtx);
-                            setState(() => _isWatchingAd = true);
-                            final granted = await ref
-                                .read(quotaProvider.notifier)
-                                .grantRewardCredit();
-                            if (mounted) {
-                              setState(() => _isWatchingAd = false);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    granted
-                                        ? '+3 credits added'
-                                        : 'Rewarded ads are only available on mobile.',
-                                  ),
-                                ),
-                              );
-                            }
+                            await _watchRewardedAd();
                           },
                     child: const Text('Watch ad for +3 credits'),
                   ),
@@ -760,6 +816,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final isWide = AppNavigationScaffold.showsSidebar(context);
     final hasResults = _hasActiveResult;
+    final compactSettings = !hasResults && MediaQuery.sizeOf(context).width < 380;
     final isGenerating = _isGenerating;
     final errorMsg = _activeError;
     final starters = _startersByTab[_activeTab] ?? const [];
@@ -775,59 +832,83 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             const SingleActivator(LogicalKeyboardKey.enter, control: true):
                 _handleGenerate,
           },
-          child: SingleChildScrollView(
-            controller: _scrollController,
-            physics: const BouncingScrollPhysics(),
-            padding: EdgeInsets.symmetric(horizontal: isWide ? 28 : 0),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1050),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Minimal Top Bar
-                    if (!isWide)
-                      DribbbleTopBar(
-                        trailing: const QuotaBadge(),
-                        primaryLabel: hasResults ? 'New' : 'Settings',
-                        primaryIcon: hasResults
-                            ? Icons.add_rounded
-                            : Icons.settings_outlined,
-                        onPrimaryTap: hasResults
-                            ? _resetDraft
-                            : () => context.go('/settings'),
-                      )
-                    else
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
-                        child: Row(
-                          children: [
-                            const Spacer(),
-                            const QuotaBadge(),
-                            const SizedBox(width: 8),
-                            CircularTopIconButton(
-                              icon: Icons.settings_outlined,
-                              tooltip: 'Settings',
-                              onTap: () => context.go('/settings'),
-                            ),
-                            if (hasResults) ...[
-                              const SizedBox(width: 8),
-                              SoftPillActionButton(
-                                label: 'New draft',
-                                onTap: _resetDraft,
+          child: Column(
+            children: [
+              // Static Top Bar (stays pinned on scroll)
+              Container(
+                color: context.scaffoldBg.withValues(alpha: 0.96),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1050),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: isWide ? 28 : 0),
+                      child: !isWide
+                          ? DribbbleTopBar(
+                              trailing: const QuotaBadge(),
+                              secondaryIcon: compactSettings
+                                  ? Icons.settings_outlined
+                                  : null,
+                              secondaryTooltip: 'Settings',
+                              onSecondaryTap: () => context.go('/settings'),
+                              primaryLabel: compactSettings
+                                  ? null
+                                  : (hasResults ? 'New' : 'Settings'),
+                              primaryIcon: hasResults
+                                  ? Icons.add_rounded
+                                  : Icons.settings_outlined,
+                              onPrimaryTap: hasResults
+                                  ? _resetDraft
+                                  : () => context.go('/settings'),
+                            )
+                          : Padding(
+                              padding:
+                                  const EdgeInsets.fromLTRB(4, 14, 4, 10),
+                              child: Row(
+                                children: [
+                                  const Spacer(),
+                                  const QuotaBadge(),
+                                  const SizedBox(width: 8),
+                                  CircularTopIconButton(
+                                    icon: Icons.settings_outlined,
+                                    tooltip: 'Settings',
+                                    onTap: () => context.go('/settings'),
+                                  ),
+                                  if (hasResults) ...[
+                                    const SizedBox(width: 8),
+                                    SoftPillActionButton(
+                                      label: 'New draft',
+                                      onTap: _resetDraft,
+                                    ),
+                                  ],
+                                ],
                               ),
-                            ],
-                          ],
-                        ),
-                      ),
-
-                    Padding(
-                      padding:
-                          EdgeInsets.symmetric(horizontal: isWide ? 4 : 18),
+                            ),
+                    ),
+                  ),
+                ),
+              ),
+              Divider(
+                height: 1,
+                color: context.borderCol.withValues(alpha: 0.55),
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  controller: _scrollController,
+                  physics: const BouncingScrollPhysics(),
+                  padding: EdgeInsets.symmetric(horizontal: isWide ? 28 : 0),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1050),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const SizedBox(height: 8),
+                          Padding(
+                            padding: EdgeInsets.symmetric(
+                                horizontal: isWide ? 4 : 18),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const SizedBox(height: 12),
 
                           StudioBanner(
                             title: switch (_activeTab) {
@@ -947,10 +1028,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ],
                       ),
                     ),
+                    const AdaptiveBannerWidget(),
                   ],
                 ),
               ),
             ),
+          ),
+              ),
+            ],
           ),
         ),
       ),
@@ -999,25 +1084,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             for (final prompt in _favoritedTexts.take(8))
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    side: BorderSide(color: context.borderCol),
+                child: Material(
+                  color: Colors.transparent,
+                  child: ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(color: context.borderCol),
+                    ),
+                    title: Text(prompt,
+                        maxLines: 2, overflow: TextOverflow.ellipsis),
+                    trailing: const Icon(Icons.arrow_forward_rounded, size: 18),
+                    onTap: () {
+                      final text = prompt.length > _maxChars
+                          ? prompt.substring(0, _maxChars)
+                          : prompt;
+                      setState(() => _textController.value = TextEditingValue(
+                            text: text,
+                            selection:
+                                TextSelection.collapsed(offset: text.length),
+                          ));
+                      _inputFocusNode.requestFocus();
+                    },
                   ),
-                  title: Text(prompt,
-                      maxLines: 2, overflow: TextOverflow.ellipsis),
-                  trailing: const Icon(Icons.arrow_forward_rounded, size: 18),
-                  onTap: () {
-                    final text = prompt.length > _maxChars
-                        ? prompt.substring(0, _maxChars)
-                        : prompt;
-                    setState(() => _textController.value = TextEditingValue(
-                          text: text,
-                          selection:
-                              TextSelection.collapsed(offset: text.length),
-                        ));
-                    _inputFocusNode.requestFocus();
-                  },
                 ),
               )
           else

@@ -31,31 +31,42 @@ class VibeInsightsScreen extends ConsumerWidget {
       currentIndex: 1,
       backgroundColor: Colors.transparent,
       body: SafeArea(
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: EdgeInsets.symmetric(horizontal: isWide ? 28 : 0),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 820),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (!isWide)
-                    DribbbleTopBar(
-                      trailing: const QuotaBadge(),
-                      secondaryIcon: Icons.settings_outlined,
-                      secondaryTooltip: 'Settings',
-                      onSecondaryTap: () => context.go('/settings'),
-                      primaryLabel: 'New draft',
-                      onPrimaryTap: () => context.go('/home'),
-                    ),
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      isWide ? 4 : 18,
-                      isWide ? 22 : 6,
-                      isWide ? 4 : 18,
-                      36,
-                    ),
+        child: Column(
+          children: [
+            if (!isWide) ...[
+              Container(
+                color: context.scaffoldBg.withValues(alpha: 0.96),
+                child: DribbbleTopBar(
+                  trailing: const QuotaBadge(),
+                  secondaryIcon: Icons.settings_outlined,
+                  secondaryTooltip: 'Settings',
+                  onSecondaryTap: () => context.go('/settings'),
+                  primaryLabel: 'New draft',
+                  onPrimaryTap: () => context.go('/home'),
+                ),
+              ),
+              Divider(
+                height: 1,
+                color: context.borderCol.withValues(alpha: 0.55),
+              ),
+            ],
+            Expanded(
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                padding: EdgeInsets.symmetric(horizontal: isWide ? 28 : 0),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 820),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            isWide ? 4 : 18,
+                            isWide ? 22 : 12,
+                            isWide ? 4 : 18,
+                            36,
+                          ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -119,6 +130,9 @@ class VibeInsightsScreen extends ConsumerWidget {
               ),
             ),
           ),
+        ),
+            ),
+          ],
         ),
       ),
     );

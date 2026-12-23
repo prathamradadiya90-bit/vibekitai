@@ -2,4 +2,10 @@
     <string name="chat_shortcut">ReplyVibe shortcut</string>
     <string name="open_replyvibe">Open ReplyVibe</string>
     <string name="choose_keyboard">Switch keyboard</string>
+    <string name="process_text">Reply with ReplyVibe</string>
+    <string name="quick_reply">Quick reply to copied text</string>
+    <string name="quick_bubble">Quick Chat Bubble</string>
+    <string name="bubble_hint">Tap the bubble to reply to copied text. Drag to move.</string>
+    <string name="stop_bubble">Stop bubble</string>
+    <string name="bubble_error">Bubble unavailable. Select text or share it with ReplyVibe instead.</string>
 </resources>

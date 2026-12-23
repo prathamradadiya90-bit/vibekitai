@@ -1,3 +1,4 @@
+import '../../core/constants/reply_tones.dart';
 import 'package:vibekit_ai/core/constants/writing_languages.dart';
 import '../../core/widgets/workspace_title.dart';
 import 'package:flutter/material.dart';
@@ -46,17 +47,6 @@ class _ReplyStudioScreenState extends ConsumerState<ReplyStudioScreen> {
   String _selectedLanguage = 'English';
   String _selectedLength = 'medium';
 
-  static const List<String> _tones = [
-    'Funny',
-    'Friendly',
-    'Flirty',
-    'Confident',
-    'Professional',
-    'Polite',
-    'Supportive',
-    'Witty',
-  ];
-
   static const List<Map<String, String>> _lengths = [
     {'id': 'short', 'label': 'Short'},
     {'id': 'medium', 'label': 'Medium'},
@@ -69,7 +59,7 @@ class _ReplyStudioScreenState extends ConsumerState<ReplyStudioScreen> {
     if (widget.initialPrompt != null) {
       _textController.text = widget.initialPrompt!;
     }
-    if (widget.initialTone != null && _tones.contains(widget.initialTone)) {
+    if (widget.initialTone != null && replyTones.contains(widget.initialTone)) {
       _selectedTone = widget.initialTone!;
     }
     final savedLang = ref.read(languageProvider);
@@ -376,7 +366,7 @@ class _ReplyStudioScreenState extends ConsumerState<ReplyStudioScreen> {
             ),
             const SizedBox(height: AppSpacing.sm),
             ToneChips(
-              tones: _tones,
+              tones: replyTones,
               selectedTone: _selectedTone,
               onSelected: (tone) => setState(() => _selectedTone = tone),
             ),

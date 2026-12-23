@@ -14,6 +14,7 @@ import '../../core/widgets/language_picker.dart';
 import '../../core/widgets/motion_widgets.dart';
 import '../streaks/providers/streak_provider.dart';
 import '../studio/widgets/voice_profile_sheet.dart';
+import 'quick_chat_bubble_tile.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -35,7 +36,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             child: Text(
           '1. Open Android keyboard settings and enable “ReplyVibe shortcut”.\n\n'
           '2. In a chat, tap the message box and use Android’s keyboard switcher to choose “ReplyVibe shortcut”.\n\n'
-          '3. Tap the app icon to open ReplyVibe. Paste a message, copy a reply, then return to your chat.\n\n'
+          '3. Tap “Quick reply to copied text” to preview your clipboard, or “Open ReplyVibe” for the full app.\n\n'
           'The shortcut does not read your chat. Use “Switch keyboard” to choose your typing keyboard.',
         )),
         actions: [
@@ -514,6 +515,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               children: [
                 if (!kIsWeb &&
                     defaultTargetPlatform == TargetPlatform.android) ...[
+                  const Material(
+                    color: Colors.transparent,
+                    child: QuickChatBubbleTile(),
+                  ),
+                  _buildDivider(borderCol),
                   _buildSettingTile(
                     icon: Icons.keyboard_alt_outlined,
                     iconColor: AppColors.primary,
