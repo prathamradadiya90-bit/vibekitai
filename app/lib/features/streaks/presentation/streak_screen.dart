@@ -8,6 +8,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/widgets/app_bottom_nav.dart';
 import '../../../core/widgets/dribbble_widgets.dart';
+import '../../../core/widgets/quota_badge.dart';
 import '../../../core/widgets/weekly_activity_card.dart';
 import '../providers/streak_provider.dart';
 
@@ -66,6 +67,7 @@ class _StreakScreenState extends ConsumerState<StreakScreen> {
                   // Reference Top Bar
                   if (!isWide)
                     DribbbleTopBar(
+                      trailing: const QuotaBadge(),
                       secondaryIcon: Icons.settings_outlined,
                       secondaryTooltip: 'Settings',
                       onSecondaryTap: () => context.go('/settings'),
@@ -78,6 +80,8 @@ class _StreakScreenState extends ConsumerState<StreakScreen> {
                       child: Row(
                         children: [
                           const Spacer(),
+                          const QuotaBadge(),
+                          const SizedBox(width: 8),
                           CircularTopIconButton(
                             icon: Icons.settings_outlined,
                             tooltip: 'Settings',

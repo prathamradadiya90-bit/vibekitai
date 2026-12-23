@@ -1,6 +1,6 @@
+import 'package:vibekit_ai/core/widgets/language_picker.dart';
 import '../../core/widgets/studio_banner.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -271,58 +271,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   Widget _buildLanguageChoice() {
     final currentLanguage = ref.watch(languageProvider);
-    const languages = ['English', 'Hindi', 'Hinglish', 'Gujarati'];
-    return Column(
-      children: [
-        for (int i = 0; i < languages.length; i++) ...[
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Material(
-              color: currentLanguage == languages[i]
-                  ? context.activeInk
-                  : context.neutralPill,
-              borderRadius: BorderRadius.circular(999),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(999),
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  ref.read(languageProvider.notifier).setLanguage(languages[i]);
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 15,
-                  ),
-                  child: Row(
-                    children: [
-                      Text(
-                        languages[i],
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w600,
-                          color: currentLanguage == languages[i]
-                              ? context.activeOnInk
-                              : context.textPrimary,
-                        ),
-                      ),
-                      const Spacer(),
-                      Icon(
-                        currentLanguage == languages[i]
-                            ? Icons.check_circle_rounded
-                            : Icons.circle_outlined,
-                        size: 20,
-                        color: currentLanguage == languages[i]
-                            ? AppColors.periwinkle
-                            : context.textMuted,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ],
-    );
+    return LanguagePicker(
+        selectedLanguage: currentLanguage,
+        onChanged: (language) =>
+            ref.read(languageProvider.notifier).setLanguage(language));
   }
 }

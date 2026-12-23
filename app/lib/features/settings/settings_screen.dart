@@ -10,7 +10,7 @@ import '../../core/providers/app_providers.dart';
 import '../../core/services/analytics_service.dart';
 import '../../core/services/share_service.dart';
 import '../../core/widgets/app_bottom_nav.dart';
-import '../../core/widgets/espresso_emblems.dart';
+import '../../core/widgets/language_picker.dart';
 import '../../core/widgets/motion_widgets.dart';
 import '../streaks/providers/streak_provider.dart';
 import '../studio/widgets/voice_profile_sheet.dart';
@@ -23,13 +23,6 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  final List<String> _supportedLanguages = [
-    'English',
-    'Hindi',
-    'Hinglish',
-    'Gujarati',
-  ];
-
   int _versionTapCount = 0;
   bool _developerModeUnlocked = false;
 
@@ -250,13 +243,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     });
   }
 
-  void _showThemePickerModal(ThemeMode currentTheme, bool isDark) {
+  void _showThemePickerModal(ThemeMode currentTheme) {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      backgroundColor: context.surfaceCard,
       builder: (context) {
         return SafeArea(
           child: Padding(
@@ -270,13 +262,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: isDark
-                        ? AppColors.textPrimaryDark
-                        : AppColors.textPrimaryLight,
+                    color: context.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 14),
-                _buildThemeOption(
+                _buildThemeOption(context,
                   title: 'Dark Theme',
                   subtitle: 'Velvet roasted espresso & glowing accents',
                   icon: Icons.nightlight_round,
@@ -289,7 +279,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     Navigator.pop(context);
                   },
                 ),
-                _buildThemeOption(
+                _buildThemeOption(context,
                   title: 'Light Theme',
                   subtitle: 'Silky warm oat latte & clean cream',
                   icon: Icons.wb_sunny_rounded,
@@ -302,7 +292,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     Navigator.pop(context);
                   },
                 ),
-                _buildThemeOption(
+                _buildThemeOption(context,
                   title: 'System Default',
                   subtitle: 'Match your device operating system setting',
                   icon: Icons.brightness_auto_rounded,
@@ -323,7 +313,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  Widget _buildThemeOption({
+  Widget _buildThemeOption(BuildContext context, {
     required String title,
     required String subtitle,
     required IconData icon,
@@ -367,7 +357,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                   Text(
                     subtitle,
-                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                    style: TextStyle(fontSize: 12, color: context.textMuted),
                   ),
                 ],
               ),
@@ -380,80 +370,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  void _showLanguagePickerModal(String currentLanguage, bool isDark) {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      backgroundColor: context.surfaceCard,
-      builder: (context) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Choose Primary Language',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: isDark
-                        ? AppColors.textPrimaryDark
-                        : AppColors.textPrimaryLight,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                ..._supportedLanguages.map((lang) {
-                  final isSelected = lang == currentLanguage;
-                  return InkWell(
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      ref.read(languageProvider.notifier).setLanguage(lang);
-                      Navigator.pop(context);
-                    },
-                    borderRadius: BorderRadius.circular(14),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          vertical: 12, horizontal: 8),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            lang,
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: isSelected
-                                  ? FontWeight.bold
-                                  : FontWeight.w500,
-                              color: isSelected
-                                  ? (isDark
-                                      ? AppColors.accentWarm
-                                      : AppColors.primary)
-                                  : null,
-                            ),
-                          ),
-                          if (isSelected)
-                            Icon(
-                              Icons.check_circle_rounded,
-                              color: isDark
-                                  ? AppColors.accentWarm
-                                  : AppColors.primary,
-                              size: 20,
-                            ),
-                        ],
-                      ),
-                    ),
-                  );
-                }),
-              ],
-            ),
-          ),
-        );
-      },
-    );
+  Future<void> _showLanguagePickerModal(String current) async {
+    final language = await chooseWritingLanguage(context, current);
+    if (mounted && language != null) {
+      await ref.read(languageProvider.notifier).setLanguage(language);
+    }
   }
 
   void _showServerEndpointDialog() {
@@ -558,187 +479,35 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           physics: const BouncingScrollPhysics(),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           children: [
-            // 1. Hero Membership / Account Card
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: quota.isPro ? AppColors.cardGlowGradient : null,
-                color: quota.isPro ? null : context.editorialAccentSoft,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: borderCol),
-              ),
-              child: Column(
-                children: [
-                  Row(
+            Card.filled(
+              color: context.lavenderCard,
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Avatar Badge
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(16),
-                          gradient: LinearGradient(
-                            colors: quota.isPro
-                                ? [AppColors.accent, AppColors.primary]
-                                : [AppColors.primary, AppColors.secondary],
-                          ),
-                        ),
-                        child: Center(
-                          child: Icon(
-                            quota.isPro
-                                ? Icons.star_rounded
-                                : Icons.person_rounded,
-                            color: Colors.white,
-                            size: 26,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Text(
-                                  quota.isPro ? 'VibeKit Pro' : 'Free Member',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 16,
-                                    color: quota.isPro
-                                        ? Colors.white
-                                        : (isDark
-                                            ? Colors.white
-                                            : AppColors.textPrimaryLight),
-                                  ),
-                                ),
-                                if (quota.isPro) ...[
-                                  const SizedBox(width: 6),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 6, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.accent,
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: const Text(
-                                      'PRO',
-                                      style: TextStyle(
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              quota.isPro
-                                  ? '200 monthly AI credits • Ad-free & watermark-free'
-                                  : 'Standard Member • Free Tier',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color:
-                                    quota.isPro ? Colors.white70 : mutedTextCol,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      ElevatedButton(
-                        onPressed: () {
-                          HapticFeedback.lightImpact();
-                          context.push('/paywall');
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor:
-                              quota.isPro ? Colors.white : AppColors.primary,
-                          foregroundColor:
-                              quota.isPro ? AppColors.primary : Colors.white,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 8),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12)),
-                        ),
-                        child: Text(
-                          quota.isPro ? 'Plan' : 'Upgrade',
-                          style: const TextStyle(
-                              fontWeight: FontWeight.bold, fontSize: 12),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Divider(
-                    color: quota.isPro ? Colors.white24 : borderCol,
-                    height: 1,
-                  ),
-                  const SizedBox(height: 12),
-                  // Stats Sub-bar (Streak & Credits)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      InkWell(
-                        onTap: () => context.push('/streaks'),
-                        child: Row(
-                          children: [
-                            const EspressoFlameBadge(size: 16),
-                            const SizedBox(width: 6),
-                            Text(
-                              '${streak.currentStreak} Day Streak',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: quota.isPro
-                                    ? Colors.white
-                                    : (isDark
-                                        ? Colors.white
-                                        : AppColors.textPrimaryLight),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        width: 1,
-                        height: 16,
-                        color: quota.isPro ? Colors.white24 : borderCol,
-                      ),
-                      InkWell(
-                        onTap: () => context.push('/achievements'),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.emoji_events_rounded,
-                                color: AppColors.amberGold, size: 16),
-                            const SizedBox(width: 6),
-                            Text(
-                              'Badges & XP',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: quota.isPro
-                                    ? Colors.white
-                                    : (isDark
-                                        ? Colors.white
-                                        : AppColors.textPrimaryLight),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                      Text(quota.isPro ? 'VibeKit Pro' : 'Free Member',
+                          style: Theme.of(context)
+                              .textTheme
+                              .headlineSmall
+                              ?.copyWith(color: context.textPrimary)),
+                      const SizedBox(height: 14),
+                      Wrap(spacing: 8, runSpacing: 8, children: [
+                        FilledButton(
+                            onPressed: () => context.push('/paywall'),
+                            child: Text(quota.isPro ? 'Plan' : 'Upgrade')),
+                        ActionChip(
+                            label: Text('${streak.currentStreak} Day Streak'),
+                            onPressed: () => context.push('/streaks')),
+                        ActionChip(
+                            label: const Text('Badges & XP'),
+                            onPressed: () => context.push('/achievements')),
+                      ]),
+                    ]),
               ),
             ),
-
             const SizedBox(height: 22),
-
-            // 2. Preferences Group Card
-            _buildSectionLabel('Preferences'),
+            _buildSectionLabel('Writing preferences'),
             _buildSettingsGroup(
               isDark: isDark,
               borderCol: borderCol,
@@ -756,26 +525,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   _buildDivider(borderCol),
                 ],
                 _buildSettingTile(
-                  icon: Icons.palette_outlined,
-                  iconColor: AppColors.primary,
-                  title: 'App Theme',
-                  subtitle: themeMode == ThemeMode.dark
-                      ? 'Dark Theme'
-                      : themeMode == ThemeMode.light
-                          ? 'Light Theme'
-                          : 'System Default',
-                  trailing: const Icon(Icons.chevron_right_rounded, size: 20),
-                  onTap: () => _showThemePickerModal(themeMode, isDark),
-                ),
-                _buildDivider(borderCol),
-                _buildSettingTile(
                   icon: Icons.language_rounded,
                   iconColor: const Color(0xFF2E7D32),
                   title: 'Primary Language',
-                  subtitle: selectedLanguage,
+                  subtitle: 'Generated content • $selectedLanguage',
                   trailing: const Icon(Icons.chevron_right_rounded, size: 20),
-                  onTap: () =>
-                      _showLanguagePickerModal(selectedLanguage, isDark),
+                  onTap: () => _showLanguagePickerModal(selectedLanguage),
                 ),
                 _buildDivider(borderCol),
                 _buildSettingTile(
@@ -787,6 +542,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       : 'Off (standard formatting)',
                   trailing: const Icon(Icons.chevron_right_rounded, size: 20),
                   onTap: () => VoiceProfileSheet.show(context),
+                ),
+                _buildDivider(borderCol),
+              ],
+            ),
+            const SizedBox(height: 20),
+            _buildSectionLabel('App & account'),
+            _buildSettingsGroup(
+              isDark: isDark,
+              borderCol: borderCol,
+              children: [
+                _buildSettingTile(
+                  icon: Icons.palette_outlined,
+                  iconColor: AppColors.primary,
+                  title: 'App Theme',
+                  subtitle: themeMode == ThemeMode.dark
+                      ? 'Dark Theme'
+                      : themeMode == ThemeMode.light
+                          ? 'Light Theme'
+                          : 'System Default',
+                  trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                  onTap: () => _showThemePickerModal(themeMode),
                 ),
                 _buildDivider(borderCol),
                 _buildSettingTile(
@@ -1080,7 +856,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Center(
-                      child: Icon(icon, color: iconColor, size: 18),
+                      child: Icon(icon, color: isDark ? Color.lerp(iconColor, context.textPrimary, .55) : iconColor, size: 18),
                     ),
                   ),
                   const SizedBox(width: 14),

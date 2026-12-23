@@ -44,6 +44,7 @@ const LANGUAGE_GUIDES: Record<string, string> = {
     'Natural everyday Hindi in Devanagari script, the way people actually text — simple words, common English loanwords (phone, plan, office) are fine (e.g. "हाँ बिल्कुल, शाम को 6 बजे मिलते हैं!"). Avoid overly shuddh or archaic Hindi.',
   Hinglish:
     'Authentic Romanized Hindi mixed with English the way urban Indians text on WhatsApp and Instagram (e.g. "kal pakka milte hain, bas time confirm kar dena", "scene set hai boss"). Use common spellings (hai, nahi, kya, yaar, bhai, scene, chill). Never output Devanagari script for Hinglish.',
+  Gujlish: 'Mix conversational Gujarati and English in Latin script, like a casual text (e.g. aaje coffee mate free chhe?).',
   Gujarati:
     'Natural conversational Gujarati in Gujarati script, the way real people text friends and family (e.g. "હા પાક્કું! સાંજે મળીએ છીએ, કંઈ લાવવાનું હોય તો કહેજે"). Everyday words, common loanwords are fine. Avoid formal or bookish Gujarati.',
 };
@@ -100,7 +101,7 @@ function sanitize(input: string): string {
 }
 
 function languageGuide(language: string): string {
-  return LANGUAGE_GUIDES[language] ?? LANGUAGE_GUIDES.English ?? '';
+  return LANGUAGE_GUIDES[language] ?? `Use natural conversational ${language} in its usual writing system throughout the response. Preserve the JSON field names.`;
 }
 
 export function buildReplyPrompt(p: {

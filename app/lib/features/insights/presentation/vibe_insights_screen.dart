@@ -7,6 +7,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/widgets/app_bottom_nav.dart';
 import '../../../core/widgets/dribbble_widgets.dart';
+import '../../../core/widgets/quota_badge.dart';
 import '../../../core/widgets/weekly_activity_card.dart';
 import '../../../core/config/app_config.dart';
 
@@ -41,6 +42,7 @@ class VibeInsightsScreen extends ConsumerWidget {
                 children: [
                   if (!isWide)
                     DribbbleTopBar(
+                      trailing: const QuotaBadge(),
                       secondaryIcon: Icons.settings_outlined,
                       secondaryTooltip: 'Settings',
                       onSecondaryTap: () => context.go('/settings'),

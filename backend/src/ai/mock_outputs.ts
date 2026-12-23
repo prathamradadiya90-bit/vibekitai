@@ -69,7 +69,8 @@ const REPLIES: Record<Lang, Record<string, string[]>> = {
 };
 
 function asLang(language: string): Lang {
-  return (['English', 'Hindi', 'Hinglish', 'Gujarati'] as const).includes(language as Lang) ? (language as Lang) : 'English';
+  if (Object.prototype.hasOwnProperty.call(REPLIES, language)) return language as Lang;
+  throw new Error('A configured AI provider is required for this language.');
 }
 
 export function mockReplies(p: { tone: string; language: string; count?: number }): string[] {

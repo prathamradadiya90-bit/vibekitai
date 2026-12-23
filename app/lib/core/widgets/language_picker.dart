@@ -1,60 +1,75 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import '../constants/app_colors.dart';
+import '../constants/writing_languages.dart';
 
-/// Clean hairline dropdown selector for languages.
+Future<String?> chooseWritingLanguage(BuildContext context, String selected) {
+  return showModalBottomSheet<String>(
+    context: context,
+    useSafeArea: true,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (context) {
+      var query = '';
+      return Padding(
+        padding:
+            EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: FractionallySizedBox(
+          heightFactor: .8,
+          child: StatefulBuilder(builder: (context, update) {
+            final matches = writingLanguages
+                .where((name) =>
+                    name.toLowerCase().contains(query.trim().toLowerCase()))
+                .toList();
+            return Column(children: [
+              Text('Writing language',
+                  style: Theme.of(context).textTheme.titleLarge),
+              Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: TextField(
+                    decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.search),
+                        hintText: 'Search languages'),
+                    onChanged: (value) => update(() => query = value),
+                  )),
+              if (matches.isEmpty) const Text('No matching languages'),
+              Expanded(
+                  child: ListView.builder(
+                      itemCount: matches.length,
+                      itemBuilder: (context, i) {
+                        final name = matches[i];
+                        return ListTile(
+                            title: Text(name),
+                            selected: name == selected,
+                            subtitle: name == 'Gujlish'
+                                ? const Text(
+                                    'Gujarati + English in Latin script')
+                                : null,
+                            trailing: name == selected
+                                ? const Icon(Icons.check)
+                                : null,
+                            onTap: () => Navigator.pop(context, name));
+                      })),
+            ]);
+          }),
+        ),
+      );
+    },
+  );
+}
+
 class LanguagePicker extends StatelessWidget {
-  final List<String> languages;
   final String selectedLanguage;
   final ValueChanged<String> onChanged;
-
-  const LanguagePicker({
-    super.key,
-    required this.languages,
-    required this.selectedLanguage,
-    required this.onChanged,
-  });
+  const LanguagePicker(
+      {super.key, required this.selectedLanguage, required this.onChanged});
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 1),
-      decoration: BoxDecoration(
-        color: context.surfaceBg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: context.borderCol),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: selectedLanguage,
-          isExpanded: true,
-          dropdownColor: context.surfaceBg,
-          borderRadius: BorderRadius.circular(10),
-          icon: Icon(
-            Icons.keyboard_arrow_down_rounded,
-            color: context.textMuted,
-            size: 18,
-          ),
-          items: languages.map((lang) {
-            return DropdownMenuItem<String>(
-              value: lang,
-              child: Text(
-                lang,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.inter(
-                  color: context.textPrimary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            );
-          }).toList(),
-          onChanged: (val) {
-            if (val != null) onChanged(val);
-          },
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => OutlinedButton.icon(
+        icon: const Icon(Icons.translate_rounded, size: 18),
+        label: Text(selectedLanguage),
+        onPressed: () async {
+          final language =
+              await chooseWritingLanguage(context, selectedLanguage);
+          if (context.mounted && language != null) onChanged(language);
+        },
+      );
 }

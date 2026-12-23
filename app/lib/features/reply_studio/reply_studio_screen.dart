@@ -1,3 +1,4 @@
+import 'package:vibekit_ai/core/constants/writing_languages.dart';
 import '../../core/widgets/workspace_title.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -56,13 +57,6 @@ class _ReplyStudioScreenState extends ConsumerState<ReplyStudioScreen> {
     'Witty',
   ];
 
-  static const List<String> _languages = [
-    'English',
-    'Hindi',
-    'Hinglish',
-    'Gujarati',
-  ];
-
   static const List<Map<String, String>> _lengths = [
     {'id': 'short', 'label': 'Short'},
     {'id': 'medium', 'label': 'Medium'},
@@ -79,7 +73,7 @@ class _ReplyStudioScreenState extends ConsumerState<ReplyStudioScreen> {
       _selectedTone = widget.initialTone!;
     }
     final savedLang = ref.read(languageProvider);
-    if (_languages.contains(savedLang)) {
+    if (writingLanguages.contains(savedLang)) {
       _selectedLanguage = savedLang;
     }
   }
@@ -407,7 +401,6 @@ class _ReplyStudioScreenState extends ConsumerState<ReplyStudioScreen> {
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       LanguagePicker(
-                        languages: _languages,
                         selectedLanguage: _selectedLanguage,
                         onChanged: (lang) =>
                             setState(() => _selectedLanguage = lang),

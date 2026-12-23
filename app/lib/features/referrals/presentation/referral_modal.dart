@@ -162,11 +162,11 @@ class _ReferralModalState extends ConsumerState<ReferralModal> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: AppColors.mint,
+                    color: context.mistCard,
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: const Icon(Icons.group_add_rounded,
-                      color: AppColors.ink, size: 28),
+                  child: Icon(Icons.group_add_rounded,
+                      color: context.textPrimary, size: 28),
                 ),
                 const SizedBox(width: 14),
                 Expanded(

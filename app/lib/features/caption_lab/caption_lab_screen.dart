@@ -1,3 +1,4 @@
+import 'package:vibekit_ai/core/constants/writing_languages.dart';
 import '../../core/widgets/workspace_title.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -66,13 +67,6 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
     'Humorous',
   ];
 
-  static const List<String> _languages = [
-    'English',
-    'Hindi',
-    'Hinglish',
-    'Gujarati',
-  ];
-
   static const List<Map<String, String>> _lengths = [
     {'id': 'short', 'label': 'Punchy'},
     {'id': 'medium', 'label': 'Standard'},
@@ -89,7 +83,7 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
       _selectedTone = widget.initialTone!;
     }
     final savedLang = ref.read(languageProvider);
-    if (_languages.contains(savedLang)) {
+    if (writingLanguages.contains(savedLang)) {
       _selectedLanguage = savedLang;
     }
   }
@@ -504,7 +498,6 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       LanguagePicker(
-                        languages: _languages,
                         selectedLanguage: _selectedLanguage,
                         onChanged: (lang) =>
                             setState(() => _selectedLanguage = lang),

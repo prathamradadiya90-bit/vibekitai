@@ -111,7 +111,8 @@ class AppBottomNav extends StatelessWidget {
               decoration: BoxDecoration(
                 color: context.surfaceBg,
                 borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: context.borderCol),
+                border: Border.all(
+                    color: context.borderCol.withValues(alpha: 0.55)),
                 boxShadow: context.isDarkMode
                     ? null
                     : [
@@ -540,7 +541,7 @@ class _SidebarThemeCircle extends ConsumerWidget {
     return CircularTopIconButton(
       icon: isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
       tooltip: isDark ? 'Switch to light mode' : 'Switch to dark mode',
-      onTap: () => ref.read(themeModeProvider.notifier).toggleTheme(),
+      onTap: () => ref.read(themeModeProvider.notifier).toggleTheme(Theme.of(context).brightness),
     );
   }
 }
@@ -570,20 +571,51 @@ class AppNavigationScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final wide = showsSidebar(context);
     final navigation = AppBottomNav(currentIndex: currentIndex);
+    final edgeColor = wide ? context.surfaceBg : context.scaffoldBg;
     return Row(
       children: [
-        if (wide) ...[
-          Material(child: navigation.buildRail(context)),
-          VerticalDivider(width: 1, color: context.borderCol),
-        ],
+        if (wide) Material(child: navigation.buildRail(context)),
         Expanded(
           key: const ValueKey('workspace'),
           child: DotGridBackground(
             child: Scaffold(
               backgroundColor: backgroundColor ?? Colors.transparent,
               appBar: appBar,
-              body: body,
-              bottomNavigationBar: wide ? null : navigation,
+              body: Stack(
+                fit: StackFit.expand,
+                children: [
+                  body,
+                  PositionedDirectional(
+                    start: 0,
+                    end: wide ? null : 0,
+                    top: wide ? 0 : null,
+                    bottom: 0,
+                    width: wide ? 24 : null,
+                    height: wide ? null : 18,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: wide
+                                ? AlignmentDirectional.centerStart
+                                : Alignment.bottomCenter,
+                            end: wide
+                                ? AlignmentDirectional.centerEnd
+                                : Alignment.topCenter,
+                            colors: [
+                              edgeColor,
+                              edgeColor.withValues(alpha: 0),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              bottomNavigationBar: wide
+                  ? null
+                  : ColoredBox(color: context.scaffoldBg, child: navigation),
             ),
           ),
         ),

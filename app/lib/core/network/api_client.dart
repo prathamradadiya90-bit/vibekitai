@@ -234,6 +234,13 @@ class ApiClient {
     return _prefs.getCachedCredits();
   }
 
+  bool _hasOfflineTemplates(Map<String, dynamic> body) => const {
+        'English',
+        'Hindi',
+        'Hinglish',
+        'Gujarati'
+      }.contains(body['language']);
+
   Future<T> _runGenerationWithFallback<T>({
     required String endpoint,
     required Map<String, dynamic> body,
@@ -265,11 +272,12 @@ class ApiClient {
           e.code == 'ACCOUNT_BANNED' ||
           e.code == 'VALIDATION_ERROR' ||
           e.message.toUpperCase().contains('SAFETY');
-      if (isClientOrPolicyError) rethrow;
+      if (isClientOrPolicyError || !_hasOfflineTemplates(body)) rethrow;
       debugPrint(
           'ApiClient.$logTag server/network error ($e). Using offline fallback without deducting credits.');
       return fallbackBuilder(_effectiveCachedCredits());
     } catch (e) {
+      if (!_hasOfflineTemplates(body)) rethrow;
       debugPrint(
           'ApiClient.$logTag unexpected error ($e). Using offline fallback without deducting credits.');
       return fallbackBuilder(_effectiveCachedCredits());

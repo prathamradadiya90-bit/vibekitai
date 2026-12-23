@@ -417,16 +417,16 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Text(
-                    'Live preview',
+                    'Your canvas',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
                 Container(
-                  constraints: const BoxConstraints(maxHeight: 360),
-                  padding: const EdgeInsets.all(16),
+                  constraints: const BoxConstraints(maxHeight: 440),
+                  padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
-                    color: context.neutralPill.withValues(alpha: 0.7),
-                    borderRadius: BorderRadius.circular(32),
+                    color: context.editorialAccentSoft,
+                    borderRadius: BorderRadius.circular(28),
                     border: Border.all(
                       color: context.borderCol,
                       width: 1,
@@ -449,43 +449,61 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                 ),
               ],
             );
-            final editor = Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SlidingSegmentedPill<int>(
-                  items: const [0, 1, 2],
-                  selectedItem: _activeEditorTab,
-                  labelBuilder: (idx) => switch (idx) {
-                    0 => 'Content',
-                    1 => 'Style',
-                    _ => 'Layout',
-                  },
-                  iconBuilder: (idx) => switch (idx) {
-                    0 => Icons.edit_note_rounded,
-                    1 => Icons.palette_outlined,
-                    _ => Icons.tune_rounded,
-                  },
-                  onSelected: (idx) => setState(() => _activeEditorTab = idx),
+            final editor = Container(
+                padding: EdgeInsets.all(wide ? 20 : 10),
+                decoration: BoxDecoration(
+                  color: context.surfaceBg,
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(color: context.borderCol),
                 ),
-                const SizedBox(height: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('Make it yours',
+                        style: Theme.of(context).textTheme.headlineSmall),
+                    const SizedBox(height: 6),
+                    Text('Write, choose a style, and adjust the layout.',
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodyMedium
+                            ?.copyWith(color: context.textMuted)),
+                    const SizedBox(height: 20),
+                    SlidingSegmentedPill<int>(
+                      items: const [0, 1, 2],
+                      selectedItem: _activeEditorTab,
+                      labelBuilder: (idx) => switch (idx) {
+                        0 => 'Content',
+                        1 => 'Style',
+                        _ => 'Layout',
+                      },
+                      iconBuilder: (idx) => switch (idx) {
+                        0 => Icons.edit_note_rounded,
+                        1 => Icons.palette_outlined,
+                        _ => Icons.tune_rounded,
+                      },
+                      onSelected: (idx) =>
+                          setState(() => _activeEditorTab = idx),
+                    ),
+                    const SizedBox(height: 12),
 
-                // 3. Tab Contents
-                AnimatedSwitcher(
-                  duration: AppDurations.fast,
-                  switchInCurve: AppCurves.espressoPour,
-                  child: KeyedSubtree(
-                    key: ValueKey<int>(_activeEditorTab),
-                    child: _buildActiveTabContent(isDark, quota.isPro, streak),
-                  ),
-                ),
+                    // 3. Tab Contents
+                    AnimatedSwitcher(
+                      duration: AppDurations.fast,
+                      switchInCurve: AppCurves.espressoPour,
+                      child: KeyedSubtree(
+                        key: ValueKey<int>(_activeEditorTab),
+                        child:
+                            _buildActiveTabContent(isDark, quota.isPro, streak),
+                      ),
+                    ),
 
-                const SizedBox(height: 16),
-                _buildBottomActionBar(isDark),
-              ],
-            );
+                    const SizedBox(height: 16),
+                    _buildBottomActionBar(isDark),
+                  ],
+                ));
 
             return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
               child: wide
                   ? Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -532,7 +550,7 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
           spacing: 8,
           children: [
             const Text(
-              'Instant Inspiration',
+              'Start with an idea',
               style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
             ),
             TextButton.icon(
@@ -578,10 +596,10 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                       children: [
                         Text(
                           '#${item['category']}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
-                            color: AppColors.accent,
+                            color: context.editorialAccent,
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -703,14 +721,14 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? AppColors.primary
+                            ? context.activeInk
                             : (isDark
                                 ? AppColors.surfaceCardDark
                                 : AppColors.surfaceCardLight),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: isSelected
-                              ? AppColors.primary
+                              ? context.activeInk
                               : (isDark
                                   ? AppColors.borderDark
                                   : AppColors.borderLight),
@@ -723,7 +741,7 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                             style.icon,
                             size: 18,
                             color: isSelected
-                                ? Colors.white
+                                ? context.activeOnInk
                                 : (isDark
                                     ? AppColors.textSecondaryDark
                                     : AppColors.textSecondaryLight),
@@ -737,7 +755,7 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                                   ? FontWeight.bold
                                   : FontWeight.w500,
                               color: isSelected
-                                  ? Colors.white
+                                  ? context.activeOnInk
                                   : (isDark
                                       ? AppColors.textSecondaryDark
                                       : AppColors.textSecondaryLight),
@@ -866,7 +884,7 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
     bool isDark,
   ) {
     final color = isSelected
-        ? Colors.white
+        ? context.activeOnInk
         : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight);
     final weight = isSelected ? FontWeight.bold : FontWeight.w500;
     return switch (font) {
@@ -916,14 +934,14 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? AppColors.primary
+                            ? context.activeInk
                             : (isDark
                                 ? AppColors.surfaceCardDark
                                 : AppColors.surfaceCardLight),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: isSelected
-                              ? AppColors.primary
+                              ? context.activeInk
                               : (isDark
                                   ? AppColors.borderDark
                                   : AppColors.borderLight),
@@ -982,8 +1000,8 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  Wrap(
+                    spacing: 6,
                     children: [
                       Text(
                         'Font Size',
@@ -997,11 +1015,11 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                       ),
                       Text(
                         '${_fontSize.toInt()}pt',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
                           fontFeatures: AppTypography.tabularFigures,
-                          color: AppColors.accent,
+                          color: context.editorialAccent,
                         ),
                       ),
                     ],
@@ -1173,14 +1191,14 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
           padding: const EdgeInsets.all(7),
           decoration: BoxDecoration(
             color: isSelected
-                ? AppColors.primary
+                ? context.activeInk
                 : (isDark
                     ? AppColors.surfaceCardDark
                     : AppColors.surfaceCardLight),
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
               color: isSelected
-                  ? AppColors.primary
+                  ? context.activeInk
                   : (isDark ? AppColors.borderDark : AppColors.borderLight),
             ),
           ),
@@ -1188,7 +1206,7 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
             icon,
             size: 16,
             color: isSelected
-                ? Colors.white
+                ? context.activeOnInk
                 : (isDark
                     ? AppColors.textSecondaryDark
                     : AppColors.textSecondaryLight),

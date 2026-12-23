@@ -348,7 +348,7 @@ void main() {
       await tester.tap(find.widgetWithText(ChoiceChip, 'Caption'));
       await tester.pumpAndSettle();
       expect(find.text('Write captions'), findsOneWidget);
-      final example = find.text('Try an example');
+      final example = find.text('Need a starting point?');
       await tester.ensureVisible(example);
       expect(example, findsOneWidget);
       expect(find.widgetWithText(TextButton, 'Paste text'), findsOneWidget);
@@ -361,6 +361,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Write captions'), findsOneWidget);
 
+      await tester.pumpWidget(const SizedBox());
       adMob.dispose();
       await tester.pump(const Duration(seconds: 1));
     });

@@ -16,12 +16,9 @@ class VoiceProfileSheet extends ConsumerStatefulWidget {
   const VoiceProfileSheet({super.key});
 
   static Future<void> show(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor:
-          isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceLight,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -124,11 +121,11 @@ class _VoiceProfileSheetState extends ConsumerState<VoiceProfileSheet> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: AppColors.lilac,
+                      color: context.lavenderCard,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(Icons.record_voice_over_rounded,
-                        color: AppColors.ink, size: 22),
+                    child: Icon(Icons.record_voice_over_rounded,
+                        color: context.textPrimary, size: 22),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

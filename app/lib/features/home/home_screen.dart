@@ -1,3 +1,5 @@
+import 'package:vibekit_ai/core/constants/writing_languages.dart';
+import 'package:vibekit_ai/core/widgets/language_picker.dart';
 import '../studio/widgets/voice_profile_sheet.dart';
 import '../../core/widgets/studio_banner.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +17,7 @@ import '../../core/utils/clipboard_parser.dart';
 import '../../core/widgets/app_bottom_nav.dart';
 import '../../core/widgets/dribbble_widgets.dart';
 import '../../core/widgets/error_view.dart';
+import '../../core/widgets/quota_badge.dart';
 import '../../core/widgets/result_card.dart';
 import '../../models/generation_models.dart';
 import '../../models/history_item.dart';
@@ -71,7 +74,6 @@ class _VibeModeOption {
 class _QuickStarter {
   final StudioTab tab;
   final String title;
-  final String subtitle;
   final String prompt;
   final String option;
   final IconData topIcon;
@@ -79,7 +81,6 @@ class _QuickStarter {
   const _QuickStarter({
     required this.tab,
     required this.title,
-    required this.subtitle,
     required this.prompt,
     required this.option,
     required this.topIcon,
@@ -133,8 +134,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   String _bioPlatform = 'Instagram';
   String _selectedLanguage = 'English';
 
-  static const _languages = ['English', 'Hindi', 'Hinglish', 'Gujarati'];
-
   static const _replyTones = [
     'Witty',
     'Funny',
@@ -186,78 +185,73 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     StudioTab.reply: [
       _QuickStarter(
         tab: StudioTab.reply,
-        title: 'Reply to "k." with effortless wit',
-        subtitle: 'Turn a dry one-word text into a sharp comeback.',
-        prompt: 'k.',
-        option: 'Unbothered',
-        topIcon: Icons.chat_bubble_rounded,
+        title: 'Meet the new neighbor',
+        prompt:
+            'Hey, I just moved in upstairs. Where do you go for good chai around here?',
+        option: 'Friendly',
+        topIcon: Icons.local_cafe_outlined,
       ),
       _QuickStarter(
         tab: StudioTab.reply,
-        title: 'Follow up at work with calm confidence',
-        subtitle: 'Check in on scope, timeline, or next steps politely.',
+        title: 'Answer a group chat dare',
         prompt:
-            'Following up on our discussion regarding scope expansion and timeline.',
-        option: 'Professional',
-        topIcon: Icons.work_rounded,
+            'We saved you a karaoke slot. What song should we put you down for?',
+        option: 'Witty',
+        topIcon: Icons.mic_none_rounded,
       ),
     ],
     StudioTab.vibeCheck: [
       _QuickStarter(
         tab: StudioTab.vibeCheck,
-        title: 'Scan texts for red flags & mixed signals',
-        subtitle: 'Get an honest vibe score, decode, and 3 rewrites.',
+        title: 'Read between the lines',
         prompt:
-            'Texts me all night, but takes 8 hours to reply during the day and never makes plans.',
-        option: 'flags',
-        topIcon: Icons.flag_rounded,
+            'I saw the photos from last night. Looks like everyone had fun.',
+        option: 'decoder',
+        topIcon: Icons.forum_outlined,
       ),
       _QuickStarter(
         tab: StudioTab.vibeCheck,
-        title: 'Decrypt "It\'s totally fine."',
-        subtitle: 'Uncover subtext and craft a calm, mature reply.',
-        prompt: 'It\'s totally fine. Do whatever you want.',
-        option: 'decoder',
-        topIcon: Icons.psychology_rounded,
+        title: 'Check a work follow-up',
+        prompt:
+            'Just checking again. Can you send the slides before our 3 pm call?',
+        option: 'work',
+        topIcon: Icons.work_outline_rounded,
       ),
     ],
     StudioTab.caption: [
       _QuickStarter(
         tab: StudioTab.caption,
-        title: 'Cozy Sunday coffee post caption',
-        subtitle: 'Clean aesthetic caption, hook, and hashtags.',
+        title: 'Post a kitchen outtake',
         prompt:
-            'Slow Sunday morning with an oat flat white, warm rain, and chapter four.',
-        option: 'Aesthetic',
-        topIcon: Icons.coffee_rounded,
+            'My first homemade pizza stuck to the tray. We ate it with spoons.',
+        option: 'Humorous',
+        topIcon: Icons.local_pizza_outlined,
       ),
       _QuickStarter(
         tab: StudioTab.caption,
-        title: 'Golden hour photo dump',
-        subtitle: 'Short minimal lines ready for Instagram or Reels.',
-        prompt: 'Sunsets are proof that endings can often be beautiful too.',
-        option: 'Minimalist',
-        topIcon: Icons.wb_twilight_rounded,
+        title: 'Capture the last train home',
+        prompt:
+            'Rain on the train window, one empty carriage, and my stop coming up.',
+        option: 'Poetic',
+        topIcon: Icons.train_outlined,
       ),
     ],
     StudioTab.bio: [
       _QuickStarter(
         tab: StudioTab.bio,
-        title: 'Minimalist creator or founder bio',
-        subtitle: 'Crisp one-liner plus matching handle ideas.',
+        title: 'Introduce a weekend maker',
         prompt:
-            'Building thoughtful AI tools for creators. Obsessed with clean typography & coffee.',
-        option: 'Minimalist',
-        topIcon: Icons.person_rounded,
+            'I repair old radios and collect the handwritten notes I find inside them.',
+        option: 'Creative',
+        topIcon: Icons.radio_rounded,
       ),
       _QuickStarter(
         tab: StudioTab.bio,
-        title: 'Witty everyday profile bio',
-        subtitle: 'Playful and self-aware without trying too hard.',
+        title: 'Find a running buddy',
         prompt:
-            'Professional overthinker, playlist curator, full-time matcha enthusiast.',
+            'New to running. Looking for a Saturday crew that stops for breakfast.',
         option: 'Witty',
-        topIcon: Icons.auto_awesome_rounded,
+        topIcon: Icons.directions_run_rounded,
       ),
     ],
   };
@@ -289,10 +283,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _activeTab = StudioTab.fromId(widget.initialTabId);
     _savedPrompts = ref.read(preferencesServiceProvider).getSavedPresets();
     final lang = (widget.initialLanguage != null &&
-            _languages.contains(widget.initialLanguage))
+            writingLanguages.contains(widget.initialLanguage))
         ? widget.initialLanguage!
         : ref.read(languageProvider);
-    if (_languages.contains(lang)) _selectedLanguage = lang;
+    if (writingLanguages.contains(lang)) _selectedLanguage = lang;
 
     if (widget.initialPrompt != null && widget.initialPrompt!.isNotEmpty) {
       final p = widget.initialPrompt!;
@@ -794,6 +788,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     // Minimal Top Bar
                     if (!isWide)
                       DribbbleTopBar(
+                        trailing: const QuotaBadge(),
                         primaryLabel: hasResults ? 'New' : 'Settings',
                         primaryIcon: hasResults
                             ? Icons.add_rounded
@@ -808,11 +803,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         child: Row(
                           children: [
                             const Spacer(),
-                            if (hasResults)
+                            const QuotaBadge(),
+                            const SizedBox(width: 8),
+                            CircularTopIconButton(
+                              icon: Icons.settings_outlined,
+                              tooltip: 'Settings',
+                              onTap: () => context.go('/settings'),
+                            ),
+                            if (hasResults) ...[
+                              const SizedBox(width: 8),
                               SoftPillActionButton(
                                 label: 'New draft',
                                 onTap: _resetDraft,
                               ),
+                            ],
                           ],
                         ),
                       ),
@@ -954,76 +958,117 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Widget _exampleList(List<_QuickStarter> starters) {
-    return Material(
-      color: context.blushCard,
-      borderRadius: BorderRadius.circular(18),
-      child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    final showSaved = _showSaved && _favoritedTexts.isNotEmpty;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: context.surfaceBg,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: context.borderCol),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                        _showSaved && _favoritedTexts.isNotEmpty
-                            ? 'Saved creations'
-                            : 'Try an example',
-                        style: Theme.of(context).textTheme.titleMedium),
-                    if (_favoritedTexts.isNotEmpty)
-                      FilterChip(
-                          label: const Text('Saved only'),
-                          selected: _showSaved,
-                          onSelected: (value) =>
-                              setState(() => _showSaved = value)),
-                  ]),
-              if (_showSaved && _favoritedTexts.isNotEmpty)
-                for (final prompt in _favoritedTexts.take(8))
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(prompt,
-                        maxLines: 2, overflow: TextOverflow.ellipsis),
-                    trailing: const Icon(Icons.north_west_rounded, size: 16),
-                    onTap: () {
-                      final text = prompt.length > _maxChars
-                          ? prompt.substring(0, _maxChars)
-                          : prompt;
-                      setState(() => _textController.value = TextEditingValue(
+              Expanded(
+                child: Text(
+                  showSaved ? 'Saved creations' : 'Need a starting point?',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              if (_favoritedTexts.isNotEmpty)
+                FilterChip(
+                  label: const Text('Saved only'),
+                  selected: _showSaved,
+                  onSelected: (value) => setState(() => _showSaved = value),
+                ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          Text(
+            showSaved
+                ? 'Tap to reuse a saved creation.'
+                : 'Choose an idea to fill your draft.',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: context.textSecondary,
+                ),
+          ),
+          const SizedBox(height: 16),
+          if (showSaved)
+            for (final prompt in _favoritedTexts.take(8))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(color: context.borderCol),
+                  ),
+                  title: Text(prompt,
+                      maxLines: 2, overflow: TextOverflow.ellipsis),
+                  trailing: const Icon(Icons.arrow_forward_rounded, size: 18),
+                  onTap: () {
+                    final text = prompt.length > _maxChars
+                        ? prompt.substring(0, _maxChars)
+                        : prompt;
+                    setState(() => _textController.value = TextEditingValue(
                           text: text,
                           selection:
-                              TextSelection.collapsed(offset: text.length)));
-                      _inputFocusNode.requestFocus();
-                    },
-                  )
-              else
-                for (final starter in starters) ...[
-                  const Divider(height: 20),
-                  InkWell(
-                      onTap: () => _useStarter(starter),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Row(children: [
+                              TextSelection.collapsed(offset: text.length),
+                        ));
+                    _inputFocusNode.requestFocus();
+                  },
+                ),
+              )
+          else
+            for (final starter in starters)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Material(
+                  color: _pastelForTab(context, starter.tab),
+                  borderRadius: BorderRadius.circular(16),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () => _useStarter(starter),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Icon(starter.topIcon,
-                              size: 19, color: context.textPrimary),
-                          const SizedBox(width: 10),
+                              size: 20, color: context.textPrimary),
+                          const SizedBox(width: 12),
                           Expanded(
-                              child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
                                 Text(starter.title,
                                     style: const TextStyle(
                                         fontWeight: FontWeight.w700)),
-                                Text(starter.subtitle,
-                                    style: TextStyle(
-                                        color: context.textSecondary)),
-                              ])),
-                          const Icon(Icons.north_west_rounded, size: 16),
-                        ]),
-                      )),
-                ],
-            ],
-          )),
+                                const SizedBox(height: 5),
+                                Text(starter.prompt,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall
+                                        ?.copyWith(
+                                          color: context.textSecondary,
+                                        )),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Icon(Icons.arrow_outward_rounded,
+                              size: 17, color: context.textPrimary),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+        ],
+      ),
     );
   }
 
@@ -1104,11 +1149,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 _buildPrimaryModePicker(),
-                _PillDropdown<String>(
-                  value: _selectedLanguage,
-                  options: _languages,
-                  labelBuilder: (l) => l,
-                  onSelected: (l) {
+                LanguagePicker(
+                  selectedLanguage: _selectedLanguage,
+                  onChanged: (l) {
                     setState(() => _selectedLanguage = l);
                     ref.read(languageProvider.notifier).setLanguage(l);
                   },

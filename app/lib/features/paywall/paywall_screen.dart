@@ -478,7 +478,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      'Reply in English, Hindi, Hinglish, or Gujarati, refine outputs with 1-tap Remix controls, and export crisp shareable quote & meme cards without watermarks.',
+                      'Reply in your preferred writing language, including Gujlish, refine outputs with 1-tap Remix controls, and export crisp shareable quote & meme cards without watermarks.',
                       style: TextStyle(
                         fontSize: 13,
                         color: isDark

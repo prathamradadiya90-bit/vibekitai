@@ -157,9 +157,8 @@ class CardCanvas extends StatelessWidget {
   Widget _buildQuoteLayout(BoxConstraints constraints) {
     final displayText =
         text.isEmpty ? 'Type your thought, quote or meme text here...' : text;
-    final cleanAuthor = (author != null && author!.trim().isNotEmpty)
-        ? author!.trim()
-        : null;
+    final cleanAuthor =
+        (author != null && author!.trim().isNotEmpty) ? author!.trim() : null;
 
     return Column(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -214,7 +213,7 @@ class CardCanvas extends StatelessWidget {
               margin: const EdgeInsets.symmetric(vertical: 12),
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
               decoration: BoxDecoration(
-                color: _innerWell,
+                color: Colors.transparent,
                 borderRadius: BorderRadius.circular(22),
               ),
               child: Center(
@@ -224,7 +223,7 @@ class CardCanvas extends StatelessWidget {
                     displayText,
                     textAlign: textAlign,
                     style: _getTextStyle(
-                      size: fontSize,
+                      size: fontSize + 2,
                       weight: FontWeight.w700,
                       color: template.textColor,
                       height: 1.38,

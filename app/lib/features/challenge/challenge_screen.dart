@@ -139,10 +139,10 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
                               ? Icons.auto_awesome_rounded
                               : Icons.brush_outlined;
                       final color = item.targetFeature == 'reply'
-                          ? AppColors.lilac
+                          ? context.lavenderCard
                           : item.targetFeature == 'caption'
-                              ? AppColors.peach
-                              : AppColors.mint;
+                              ? context.blushCard
+                              : context.mistCard;
 
                       return StaggeredEntrance(
                         index: index,
@@ -172,17 +172,17 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Icon(icon,
-                                              size: 14, color: AppColors.ink),
+                                              size: 14, color: context.textPrimary),
                                           const SizedBox(width: 6),
                                           Flexible(
                                             child: Text(
                                               item.tag.toUpperCase(),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                 fontSize: 11,
                                                 fontWeight: FontWeight.bold,
-                                                color: AppColors.ink,
+                                                color: context.textPrimary,
                                               ),
                                             ),
                                           ),

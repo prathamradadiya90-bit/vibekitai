@@ -184,7 +184,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Medium'), findsOneWidget);
       expect(find.text('Context'), findsOneWidget);
-      await tester.enterText(find.byType(TextField).first, 'Hey, what time works?');
+      await tester.enterText(
+          find.byType(TextField).first, 'Hey, what time works?');
       await tester.pumpAndSettle();
       expect(find.text('Save prompt'), findsOneWidget);
     });
@@ -209,10 +210,13 @@ void main() {
       }
 
       expect(find.text('Write in your natural voice.'), findsOneWidget);
-      await tester.ensureVisible(find.text('Hindi'));
-      await tester.tap(find.text('Hindi'));
+      await tester.tap(find.text('English'));
       await tester.pumpAndSettle();
-      expect(prefs.getLanguage(), equals('Hindi'));
+      await tester.enterText(find.byType(TextField), 'Gujlish');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(ListTile, 'Gujlish'));
+      await tester.pumpAndSettle();
+      expect(prefs.getLanguage(), equals('Gujlish'));
     });
   });
 }

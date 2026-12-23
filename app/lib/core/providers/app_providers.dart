@@ -301,8 +301,8 @@ class ThemeModeNotifier extends StateNotifier<ThemeMode> {
     await _prefs.setThemeMode(str);
   }
 
-  Future<void> toggleTheme() async {
-    final next = state == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+  Future<void> toggleTheme(Brightness currentBrightness) async {
+    final next = currentBrightness == Brightness.dark ? ThemeMode.light : ThemeMode.dark;
     await setTheme(next);
   }
 }

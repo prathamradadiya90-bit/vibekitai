@@ -216,7 +216,8 @@ class AppTheme {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: neutral,
-        selectedColor: primary,
+        selectedColor: panel,
+        checkmarkColor: ink,
         side: BorderSide.none,
         shape: pillShape,
         labelStyle: text.labelMedium?.copyWith(color: ink),

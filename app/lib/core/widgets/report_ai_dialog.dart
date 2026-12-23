@@ -20,23 +20,19 @@ Future<bool> showReportAiContentDialog(
   ];
   String selectedReason = reasons.first;
 
-  final isDark = Theme.of(context).brightness == Brightness.dark;
-  final sheetBg = isDark ? AppColors.surfaceDark : AppColors.surfaceLight;
-  final textCol = isDark ? Colors.white : AppColors.textPrimaryLight;
-  final textSecCol =
-      isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
-  final borderCol = isDark ? AppColors.borderDark : AppColors.borderLight;
-
   final shouldSubmit = await showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: sheetBg,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
     builder: (sheetContext) {
       return StatefulBuilder(
         builder: (context, setSheetState) {
+          final isDark = context.isDarkMode;
+          final borderCol = context.borderCol;
+          final textCol = context.textPrimary;
+          final textSecCol = context.textSecondary;
           return SafeArea(
             child: SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
@@ -153,13 +149,11 @@ Future<bool> showReportAiContentDialog(
                         child: ElevatedButton(
                           onPressed: () => Navigator.of(sheetContext).pop(true),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
                             padding: const EdgeInsets.symmetric(vertical: 12),
                           ),
                           child: const Text(
                             'Submit Report',
                             style: TextStyle(
-                              color: Colors.white,
                               fontWeight: FontWeight.bold,
                             ),
                           ),

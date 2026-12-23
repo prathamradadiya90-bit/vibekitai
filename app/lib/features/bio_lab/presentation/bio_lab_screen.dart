@@ -1,3 +1,4 @@
+import 'package:vibekit_ai/core/constants/writing_languages.dart';
 import '../../../core/widgets/workspace_title.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -59,18 +60,11 @@ class _BioLabScreenState extends ConsumerState<BioLabScreen> {
     'Bold',
   ];
 
-  static const List<String> _languages = [
-    'English',
-    'Hindi',
-    'Hinglish',
-    'Gujarati',
-  ];
-
   @override
   void initState() {
     super.initState();
     final savedLang = ref.read(languageProvider);
-    if (_languages.contains(savedLang)) {
+    if (writingLanguages.contains(savedLang)) {
       _selectedLanguage = savedLang;
     }
   }
@@ -194,7 +188,8 @@ class _BioLabScreenState extends ConsumerState<BioLabScreen> {
     return AppNavigationScaffold(
       currentIndex: 1,
       appBar: AppBar(
-        title: const WorkspaceTitle('Bio & Username Lab', Icons.alternate_email_rounded),
+        title: const WorkspaceTitle(
+            'Bio & Username Lab', Icons.alternate_email_rounded),
         actions: const [
           Padding(
             padding: EdgeInsets.only(right: AppSpacing.md),
@@ -307,7 +302,6 @@ class _BioLabScreenState extends ConsumerState<BioLabScreen> {
             ),
             const SizedBox(height: AppSpacing.sm),
             LanguagePicker(
-              languages: _languages,
               selectedLanguage: _selectedLanguage,
               onChanged: (lang) => setState(() => _selectedLanguage = lang),
             ),

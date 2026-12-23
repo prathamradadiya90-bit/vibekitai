@@ -1,3 +1,5 @@
+import 'package:vibekit_ai/core/constants/writing_languages.dart';
+import 'package:vibekit_ai/core/widgets/language_picker.dart';
 import '../../core/widgets/workspace_title.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -111,13 +113,6 @@ class _VibeCheckScreenState extends ConsumerState<VibeCheckScreen> {
     },
   ];
 
-  static const List<String> _languages = [
-    'English',
-    'Hindi',
-    'Hinglish',
-    'Gujarati',
-  ];
-
   static const List<Map<String, dynamic>> _sampleDrafts = [
     {
       'label': 'Red Flag Scanner',
@@ -187,7 +182,7 @@ class _VibeCheckScreenState extends ConsumerState<VibeCheckScreen> {
             ? widget.initialText!
             : _sampleDrafts.first['text'] as String;
     final savedLang = ref.read(languageProvider);
-    if (_languages.contains(savedLang)) {
+    if (writingLanguages.contains(savedLang)) {
       _selectedLanguage = savedLang;
     }
   }
@@ -306,7 +301,8 @@ class _VibeCheckScreenState extends ConsumerState<VibeCheckScreen> {
       currentIndex: 1,
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const WorkspaceTitle('Vibe Check & Roaster', Icons.radar_rounded),
+        title:
+            const WorkspaceTitle('Vibe Check & Roaster', Icons.radar_rounded),
         centerTitle: false,
         actions: const [
           Padding(
@@ -599,49 +595,11 @@ class _VibeCheckScreenState extends ConsumerState<VibeCheckScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? AppColors.surfaceCardDark
-                            : AppColors.surfaceCardLight,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: isDark
-                              ? AppColors.borderDark
-                              : AppColors.borderLight,
-                        ),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<String>(
-                          value: _selectedLanguage,
-                          isDense: true,
-                          dropdownColor: isDark
-                              ? AppColors.surfaceCardDark
-                              : AppColors.surfaceCardLight,
-                          items: _languages.map((l) {
-                            return DropdownMenuItem<String>(
-                              value: l,
-                              child: Text(
-                                l,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: isDark
-                                      ? AppColors.textPrimaryDark
-                                      : AppColors.textPrimaryLight,
-                                ),
-                              ),
-                            );
-                          }).toList(),
-                          onChanged: (val) {
-                            if (val != null) {
-                              setState(() => _selectedLanguage = val);
-                            }
-                          },
-                        ),
-                      ),
-                    ),
+                    Flexible(
+                        child: LanguagePicker(
+                            selectedLanguage: _selectedLanguage,
+                            onChanged: (language) =>
+                                setState(() => _selectedLanguage = language))),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.lg),

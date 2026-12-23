@@ -12,6 +12,7 @@ import 'core/storage/local_database.dart';
 import 'core/storage/preferences_service.dart';
 import 'core/services/crash_reporting_service.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/launch_splash.dart';
 import 'features/streaks/providers/streak_provider.dart';
 
 void main() async {
@@ -170,6 +171,8 @@ class _VibeKitAppState extends ConsumerState<VibeKitApp>
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: themeMode,
+      themeAnimationDuration: Duration.zero,
+      builder: (context, child) => LaunchSplash(child: child!),
       routerConfig: _router,
     );
   }

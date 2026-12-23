@@ -90,7 +90,7 @@ class MixedWeightHeadline extends StatelessWidget {
   }
 }
 
-/// Signature circular black `=` menu button from the reference top bar.
+/// A message bubble with menu lines opens the ReplyVibe navigation.
 class CircularMenuButton extends StatelessWidget {
   const CircularMenuButton({super.key, required this.onTap});
 
@@ -101,7 +101,7 @@ class CircularMenuButton extends StatelessWidget {
     return IconButton.filled(
       tooltip: 'Open navigation',
       onPressed: onTap,
-      icon: const Icon(Icons.menu_rounded),
+      icon: const Icon(Icons.chat_outlined),
       style: IconButton.styleFrom(
         backgroundColor: context.activeInk,
         foregroundColor: context.activeOnInk,
@@ -796,11 +796,10 @@ Future<void> showAppNavigationSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: context.surfaceBg,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
     ),
-    builder: (sheetCtx) {
+    builder: (context) {
       return SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
@@ -821,6 +820,9 @@ Future<void> showAppNavigationSheet(BuildContext context) {
               const SizedBox(height: 18),
               Row(
                 children: [
+                  Image.asset('assets/art/chat-sculpture.png',
+                      width: 36, height: 36, excludeFromSemantics: true),
+                  const SizedBox(width: 8),
                   const MixedWeightHeadline(
                     segments: [('Reply', false), ('Vibe', true)],
                     fontSize: 22,
@@ -846,7 +848,7 @@ Future<void> showAppNavigationSheet(BuildContext context) {
                               borderRadius: BorderRadius.circular(18),
                               onTap: () {
                                 HapticFeedback.selectionClick();
-                                Navigator.pop(sheetCtx);
+                                Navigator.pop(context);
                                 router?.go(route);
                               },
                               child: Padding(
@@ -906,7 +908,7 @@ class _SheetThemeToggle extends ConsumerWidget {
     return CircularTopIconButton(
       icon: isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
       tooltip: isDark ? 'Light mode' : 'Dark mode',
-      onTap: () => ref.read(themeModeProvider.notifier).toggleTheme(),
+      onTap: () => ref.read(themeModeProvider.notifier).toggleTheme(Theme.of(context).brightness),
     );
   }
 }
