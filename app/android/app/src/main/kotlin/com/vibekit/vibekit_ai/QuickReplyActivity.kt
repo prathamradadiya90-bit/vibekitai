@@ -52,16 +52,6 @@ class QuickReplyActivity : FlutterActivity() {
         super.onCreate(savedInstanceState)
     }
 
-    override fun onStart() {
-        super.onStart()
-        QuickChatBubbleService.setPanelVisible(true)
-    }
-
-    override fun onStop() {
-        QuickChatBubbleService.setPanelVisible(false)
-        super.onStop()
-    }
-
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger,

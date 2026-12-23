@@ -9,7 +9,7 @@ class AppConfig {
   static const String appName = 'ReplyVibe AI';
   static const String appTagline =
       'Create your next reply, caption and shareable card.';
-  static const String appVersion = '1.0.8+9';
+  static const String appVersion = '1.0.9+10';
 
   static bool get isDev => kDebugMode;
 

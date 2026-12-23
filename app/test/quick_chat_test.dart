@@ -12,89 +12,18 @@ import 'package:vibekit_ai/core/network/api_endpoints.dart';
 import 'package:vibekit_ai/core/providers/app_providers.dart';
 import 'package:vibekit_ai/core/storage/preferences_service.dart';
 import 'package:vibekit_ai/features/quick_reply/quick_reply_panel.dart';
-import 'package:vibekit_ai/features/settings/quick_chat_bubble_tile.dart';
 import 'package:vibekit_ai/models/quota_model.dart';
 
 void main() {
-  const bubble = MethodChannel('com.vibekit.vibekit_ai/bubble');
   const panel = MethodChannel('com.vibekit.vibekit_ai/quick_reply');
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
   final messenger = binding.defaultBinaryMessenger;
   final calls = <MethodCall>[];
   final requests = <http.Request>[];
-  bool allowed = false;
-  bool enabled = false;
 
   setUp(() {
     calls.clear();
     requests.clear();
-    allowed = enabled = false;
-    messenger.setMockMethodCallHandler(bubble, (call) async {
-      calls.add(call);
-      if (call.method == 'status') {
-        return {'allowed': allowed, 'enabled': enabled};
-      }
-      if (call.method == 'startBubble') enabled = true;
-      if (call.method == 'stopBubble') enabled = false;
-      return null;
-    });
-  });
-
-  Future<void> showTile(WidgetTester tester) async {
-    await tester.pumpWidget(const MaterialApp(
-      home: Scaffold(body: QuickChatBubbleTile()),
-    ));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Quick Chat Bubble'));
-    await tester.pumpAndSettle();
-    expect(find.text('Show Quick Chat Bubble?'), findsOneWidget);
-    expect(calls.every((c) => c.method == 'status'), isTrue);
-  }
-
-  Future<void> resume(WidgetTester tester) async {
-    binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pumpAndSettle();
-  }
-
-  testWidgets('denied access explains both alternatives without restarting',
-      (tester) async {
-    await showTile(tester);
-    await tester.tap(find.text('Open settings'));
-    await tester.pumpAndSettle();
-    expect(calls.last.method, 'openOverlaySettings');
-    await resume(tester);
-    expect(find.textContaining('Reply with ReplyVibe'), findsOneWidget);
-    expect(find.textContaining('Share →'), findsOneWidget);
-    allowed = true;
-    await resume(tester);
-    expect(enabled, isFalse);
-  });
-
-  testWidgets('grant starts once and disabling stops the bubble',
-      (tester) async {
-    await showTile(tester);
-    await tester.tap(find.text('Open settings'));
-    await tester.pumpAndSettle();
-    allowed = true;
-    await resume(tester);
-    await resume(tester);
-    expect(calls.where((c) => c.method == 'startBubble'), hasLength(1));
-    expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
-        isTrue);
-    await tester.tap(find.text('Quick Chat Bubble'));
-    await tester.pumpAndSettle();
-    expect(calls.last.method, 'stopBubble');
-    expect(enabled, isFalse);
-  });
-
-  testWidgets('existing permission still requires opt-in', (tester) async {
-    allowed = true;
-    await showTile(tester);
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-    expect(enabled, isFalse);
-    expect(calls.every((c) => c.method == 'status'), isTrue);
   });
 
   Future<void> showPanel(WidgetTester tester,

@@ -14,7 +14,6 @@ import '../../core/widgets/language_picker.dart';
 import '../../core/widgets/motion_widgets.dart';
 import '../streaks/providers/streak_provider.dart';
 import '../studio/widgets/voice_profile_sheet.dart';
-import 'quick_chat_bubble_tile.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -515,11 +514,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               children: [
                 if (!kIsWeb &&
                     defaultTargetPlatform == TargetPlatform.android) ...[
-                  const Material(
-                    color: Colors.transparent,
-                    child: QuickChatBubbleTile(),
-                  ),
-                  _buildDivider(borderCol),
                   _buildSettingTile(
                     icon: Icons.keyboard_alt_outlined,
                     iconColor: AppColors.primary,
