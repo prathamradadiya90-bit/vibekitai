@@ -5,7 +5,7 @@ interface GoogleKey {
   base64: string;
 }
 
-const DEFAULT_KEY_URL = 'https://gstatic.com/admob/reward/verifier-keys.json';
+const DEFAULT_KEY_URL = 'https://www.gstatic.com/admob/reward/verifier-keys.json';
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const keyCacheByUrl = new Map<string, { keys: GoogleKey[]; fetchedAt: number }>();
 
@@ -45,7 +45,7 @@ export async function getAdMobPublicKeys(
 }
 
 function base64ToUint8Array(base64: string): Uint8Array {
-  let normalized = base64.replace(/-/g, '+').replace(/_/g, '/');
+  let normalized = base64.replace(/ /g, '+').replace(/-/g, '+').replace(/_/g, '/');
   while (normalized.length % 4 !== 0) {
     normalized += '=';
   }

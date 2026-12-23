@@ -704,6 +704,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   trailing: const Icon(Icons.chevron_right_rounded, size: 20),
                   onTap: () => context.push('/privacy-policy'),
                 ),
+                FutureBuilder<bool>(
+                  future: ref.read(adMobServiceProvider).isPrivacyOptionsRequired(),
+                  builder: (context, snapshot) {
+                    if (snapshot.data != true) return const SizedBox.shrink();
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildDivider(borderCol),
+                        _buildSettingTile(
+                          icon: Icons.tune_rounded,
+                          iconColor: const Color(0xFF475569),
+                          title: 'Ad Privacy Options',
+                          trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                          onTap: () => ref.read(adMobServiceProvider).showPrivacyOptionsForm(),
+                        ),
+                      ],
+                    );
+                  },
+                ),
                 _buildDivider(borderCol),
                 _buildSettingTile(
                   icon: Icons.description_outlined,

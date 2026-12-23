@@ -3,7 +3,7 @@
   One-Click Production Release Bundle Builder for VibeKit AI.
 .DESCRIPTION
   Builds a signed, minified Android App Bundle (AAB) with custom API URL.
-  AdMob is currently locked to Google Official Test Ads across all build modes.
+  AdMob uses live production IDs in release builds (and Google test IDs in debug).
 .EXAMPLE
   .\build-release.ps1 -ApiUrl "https://replyvibe-api.vercel.app"
 #>
@@ -18,13 +18,13 @@ Write-Host "==========================================================" -Foregro
 Write-Host "     VibeKit AI - Android Release Bundle Generator        " -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host "Target API URL: $ApiUrl" -ForegroundColor Yellow
-Write-Host "AdMob Mode: Google Official Test Ads Only" -ForegroundColor Yellow
+Write-Host "AdMob Mode: Live production ads in release (test ads in debug)" -ForegroundColor Yellow
 
 Write-Host "`n[1/2] Resolving Flutter dependencies..." -ForegroundColor Yellow
 Set-Location app
 flutter pub get
 
-Write-Host "`n[2/2] Generating signed Android App Bundle (AAB) with test-ads-only configuration..." -ForegroundColor Yellow
+Write-Host "`n[2/2] Generating signed Android App Bundle (AAB) with live AdMob configuration..." -ForegroundColor Yellow
 $flutterCmd = @("build", "appbundle", "--release", "--dart-define=API_URL=$ApiUrl")
 
 & flutter $flutterCmd

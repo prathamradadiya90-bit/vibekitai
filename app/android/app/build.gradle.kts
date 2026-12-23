@@ -30,11 +30,13 @@ android {
         applicationId = "com.vibekit.vibekit_ai"
         minSdk = 24
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.0.5"
+        versionCode = 9
+        versionName = "1.0.8"
 
-        // Test-Ads-Only Mode: always bind Google's official sample AdMob App ID.
-        manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
+        // Bind live AdMob App ID from key.properties, falling back to Google's sample App ID.
+        manifestPlaceholders["admobAppId"] =
+            keystoreProperties.getProperty("admobAppId")
+                ?: "ca-app-pub-3940256099942544~3347511713"
     }
 
     signingConfigs {

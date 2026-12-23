@@ -83,7 +83,8 @@ adsRoute.get('/ads/ssv', async (c) => {
   }
 
   if (!targetInstallationId) {
-    return c.text('Missing installation ID in SSV request', 400);
+    // AdMob console "Verify URL" allows omitting user_id; acknowledge verified probe with 200.
+    return c.text('OK: Verified without user_id');
   }
 
   const quotaManager = new QuotaManager(c.env);

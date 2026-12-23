@@ -9,7 +9,7 @@ class AppConfig {
   static const String appName = 'ReplyVibe AI';
   static const String appTagline =
       'Create your next reply, caption and shareable card.';
-  static const String appVersion = '1.0.5+6';
+  static const String appVersion = '1.0.8+9';
 
   static bool get isDev => kDebugMode;
 
@@ -35,35 +35,45 @@ class AppConfig {
   static const String testInterstitialAdUnitId =
       'ca-app-pub-3940256099942544/1033173712';
 
-  // Enforce Google Official Test Ads across all build modes (live publisher IDs removed).
-  static const bool forceTestAdsOnly = true;
+  // Set to true to force Google Official Test Ads even in release builds.
+  static const bool forceTestAdsOnly = false;
 
-  // Production unit aliases intentionally mapped to official test IDs while test-only mode is active.
-  static const String prodBannerAdUnitId = testBannerAdUnitId;
-  static const String prodRewardedAdUnitId = testRewardedAdUnitId;
-  static const String prodInterstitialAdUnitId = testInterstitialAdUnitId;
+  // Production AdMob Ad Unit IDs (active in release builds only).
+  static const String prodBannerAdUnitId =
+      'ca-app-pub-2168884661772447/4264617323';
+  static const String prodRewardedAdUnitId =
+      'ca-app-pub-2168884661772447/3469897059';
+  static const String prodInterstitialAdUnitId =
+      'ca-app-pub-2168884661772447/2186943813';
 
-  // Active AdMob Unit IDs (always resolves to official Google Test Ad IDs).
-  static String get bannerAdUnitId => testBannerAdUnitId;
+  // Active AdMob Unit IDs (test IDs in debug/test mode, live IDs in release).
+  static String get bannerAdUnitId {
+    if (kDebugMode || forceTestAdsOnly) return testBannerAdUnitId;
+    const fromEnv = String.fromEnvironment('ADMOB_BANNER_ID');
+    return fromEnv.isNotEmpty ? fromEnv : prodBannerAdUnitId;
+  }
 
-  static String get rewardedAdUnitId => testRewardedAdUnitId;
+  static String get rewardedAdUnitId {
+    if (kDebugMode || forceTestAdsOnly) return testRewardedAdUnitId;
+    const fromEnv = String.fromEnvironment('ADMOB_REWARDED_ID');
+    return fromEnv.isNotEmpty ? fromEnv : prodRewardedAdUnitId;
+  }
 
-  static String get interstitialAdUnitId => testInterstitialAdUnitId;
+  static String get interstitialAdUnitId {
+    if (kDebugMode || forceTestAdsOnly) return testInterstitialAdUnitId;
+    const fromEnv = String.fromEnvironment('ADMOB_INTERSTITIAL_ID');
+    return fromEnv.isNotEmpty ? fromEnv : prodInterstitialAdUnitId;
+  }
 
-  /// Logs test-ads-only mode status and warns if any custom --dart-define ad IDs are ignored.
+  /// Logs active AdMob mode (test ads in debug, live ads in release).
   static void validateAdEnvironment() {
-    const hasCustomDefine = String.fromEnvironment('ADMOB_BANNER_ID') != '' ||
-        String.fromEnvironment('ADMOB_REWARDED_ID') != '' ||
-        String.fromEnvironment('ADMOB_INTERSTITIAL_ID') != '';
-
-    if (hasCustomDefine) {
+    if (kDebugMode || forceTestAdsOnly) {
       debugPrint(
-        '[AdMob Test Mode] Custom --dart-define ADMOB_* ad unit IDs ignored; '
-        'serving Google Official Test Ads only.',
+        '[AdMob Test Mode] Serving Google Official Test Ads.',
       );
     } else {
       debugPrint(
-        '[AdMob Test Mode] Serving Google Official Test Ads across all build modes.',
+        '[AdMob Live Mode] Serving production AdMob ad units.',
       );
     }
   }

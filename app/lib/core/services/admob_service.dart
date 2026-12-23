@@ -50,12 +50,17 @@ class AdMobService {
     }
   }
 
+  bool get _isMobilePlatform =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
   /// Startup and the Home banner share one SDK and consent initialization.
   Future<void> init() => _initialization ??= _initialize();
 
   Future<void> _initialize() async {
-    if (kIsWeb) {
-      debugPrint('AdMobService: Web platform detected. MobileAds skipped.');
+    if (!_isMobilePlatform) {
+      debugPrint('AdMobService: Non-mobile platform detected. MobileAds skipped.');
       return;
     }
     AppConfig.validateAdEnvironment();
@@ -72,13 +77,21 @@ class AdMobService {
       // 2. Request UMP Consent for GDPR/EEA/UK compliance
       await _requestConsent();
 
-      // 3. Initialize Mobile Ads SDK
+      // 3. Respect EU User Consent Policy: only initialize & preload when allowed
+      final canRequest = await ConsentInformation.instance.canRequestAds();
+      if (!canRequest) {
+        debugPrint('AdMobService: Consent does not permit ad requests yet.');
+        _isInitialized = false;
+        return;
+      }
+
+      // 4. Initialize Mobile Ads SDK
       final status = await MobileAds.instance.initialize();
       _isInitialized = true;
       debugPrint('[AdMob] SDK initialized. Adapters: '
           '${status.adapterStatuses.map((name, adapter) => MapEntry(name, adapter.state.name))}');
 
-      // 4. Preload initial ads only if free user
+      // 5. Preload initial ads only if free user
       if (!_isProUser) {
         loadRewardedAd();
         loadInterstitialAd();
@@ -124,6 +137,38 @@ class AdMobService {
     } catch (e) {
       debugPrint('Consent error: $e');
       if (!completer.isCompleted) completer.complete();
+    }
+  }
+
+  /// Returns true when Google UMP requires an in-app Privacy Options entry point (e.g. EEA/UK/CH).
+  Future<bool> isPrivacyOptionsRequired() async {
+    if (!_isMobilePlatform) return false;
+    try {
+      return await ConsentInformation.instance
+              .getPrivacyOptionsRequirementStatus() ==
+          PrivacyOptionsRequirementStatus.required;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Opens the Google UMP Privacy Options form so users can update or revoke ad consent.
+  Future<void> showPrivacyOptionsForm() async {
+    if (!_isMobilePlatform) return;
+    try {
+      final completer = Completer<void>();
+      ConsentForm.showPrivacyOptionsForm((formError) {
+        if (formError != null) {
+          debugPrint('Privacy options form error: ${formError.message}');
+        }
+        if (!completer.isCompleted) completer.complete();
+      });
+      await completer.future.timeout(
+        const Duration(seconds: 30),
+        onTimeout: () {},
+      );
+    } catch (e) {
+      debugPrint('Privacy options form exception: $e');
     }
   }
 

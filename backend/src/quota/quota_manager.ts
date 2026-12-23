@@ -642,7 +642,7 @@ export class QuotaManager {
                updated_at = ?
            WHERE installation_id = ? AND usage_date = ?`
         )
-        .bind(this.creditsPerReward, nowIso, installationId, today)
+        .bind(creditsGrant, nowIso, installationId, today)
         .run()
         .catch(() => {});
       return { success: false, reason: 'DUPLICATE_TRANSACTION' };

@@ -34,12 +34,15 @@ void main() {
       expect(templates.length, greaterThanOrEqualTo(11));
 
       final names = templates.map((t) => t.name).toList();
+      expect(names, contains('Lavender Cloud'));
+      expect(names, contains('Blush Rose'));
+      expect(names, contains('Mist Sky'));
+      expect(names, contains('Ink Minimal'));
       expect(names, contains('Deep Indigo'));
       expect(names, contains('Neon Sunset'));
       expect(names, contains('Emerald Zen'));
       expect(names, contains('Obsidian Dark'));
       expect(names, contains('Cream Paper'));
-      expect(names, contains('Velvet Espresso'));
       expect(names, contains('Pastel Latte'));
       expect(names, contains('Titanium Slate'));
     });

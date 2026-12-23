@@ -65,20 +65,17 @@ void main() {
     });
 
     test(
-        'Test-ads-only mode serves Google Official Test IDs with zero live publisher IDs',
+        'Debug/test mode serves Google Official Test IDs while prod constants hold live IDs',
         () {
-      expect(AppConfig.forceTestAdsOnly, isTrue);
+      expect(AppConfig.forceTestAdsOnly, isFalse);
       expect(AppConfig.bannerAdUnitId, equals(AppConfig.testBannerAdUnitId));
       expect(
           AppConfig.rewardedAdUnitId, equals(AppConfig.testRewardedAdUnitId));
       expect(AppConfig.interstitialAdUnitId,
           equals(AppConfig.testInterstitialAdUnitId));
-      expect(
-          AppConfig.prodBannerAdUnitId, equals(AppConfig.testBannerAdUnitId));
-      expect(AppConfig.prodRewardedAdUnitId,
-          equals(AppConfig.testRewardedAdUnitId));
-      expect(AppConfig.prodInterstitialAdUnitId,
-          equals(AppConfig.testInterstitialAdUnitId));
+      expect(AppConfig.prodBannerAdUnitId, contains('2168884661772447'));
+      expect(AppConfig.prodRewardedAdUnitId, contains('2168884661772447'));
+      expect(AppConfig.prodInterstitialAdUnitId, contains('2168884661772447'));
       expect(AppConfig.bannerAdUnitId, isNot(contains('2168884661772447')));
       expect(AppConfig.rewardedAdUnitId, isNot(contains('2168884661772447')));
       expect(
