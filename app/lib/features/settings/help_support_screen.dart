@@ -1,3 +1,4 @@
+import '../../core/widgets/workspace_title.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -62,7 +63,8 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
     },
     {
       'category': 'Privacy & Data Protection',
-      'question': 'Are my private messages or generated cards stored on your servers?',
+      'question':
+          'Are my private messages or generated cards stored on your servers?',
       'answer':
           'No! ReplyVibe AI operates under a privacy-first pseudonymous architecture. Prompts are processed ephemerally at edge nodes and immediately returned. Past creations are saved only on your local device SQLite storage.',
     },
@@ -121,7 +123,8 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
                       if (text.length < 5) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('Please provide at least 5 characters.'),
+                            content:
+                                Text('Please provide at least 5 characters.'),
                             backgroundColor: AppColors.error,
                           ),
                         );
@@ -136,7 +139,8 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
                         navigator.pop();
                         messenger.showSnackBar(
                           const SnackBar(
-                            content: Text('Message sent! Our team will review your report.'),
+                            content: Text(
+                                'Message sent! Our team will review your report.'),
                             backgroundColor: AppColors.success,
                           ),
                         );
@@ -156,7 +160,8 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
                   ? const SizedBox(
                       width: 16,
                       height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white),
                     )
                   : const Text('Send Message'),
             ),
@@ -184,30 +189,26 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
           }).toList();
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final scaffoldBg = isDark ? AppColors.backgroundDark : AppColors.backgroundLight;
+    final scaffoldBg =
+        isDark ? AppColors.backgroundDark : AppColors.backgroundLight;
     final textCol = isDark ? Colors.white : AppColors.textPrimaryLight;
     final textMutedCol = isDark ? Colors.white60 : AppColors.textSecondaryLight;
     final cardBg = isDark ? AppColors.surfaceDark : AppColors.surfaceCardLight;
-    final faqCardBg = isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight;
+    final faqCardBg =
+        isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight;
     final borderCol = isDark ? AppColors.borderDark : AppColors.borderLight;
 
     return Scaffold(
       backgroundColor: scaffoldBg,
       appBar: AppBar(
-        title: Text(
-          'Help & Support',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 18,
-            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-          ),
-        ),
-        centerTitle: true,
+        title: const WorkspaceTitle('Help & Support', Icons.help_outline_rounded),
+        centerTitle: false,
         leading: IconButton(
           icon: Icon(
             Icons.arrow_back_ios_new,
             size: 20,
-            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+            color:
+                isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
           ),
           onPressed: () {
             if (context.canPop()) {
@@ -224,13 +225,16 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Search Input
+            Text('Find an answer',
+                style: Theme.of(context).textTheme.headlineSmall),
+            const SizedBox(height: 10),
             TextField(
               controller: _searchController,
               onChanged: (val) => setState(() => _searchQuery = val),
               decoration: InputDecoration(
                 hintText: 'Search answers, billing, credits...',
-                prefixIcon: const Icon(Icons.search_rounded, color: AppColors.primaryLight),
+                prefixIcon: const Icon(Icons.search_rounded,
+                    color: AppColors.primaryLight),
                 suffixIcon: _searchQuery.isNotEmpty
                     ? IconButton(
                         icon: const Icon(Icons.clear_rounded, size: 18),
@@ -265,7 +269,8 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
                         ),
                         child: Icon(
                           Icons.headset_mic_rounded,
-                          color: isDark ? AppColors.accentWarm : AppColors.primary,
+                          color:
+                              isDark ? AppColors.accentWarm : AppColors.primary,
                           size: 22,
                         ),
                       ),
@@ -284,7 +289,8 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
                             ),
                             Text(
                               'Our support team is ready to assist you.',
-                              style: TextStyle(fontSize: 12, color: textMutedCol),
+                              style:
+                                  TextStyle(fontSize: 12, color: textMutedCol),
                             ),
                           ],
                         ),
@@ -304,8 +310,10 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
                               borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                          icon: const Icon(Icons.mail_outline_rounded, size: 16),
-                          label: const Text('Contact Support', style: TextStyle(fontSize: 12)),
+                          icon:
+                              const Icon(Icons.mail_outline_rounded, size: 16),
+                          label: const Text('Contact Support',
+                              style: TextStyle(fontSize: 12)),
                           onPressed: _showFeedbackModal,
                         ),
                       ),
@@ -313,9 +321,13 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
                       Expanded(
                         child: OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: isDark ? AppColors.accentWarm : AppColors.primary,
+                            foregroundColor: isDark
+                                ? AppColors.accentWarm
+                                : AppColors.primary,
                             side: BorderSide(
-                              color: isDark ? AppColors.accentWarm : AppColors.primary,
+                              color: isDark
+                                  ? AppColors.accentWarm
+                                  : AppColors.primary,
                             ),
                             padding: const EdgeInsets.symmetric(vertical: 10),
                             shape: RoundedRectangleBorder(
@@ -323,7 +335,8 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
                             ),
                           ),
                           icon: const Icon(Icons.shop_two_rounded, size: 16),
-                          label: const Text('Manage Billing', style: TextStyle(fontSize: 12)),
+                          label: const Text('Manage Billing',
+                              style: TextStyle(fontSize: 12)),
                           onPressed: _openPlaySubscriptions,
                         ),
                       ),
@@ -364,7 +377,8 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
                 child: Center(
                   child: Column(
                     children: [
-                      Icon(Icons.search_off_rounded, size: 48, color: textMutedCol),
+                      Icon(Icons.search_off_rounded,
+                          size: 48, color: textMutedCol),
                       const SizedBox(height: 10),
                       Text('No matching questions found for "$_searchQuery"',
                           style: TextStyle(color: textMutedCol, fontSize: 13)),
@@ -382,9 +396,11 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
                     border: Border.all(color: borderCol),
                   ),
                   child: Theme(
-                    data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                    data: Theme.of(context)
+                        .copyWith(dividerColor: Colors.transparent),
                     child: ExpansionTile(
-                      tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                      tilePadding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 4),
                       title: Text(
                         faq['question']!,
                         style: TextStyle(
@@ -397,17 +413,21 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
                         faq['category']!,
                         style: TextStyle(
                           fontSize: 11,
-                          color: isDark ? AppColors.accentWarm : AppColors.primary,
+                          color:
+                              isDark ? AppColors.accentWarm : AppColors.primary,
                         ),
                       ),
                       children: [
                         Padding(
-                          padding: const EdgeInsets.only(left: 16, right: 16, bottom: 16),
+                          padding: const EdgeInsets.only(
+                              left: 16, right: 16, bottom: 16),
                           child: Text(
                             faq['answer']!,
                             style: TextStyle(
                               fontSize: 13,
-                              color: isDark ? Colors.white.withOpacity(0.8) : AppColors.textPrimaryLight,
+                              color: isDark
+                                  ? Colors.white.withOpacity(0.8)
+                                  : AppColors.textPrimaryLight,
                               height: 1.45,
                             ),
                           ),
@@ -433,7 +453,10 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
                 children: [
                   Text(
                     'Policies & Declarations',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textMutedCol),
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: textMutedCol),
                   ),
                   const SizedBox(height: 10),
                   ListTile(

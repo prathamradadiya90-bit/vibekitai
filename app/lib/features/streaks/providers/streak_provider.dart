@@ -18,7 +18,8 @@ class StreakNotifier extends StateNotifier<StreakModel> {
 
   int _readBonusXp() {
     try {
-      return _ref?.read(preferencesServiceProvider).getAchievementBonusXp() ?? 0;
+      return _ref?.read(preferencesServiceProvider).getAchievementBonusXp() ??
+          0;
     } catch (_) {
       return 0;
     }
@@ -55,11 +56,13 @@ class StreakNotifier extends StateNotifier<StreakModel> {
       if (res['success'] == true) {
         final xpAwarded = (res['xp_awarded'] as num?)?.toInt() ?? 0;
         final prevStreak = state.currentStreak;
-        final nextStreak = (res['current_streak'] as num?)?.toInt() ?? state.currentStreak;
+        final nextStreak =
+            (res['current_streak'] as num?)?.toInt() ?? state.currentStreak;
         final newXp = state.totalXp + xpAwarded;
         state = state.copyWith(
           currentStreak: nextStreak,
-          longestStreak: (res['longest_streak'] as num?)?.toInt() ?? state.longestStreak,
+          longestStreak:
+              (res['longest_streak'] as num?)?.toInt() ?? state.longestStreak,
           totalXp: newXp,
           level: (newXp / 100).floor() + 1,
           checkedInToday: true,
@@ -109,7 +112,8 @@ class StreakNotifier extends StateNotifier<StreakModel> {
         if (!mounted) return false;
         if (res['success'] == true) {
           state = state.copyWith(
-            freezeCount: (res['freeze_count'] as num?)?.toInt() ?? (state.freezeCount + 1),
+            freezeCount: (res['freeze_count'] as num?)?.toInt() ??
+                (state.freezeCount + 1),
           );
           _ref?.read(quotaProvider.notifier).refresh();
           return true;
@@ -117,13 +121,16 @@ class StreakNotifier extends StateNotifier<StreakModel> {
         _lastError = 'Could not unlock a streak freeze right now.';
         return false;
       } on ApiException catch (e) {
-        if (retryForSsv && e.code == 'AD_REQUIRED' && attempt < maxAttempts - 1) {
+        if (retryForSsv &&
+            e.code == 'AD_REQUIRED' &&
+            attempt < maxAttempts - 1) {
           continue;
         }
         _lastError = e.message;
         return false;
       } catch (_) {
-        _lastError = 'Network error. Please check your connection and try again.';
+        _lastError =
+            'Network error. Please check your connection and try again.';
         return false;
       }
     }
@@ -131,7 +138,8 @@ class StreakNotifier extends StateNotifier<StreakModel> {
   }
 }
 
-final streakProvider = StateNotifierProvider<StreakNotifier, StreakModel>((ref) {
+final streakProvider =
+    StateNotifierProvider<StreakNotifier, StreakModel>((ref) {
   final client = ref.watch(apiClientProvider);
   return StreakNotifier(client, ref);
 });

@@ -166,10 +166,9 @@ class BioResponse {
   });
 
   factory BioResponse.fromJson(Map<String, dynamic> json) {
-    final bioList = (json['bios'] as List<dynamic>?)
-            ?.map((e) => e.toString())
-            .toList() ??
-        [];
+    final bioList =
+        (json['bios'] as List<dynamic>?)?.map((e) => e.toString()).toList() ??
+            [];
     final usernameList = (json['usernames'] as List<dynamic>?)
             ?.map((e) => e.toString())
             .toList() ??
@@ -221,10 +220,9 @@ class VibeCheckResponse {
   });
 
   factory VibeCheckResponse.fromJson(Map<String, dynamic> json) {
-    final tagList = (json['tags'] as List<dynamic>?)
-            ?.map((e) => e.toString())
-            .toList() ??
-        [];
+    final tagList =
+        (json['tags'] as List<dynamic>?)?.map((e) => e.toString()).toList() ??
+            [];
     final rewriteList = (json['rewrites'] as List<dynamic>?)
             ?.map((e) => e.toString())
             .toList() ??

@@ -1,3 +1,4 @@
+import '../../core/widgets/workspace_title.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -11,6 +12,7 @@ import 'package:intl/intl.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/services/share_service.dart';
+import '../../core/widgets/app_bottom_nav.dart';
 import '../../core/widgets/loading_shimmer.dart';
 import '../../core/widgets/motion_widgets.dart';
 import '../../models/history_item.dart';
@@ -163,7 +165,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final buffer = StringBuffer('$header\n${'=' * header.length}\n\n');
     for (int i = 0; i < _items.length; i++) {
       final item = _items[i];
-      buffer.writeln('${i + 1}. [${item.type.toUpperCase()} • ${item.category}]');
+      buffer
+          .writeln('${i + 1}. [${item.type.toUpperCase()} • ${item.category}]');
       buffer.writeln(item.content.trim());
       buffer.writeln();
     }
@@ -177,9 +180,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       if (mounted) _loadItems();
     });
 
-    return Scaffold(
+    return AppNavigationScaffold(
+      currentIndex: 1,
       appBar: AppBar(
-        title: const Text('History & Favorites'),
+        title: const WorkspaceTitle('Library', Icons.bookmarks_rounded),
         actions: [
           IconButton(
             icon: const Icon(Icons.insights_rounded),
@@ -244,20 +248,23 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         });
                         _loadItems();
                       },
-                      selectedColor: isDark ? AppColors.accent : AppColors.primary,
-                      backgroundColor: isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceElevatedLight,
+                      selectedColor: context.activeInk,
+                      checkmarkColor: context.activeOnInk,
+                      backgroundColor: context.surfaceBg,
                       labelStyle: TextStyle(
                         color: isSelected
-                            ? Colors.white
-                            : (isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight),
+                            ? context.activeOnInk
+                            : context.textSecondary,
                         fontWeight:
-                            isSelected ? FontWeight.bold : FontWeight.w500,
+                            isSelected ? FontWeight.w600 : FontWeight.w500,
                         fontSize: 12,
                       ),
                       side: BorderSide(
                         color: isSelected
                             ? Colors.transparent
-                            : (isDark ? AppColors.borderDark : AppColors.borderLight),
+                            : (isDark
+                                ? AppColors.borderDark
+                                : AppColors.borderLight),
                       ),
                     ),
                   );
@@ -313,11 +320,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                     : item.type == 'bio'
                                         ? Icons.badge_outlined
                                         : item.type == 'vibe_check'
-                                            ? Icons.local_fire_department_rounded
+                                            ? Icons
+                                                .local_fire_department_rounded
                                             : Icons.brush_outlined;
 
                             final typeColor = item.type == 'reply'
-                                ? (isDark ? AppColors.accentWarm : AppColors.primary)
+                                ? (isDark
+                                    ? AppColors.accentWarm
+                                    : AppColors.primary)
                                 : item.type == 'caption'
                                     ? AppColors.accent
                                     : item.type == 'bio'
@@ -328,7 +338,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
                             final dateLabel = _dateGroupLabel(item.createdAt);
                             final showDateHeader = index == 0 ||
-                                _dateGroupLabel(_items[index - 1].createdAt) != dateLabel;
+                                _dateGroupLabel(_items[index - 1].createdAt) !=
+                                    dateLabel;
                             final cardThumb = _buildCardThumbnail(item);
 
                             return StaggeredEntrance(
@@ -355,14 +366,17 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                   Container(
                                     padding: const EdgeInsets.all(16),
                                     decoration: BoxDecoration(
-                                      color: isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight,
-                                      borderRadius: BorderRadius.circular(16),
+                                      color: context.surfaceBg,
+                                      borderRadius: BorderRadius.circular(18),
                                       border: Border.all(
-                                        color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                                        color: isDark
+                                            ? AppColors.borderDark
+                                            : AppColors.borderLight,
                                       ),
                                     ),
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
                                         Row(
                                           children: [
@@ -370,16 +384,20 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                               child: Row(
                                                 children: [
                                                   Icon(typeIcon,
-                                                      size: 14, color: typeColor),
+                                                      size: 14,
+                                                      color: typeColor),
                                                   const SizedBox(width: 6),
                                                   Flexible(
                                                     child: Text(
-                                                      item.category.toUpperCase(),
+                                                      item.category
+                                                          .toUpperCase(),
                                                       maxLines: 1,
-                                                      overflow: TextOverflow.ellipsis,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
                                                       style: TextStyle(
                                                         fontSize: 11,
-                                                        fontWeight: FontWeight.bold,
+                                                        fontWeight:
+                                                            FontWeight.bold,
                                                         color: typeColor,
                                                       ),
                                                     ),
@@ -388,10 +406,15 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                                   Text(
                                                     '• $formattedDate',
                                                     maxLines: 1,
-                                                    overflow: TextOverflow.ellipsis,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
                                                     style: TextStyle(
                                                       fontSize: 11,
-                                                      color: isDark ? AppColors.textMutedDark : AppColors.textSecondaryLight,
+                                                      color: isDark
+                                                          ? AppColors
+                                                              .textMutedDark
+                                                          : AppColors
+                                                              .textSecondaryLight,
                                                     ),
                                                   ),
                                                 ],
@@ -402,8 +425,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                               children: [
                                                 TactileScale(
                                                   child: IconButton(
-                                                    padding: const EdgeInsets.all(6),
-                                                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                                    padding:
+                                                        const EdgeInsets.all(6),
+                                                    constraints:
+                                                        const BoxConstraints(
+                                                            minWidth: 32,
+                                                            minHeight: 32),
                                                     icon: Icon(
                                                       item.isFavorite
                                                           ? Icons.favorite
@@ -411,41 +438,63 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                                               .favorite_border_rounded,
                                                       color: item.isFavorite
                                                           ? AppColors.accentPink
-                                                          : (isDark ? Colors.white38 : AppColors.textSecondaryLight),
+                                                          : (isDark
+                                                              ? Colors.white38
+                                                              : AppColors
+                                                                  .textSecondaryLight),
                                                       size: 18,
                                                     ),
                                                     tooltip: 'Favorite',
                                                     onPressed: () {
-                                                      HapticFeedback.selectionClick();
+                                                      HapticFeedback
+                                                          .selectionClick();
                                                       _toggleFavorite(item);
                                                     },
                                                   ),
                                                 ),
                                                 TactileScale(
                                                   child: IconButton(
-                                                    padding: const EdgeInsets.all(6),
-                                                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                                                    icon: Icon(Icons.copy_rounded,
+                                                    padding:
+                                                        const EdgeInsets.all(6),
+                                                    constraints:
+                                                        const BoxConstraints(
+                                                            minWidth: 32,
+                                                            minHeight: 32),
+                                                    icon: Icon(
+                                                        Icons.copy_rounded,
                                                         size: 18,
-                                                        color: isDark ? Colors.white70 : AppColors.textSecondaryLight),
+                                                        color: isDark
+                                                            ? Colors.white70
+                                                            : AppColors
+                                                                .textSecondaryLight),
                                                     tooltip: 'Copy',
                                                     onPressed: () =>
-                                                        ShareService.copyToClipboard(
-                                                            context, item.content),
+                                                        ShareService
+                                                            .copyToClipboard(
+                                                                context,
+                                                                item.content),
                                                   ),
                                                 ),
                                                 TactileScale(
                                                   child: IconButton(
-                                                    padding: const EdgeInsets.all(6),
-                                                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                                    padding:
+                                                        const EdgeInsets.all(6),
+                                                    constraints:
+                                                        const BoxConstraints(
+                                                            minWidth: 32,
+                                                            minHeight: 32),
                                                     icon: Icon(
                                                         Icons.share_rounded,
                                                         size: 18,
-                                                        color: isDark ? Colors.white70 : AppColors.textSecondaryLight),
+                                                        color: isDark
+                                                            ? Colors.white70
+                                                            : AppColors
+                                                                .textSecondaryLight),
                                                     tooltip: 'Share',
                                                     onPressed: () {
                                                       if (item.type == 'card' &&
-                                                          item.extraData != null) {
+                                                          item.extraData !=
+                                                              null) {
                                                         ShareService.shareImage(
                                                             item.extraData!,
                                                             text: item.content);
@@ -458,29 +507,44 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                                 ),
                                                 TactileScale(
                                                   child: IconButton(
-                                                    padding: const EdgeInsets.all(6),
-                                                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                                    padding:
+                                                        const EdgeInsets.all(6),
+                                                    constraints:
+                                                        const BoxConstraints(
+                                                            minWidth: 32,
+                                                            minHeight: 32),
                                                     icon: Icon(
-                                                      Icons.auto_fix_high_rounded,
+                                                      Icons
+                                                          .auto_fix_high_rounded,
                                                       size: 18,
-                                                      color: isDark ? Colors.white70 : AppColors.textSecondaryLight,
+                                                      color: isDark
+                                                          ? Colors.white70
+                                                          : AppColors
+                                                              .textSecondaryLight,
                                                     ),
                                                     tooltip: 'Remix in Studio',
                                                     onPressed: () {
                                                       if (item.type == 'card') {
-                                                        context.push('/card-maker?initialPrompt=${Uri.encodeComponent(item.content)}');
+                                                        context.push(
+                                                            '/card-maker?initialPrompt=${Uri.encodeComponent(item.content)}');
                                                       } else {
-                                                        context.push('/studio?tab=${Uri.encodeQueryComponent(item.type)}&prompt=${Uri.encodeComponent(item.content)}');
+                                                        context.push(
+                                                            '/studio?tab=${Uri.encodeQueryComponent(item.type)}&prompt=${Uri.encodeComponent(item.content)}');
                                                       }
                                                     },
                                                   ),
                                                 ),
                                                 TactileScale(
                                                   child: IconButton(
-                                                    padding: const EdgeInsets.all(6),
-                                                    constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                                    padding:
+                                                        const EdgeInsets.all(6),
+                                                    constraints:
+                                                        const BoxConstraints(
+                                                            minWidth: 32,
+                                                            minHeight: 32),
                                                     icon: const Icon(
-                                                        Icons.delete_outline_rounded,
+                                                        Icons
+                                                            .delete_outline_rounded,
                                                         size: 18,
                                                         color: AppColors.error),
                                                     tooltip: 'Delete',
@@ -494,7 +558,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                         ),
                                         const SizedBox(height: 8),
                                         Row(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: [
                                             if (cardThumb != null) ...[
                                               cardThumb,
@@ -506,7 +571,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                                 style: TextStyle(
                                                   fontSize: 14,
                                                   height: 1.4,
-                                                  color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                                  color: isDark
+                                                      ? AppColors
+                                                          .textPrimaryDark
+                                                      : AppColors
+                                                          .textPrimaryLight,
                                                 ),
                                               ),
                                             ),
@@ -586,11 +655,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: (isDark ? AppColors.accent : AppColors.primary).withOpacity(0.12),
-                shape: BoxShape.circle,
+                color: context.surfaceCard,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: context.borderCol),
               ),
-              child: Icon(Icons.inbox_rounded,
-                  size: 40, color: isDark ? AppColors.accentWarm : AppColors.primary),
+              child: Icon(Icons.bookmarks_rounded,
+                  size: 34, color: context.editorialAccent),
             ),
             const SizedBox(height: 16),
             Text(
@@ -598,7 +668,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                color: isDark
+                    ? AppColors.textPrimaryDark
+                    : AppColors.textPrimaryLight,
               ),
             ),
             const SizedBox(height: 6),
@@ -607,7 +679,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13,
-                color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                color: isDark
+                    ? AppColors.textSecondaryDark
+                    : AppColors.textSecondaryLight,
               ),
             ),
           ],

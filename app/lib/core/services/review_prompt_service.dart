@@ -20,7 +20,8 @@ class ReviewPromptService {
   static const int _kCooldownDays = 90;
 
   static ReviewPromptService? _instance;
-  static ReviewPromptService get instance => _instance ??= ReviewPromptService._();
+  static ReviewPromptService get instance =>
+      _instance ??= ReviewPromptService._();
   ReviewPromptService._();
 
   /// Increments successful generation counter and checks if review should be prompted.
@@ -67,11 +68,14 @@ class ReviewPromptService {
   }
 
   /// Displays the review prompt modal.
-  Future<void> showReviewDialog(BuildContext context, {required String source}) async {
+  Future<void> showReviewDialog(BuildContext context,
+      {required String source}) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_kKeyLastPromptTime, DateTime.now().millisecondsSinceEpoch);
+    await prefs.setInt(
+        _kKeyLastPromptTime, DateTime.now().millisecondsSinceEpoch);
 
-    AnalyticsService.instance.logEvent('in_app_review_prompt_shown', parameters: {'source': source});
+    AnalyticsService.instance
+        .logEvent('in_app_review_prompt_shown', parameters: {'source': source});
 
     if (!context.mounted) return;
 
@@ -81,10 +85,13 @@ class ReviewPromptService {
       isScrollControlled: true,
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
-        final sheetBg = isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceLight;
+        final sheetBg =
+            isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceLight;
         final borderCol = isDark ? AppColors.borderDark : AppColors.borderLight;
-        final textPrimary = isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight;
-        final textSecondary = isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
+        final textPrimary =
+            isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight;
+        final textSecondary =
+            isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
 
         return Container(
           decoration: BoxDecoration(
@@ -136,10 +143,12 @@ class ReviewPromptService {
                         foregroundColor: textSecondary,
                         side: BorderSide(color: borderCol),
                         minimumSize: const Size.fromHeight(48),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
                       ),
                       onPressed: () {
-                        AnalyticsService.instance.logEvent('in_app_review_dismissed');
+                        AnalyticsService.instance
+                            .logEvent('in_app_review_dismissed');
                         Navigator.of(ctx).pop();
                       },
                       child: const Text('Maybe Later'),
@@ -153,15 +162,18 @@ class ReviewPromptService {
                         foregroundColor: Colors.white,
                         minimumSize: const Size.fromHeight(48),
                         elevation: 0,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
                       ),
                       onPressed: () async {
                         await prefs.setBool(_kKeyHasInteracted, true);
-                        AnalyticsService.instance.logEvent('in_app_review_accepted');
+                        AnalyticsService.instance
+                            .logEvent('in_app_review_accepted');
                         if (ctx.mounted) Navigator.of(ctx).pop();
                         await _launchPlayStore();
                       },
-                      child: const Text('Rate on Google Play', style: TextStyle(fontWeight: FontWeight.bold)),
+                      child: const Text('Rate on Google Play',
+                          style: TextStyle(fontWeight: FontWeight.bold)),
                     ),
                   ),
                 ],
@@ -176,7 +188,8 @@ class ReviewPromptService {
 
   Future<void> _launchPlayStore() async {
     const marketUrl = 'market://details?id=${AppConfig.androidPackageId}';
-    const webUrl = 'https://play.google.com/store/apps/details?id=${AppConfig.androidPackageId}';
+    const webUrl =
+        'https://play.google.com/store/apps/details?id=${AppConfig.androidPackageId}';
 
     final marketUri = Uri.parse(marketUrl);
     final webUri = Uri.parse(webUrl);

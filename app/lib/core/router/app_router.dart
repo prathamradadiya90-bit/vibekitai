@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../constants/app_durations.dart';
+import '../widgets/responsive_app_shell.dart';
 import '../../features/onboarding/onboarding_screen.dart';
 import '../../features/home/home_screen.dart';
 import '../../features/reply_studio/reply_studio_screen.dart';
@@ -30,31 +31,38 @@ CustomTransitionPage<void> _buildTransitionPage({
   _RouteTransitionKind kind = _RouteTransitionKind.drillSlide,
 }) {
   final duration = switch (kind) {
-    _RouteTransitionKind.tabCrossFade => AppDurations.fast,
-    _RouteTransitionKind.drillSlide => AppDurations.normal,
-    _RouteTransitionKind.modalRise => const Duration(milliseconds: 300),
+    _RouteTransitionKind.tabCrossFade => const Duration(milliseconds: 180),
+    _RouteTransitionKind.drillSlide => AppDurations.fast,
+    _RouteTransitionKind.modalRise => const Duration(milliseconds: 240),
   };
 
   return CustomTransitionPage<void>(
     key: state.pageKey,
     transitionDuration: duration,
-    reverseTransitionDuration: AppDurations.fast,
-    child: child,
+    reverseTransitionDuration: const Duration(milliseconds: 150),
+    child: ResponsiveAppShell(
+      maxWidth: switch (state.uri.path) {
+        '/onboarding' => 1040,
+        '/paywall' => 760,
+        _ => double.infinity,
+      },
+      child: child,
+    ),
     transitionsBuilder: (context, animation, secondaryAnimation, pageChild) {
       if (MediaQuery.disableAnimationsOf(context)) {
         return pageChild;
       }
       final curved = CurvedAnimation(
         parent: animation,
-        curve: AppCurves.espressoPour,
+        curve: Curves.easeOutCubic,
         reverseCurve: Curves.easeInQuad,
       );
       if (kind == _RouteTransitionKind.tabCrossFade) {
         return FadeTransition(opacity: curved, child: pageChild);
       }
       final beginOffset = kind == _RouteTransitionKind.modalRise
-          ? const Offset(0.0, 0.08)
-          : const Offset(0.05, 0.0);
+          ? const Offset(0.0, 0.04)
+          : const Offset(0.025, 0.0);
       return FadeTransition(
         opacity: curved,
         child: SlideTransition(
@@ -83,11 +91,26 @@ GoRouter createRouter({required bool initialOnboardingDone}) {
       ),
       GoRoute(
         path: '/home',
-        pageBuilder: (context, state) => _buildTransitionPage(
-          state: state,
-          kind: _RouteTransitionKind.tabCrossFade,
-          child: const HomeScreen(),
-        ),
+        pageBuilder: (context, state) {
+          final tab = state.uri.queryParameters['tab'];
+          final prompt = state.uri.queryParameters['prompt'] ??
+              state.uri.queryParameters['initialPrompt'];
+          final option = state.uri.queryParameters['option'] ??
+              state.uri.queryParameters['initialTone'];
+          final lang = state.uri.queryParameters['lang'];
+          final fromChallenge = state.uri.queryParameters['challenge'] == '1';
+          return _buildTransitionPage(
+            state: state,
+            kind: _RouteTransitionKind.tabCrossFade,
+            child: HomeScreen(
+              initialTabId: tab,
+              initialPrompt: prompt,
+              initialOption: option,
+              initialLanguage: lang,
+              fromChallenge: fromChallenge,
+            ),
+          );
+        },
       ),
       GoRoute(
         path: '/studio',
@@ -189,6 +212,7 @@ GoRouter createRouter({required bool initialOnboardingDone}) {
         path: '/history',
         pageBuilder: (context, state) => _buildTransitionPage(
           state: state,
+          kind: _RouteTransitionKind.tabCrossFade,
           child: const HistoryScreen(),
         ),
       ),
@@ -284,7 +308,7 @@ GoRouter createRouter({required bool initialOnboardingDone}) {
               ElevatedButton.icon(
                 onPressed: () => context.go('/home'),
                 icon: const Icon(Icons.home_rounded, size: 18),
-                label: const Text('Back to Home'),
+                label: const Text('Back to Compose'),
               ),
             ],
           ),

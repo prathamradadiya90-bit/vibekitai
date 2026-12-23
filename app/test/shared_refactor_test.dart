@@ -15,8 +15,10 @@ import 'package:vibekit_ai/models/history_item.dart';
 
 void main() {
   group('Phase 7 - Shared Refactor Unit & Widget Tests', () {
-    test('GenerationNotifier manages lifecycle, history, and credit sync', () async {
-      SharedPreferences.setMockInitialValues({'cached_credits': 3, 'cached_is_pro': false});
+    test('GenerationNotifier manages lifecycle, history, and credit sync',
+        () async {
+      SharedPreferences.setMockInitialValues(
+          {'cached_credits': 3, 'cached_is_pro': false});
       final prefs = await PreferencesService.create();
       final db = LocalDatabase();
       final client = ApiClient(prefs: prefs);
@@ -76,7 +78,8 @@ void main() {
       container.dispose();
     });
 
-    testWidgets('ResultCard renders content, subtitle, and action buttons', (tester) async {
+    testWidgets('ResultCard renders content, subtitle, and action buttons',
+        (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -92,14 +95,15 @@ void main() {
 
       expect(find.text('Test content for result card'), findsOneWidget);
       expect(find.text('SUBTITLE'), findsOneWidget);
-      expect(find.text('Make Card'), findsOneWidget);
-      expect(find.byIcon(Icons.copy), findsOneWidget);
-      expect(find.byIcon(Icons.share_outlined), findsOneWidget);
-      expect(find.byIcon(Icons.favorite_border), findsOneWidget);
+      expect(find.text('Make card'), findsOneWidget);
+      expect(find.byIcon(Icons.copy_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.ios_share_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.bookmark_border_rounded), findsOneWidget);
       expect(find.byIcon(Icons.flag_outlined), findsOneWidget);
     });
 
-    testWidgets('ToneChips renders chips and fires onSelected callback', (tester) async {
+    testWidgets('ToneChips renders chips and fires onSelected callback',
+        (tester) async {
       String selected = 'Funny';
       await tester.pumpWidget(
         MaterialApp(
@@ -120,7 +124,8 @@ void main() {
       expect(selected, equals('Witty'));
     });
 
-    testWidgets('PrimaryButton renders label, handles loading spinner and taps', (tester) async {
+    testWidgets('PrimaryButton renders label, handles loading spinner and taps',
+        (tester) async {
       bool tapped = false;
       await tester.pumpWidget(
         MaterialApp(
@@ -154,7 +159,8 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
     });
 
-    testWidgets('ErrorView renders error message and triggers retry', (tester) async {
+    testWidgets('ErrorView renders error message and triggers retry',
+        (tester) async {
       bool retried = false;
       await tester.pumpWidget(
         MaterialApp(
@@ -168,9 +174,9 @@ void main() {
       );
 
       expect(find.text('Custom test error'), findsOneWidget);
-      expect(find.text('Tap to retry'), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
 
-      await tester.tap(find.text('Tap to retry'));
+      await tester.tap(find.text('Try again'));
       expect(retried, isTrue);
     });
   });

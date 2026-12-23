@@ -1,3 +1,5 @@
+import '../../core/widgets/workspace_title.dart';
+import '../../core/widgets/studio_banner.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,7 +40,8 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
     {
       'icon': Icons.branding_watermark_rounded,
       'title': 'Watermark-Free Card Exports',
-      'desc': 'Export crisp, ultra-clean meme and quote cards without branding.',
+      'desc':
+          'Export crisp, ultra-clean meme and quote cards without branding.',
     },
     {
       'icon': Icons.palette_rounded,
@@ -48,7 +51,8 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
     {
       'icon': Icons.auto_awesome_motion_rounded,
       'title': 'Saved Presets & Remix Studio',
-      'desc': 'One-tap tone, platform, and length controls across every creator mode.',
+      'desc':
+          'One-tap tone, platform, and length controls across every creator mode.',
     },
   ];
 
@@ -93,7 +97,8 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
 
     setState(() => _isPurchasing = true);
     final isConsumable = targetProduct.id == AppConfig.creditPack50Id;
-    final success = await billing.buyProduct(targetProduct, isConsumable: isConsumable);
+    final success =
+        await billing.buyProduct(targetProduct, isConsumable: isConsumable);
     if (!mounted) return;
     setState(() => _isPurchasing = false);
 
@@ -116,7 +121,8 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Purchase restore requested. Reconciling entitlements...'),
+        content:
+            Text('Purchase restore requested. Reconciling entitlements...'),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -135,11 +141,16 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
     final quota = ref.watch(quotaProvider);
 
     // Resolve live localized prices & verified trial phases from Play Billing when loaded.
-    String yearlyPrice = 'Annual auto-renewing plan (view price in Google Play)';
-    String monthlyPrice = 'Monthly auto-renewing plan (view price in Google Play)';
-    String weeklyPrice = 'Weekly auto-renewing pass (view price in Google Play)';
-    String lifetimePrice = 'One-time non-consumable purchase (view price in Google Play)';
-    String creditPackPrice = 'One-time 50 Credits pack (view price in Google Play)';
+    String yearlyPrice =
+        'Annual auto-renewing plan (view price in Google Play)';
+    String monthlyPrice =
+        'Monthly auto-renewing plan (view price in Google Play)';
+    String weeklyPrice =
+        'Weekly auto-renewing pass (view price in Google Play)';
+    String lifetimePrice =
+        'One-time non-consumable purchase (view price in Google Play)';
+    String creditPackPrice =
+        'One-time 50 Credits pack (view price in Google Play)';
     bool hasYearlyFreeTrial = false;
     double? yearlyRecurringRaw;
     double? monthlyRecurringRaw;
@@ -148,7 +159,8 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
       if (prod.id == AppConfig.proYearlyId) {
         String formattedRecurring = prod.price;
         yearlyRecurringRaw = prod.rawPrice;
-        if (prod is GooglePlayProductDetails && prod.subscriptionIndex != null) {
+        if (prod is GooglePlayProductDetails &&
+            prod.subscriptionIndex != null) {
           final offers = prod.productDetails.subscriptionOfferDetails;
           if (offers != null && prod.subscriptionIndex! < offers.length) {
             final phases = offers[prod.subscriptionIndex!].pricingPhases;
@@ -181,35 +193,34 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
         monthlyRecurringRaw > 0 &&
         yearlyRecurringRaw < monthlyRecurringRaw * 12) {
       final pct =
-          ((1 - (yearlyRecurringRaw / (monthlyRecurringRaw * 12))) * 100).round();
+          ((1 - (yearlyRecurringRaw / (monthlyRecurringRaw * 12))) * 100)
+              .round();
       if (pct >= 5) {
         yearlySavingsLabel = 'Save $pct%';
       }
     }
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final scaffoldBg = isDark ? AppColors.backgroundDark : AppColors.backgroundLight;
+    final scaffoldBg =
+        isDark ? AppColors.backgroundDark : AppColors.backgroundLight;
     final textCol = isDark ? Colors.white : AppColors.textPrimaryLight;
-    final textSecCol = isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
-    final textMutedCol = isDark ? AppColors.textMutedDark : AppColors.textMutedLight;
+    final textSecCol =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
+    final textMutedCol =
+        isDark ? AppColors.textMutedDark : AppColors.textMutedLight;
     final cardBg = isDark ? AppColors.surfaceDark : AppColors.surfaceCardLight;
     final borderCol = isDark ? AppColors.borderDark : AppColors.borderLight;
 
     return Scaffold(
       backgroundColor: scaffoldBg,
       appBar: AppBar(
-        title: Text(
-          'VibeKit VIP & Pro',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-          ),
-        ),
+        title: const WorkspaceTitle('VibeKit VIP & Pro', Icons.stars_rounded),
         leading: IconButton(
           icon: Icon(
             Icons.arrow_back_ios_new,
             size: 20,
-            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+            color:
+                isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
           ),
           onPressed: () {
             if (context.canPop()) {
@@ -224,7 +235,8 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
             onPressed: _isPurchasing ? null : _handleRestore,
             child: Text(
               'Restore',
-              style: TextStyle(color: isDark ? AppColors.accentWarm : AppColors.primary),
+              style: TextStyle(
+                  color: isDark ? AppColors.accentWarm : AppColors.primary),
             ),
           ),
         ],
@@ -236,127 +248,28 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Hero Banner
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(22),
-                decoration: BoxDecoration(
-                  gradient: AppColors.primaryGradient,
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: kIsWeb
-                      ? null
-                      : [
-                          BoxShadow(
-                            color: AppColors.primary.withOpacity(0.35),
-                            blurRadius: 28,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.2),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Text(
-                            'PRO CREATOR ACCESS',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 1.1,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Upgrade to VIP\nCreator Status',
-                      style: TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                        height: 1.2,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Zero ads, no watermarks, full template access & 200 monthly AI generations.',
-                      style: TextStyle(fontSize: 13, color: Colors.white70),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              // Feature Highlights
-              Text('What is Included in Pro & VIP',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textCol)),
-              const SizedBox(height: 12),
-              ..._proFeatures.map((feat) {
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withOpacity(0.15),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Icon(
-                          feat['icon'] as IconData,
-                          size: 20,
-                          color: isDark ? AppColors.accentWarm : AppColors.primary,
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              feat['title'] as String,
-                              style: TextStyle(
-                                  fontWeight: FontWeight.bold, fontSize: 14, color: textCol),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              feat['desc'] as String,
-                              style: TextStyle(
-                                  color: textSecCol,
-                                  fontSize: 12),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }),
-
-              const SizedBox(height: 16),
+              const StudioBanner(
+                  title: 'More room to create.',
+                  description:
+                      '200 monthly AI generations, every template, and exports without a watermark. Plus, the app is ad-free.',
+                  icon: Icons.bolt_rounded),
+              const SizedBox(height: 20),
 
               // Plan Selection Cards
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text('Choose Your Pass',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textCol)),
+                      style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: textCol)),
                   if (billing.isAvailable && billing.products.isEmpty)
                     TextButton.icon(
                       onPressed: () => billing.loadProducts(),
                       icon: const Icon(Icons.refresh_rounded, size: 16),
-                      label: const Text('Reload Prices', style: TextStyle(fontSize: 12)),
+                      label: const Text('Reload Prices',
+                          style: TextStyle(fontSize: 12)),
                     ),
                 ],
               ),
@@ -429,9 +342,65 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
 
               const SizedBox(height: 24),
 
+              // Feature Highlights
+              Text('What is Included in Pro & VIP',
+                  style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: textCol)),
+              const SizedBox(height: 12),
+              ..._proFeatures.map((feat) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withOpacity(0.15),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(
+                          feat['icon'] as IconData,
+                          size: 20,
+                          color:
+                              isDark ? AppColors.accentWarm : AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              feat['title'] as String,
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                  color: textCol),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              feat['desc'] as String,
+                              style: TextStyle(color: textSecCol, fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+
+              const SizedBox(height: 16),
+
               // Plan Comparison Table
               Text('Tier Comparison Matrix',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: textCol)),
+                  style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: textCol)),
               const SizedBox(height: 12),
               Container(
                 decoration: BoxDecoration(
@@ -441,17 +410,28 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                 ),
                 child: Column(
                   children: [
-                    _buildComparisonRow('Feature', 'Free', 'Pro', 'Lifetime VIP', isHeader: true, isDark: isDark),
+                    _buildComparisonRow(
+                        'Feature', 'Free', 'Pro', 'Lifetime VIP',
+                        isHeader: true, isDark: isDark),
                     Divider(height: 1, color: borderCol),
-                    _buildComparisonRow('AI Generations', '3 / day', '200 / mo', '200 / mo', isDark: isDark),
+                    _buildComparisonRow(
+                        'AI Generations', '3 / day', '200 / mo', '200 / mo',
+                        isDark: isDark),
                     Divider(height: 1, color: borderCol),
-                    _buildComparisonRow('Ad-Free Clean UI', 'No', 'Yes', 'Yes', isDark: isDark),
+                    _buildComparisonRow('Ad-Free Clean UI', 'No', 'Yes', 'Yes',
+                        isDark: isDark),
                     Divider(height: 1, color: borderCol),
-                    _buildComparisonRow('Watermark-Free Cards', 'No', 'Yes', 'Yes', isDark: isDark),
+                    _buildComparisonRow(
+                        'Watermark-Free Cards', 'No', 'Yes', 'Yes',
+                        isDark: isDark),
                     Divider(height: 1, color: borderCol),
-                    _buildComparisonRow('Exclusive Templates', 'Basic', 'All Styles', 'All Styles', isDark: isDark),
+                    _buildComparisonRow('Exclusive Templates', 'Basic',
+                        'All Styles', 'All Styles',
+                        isDark: isDark),
                     Divider(height: 1, color: borderCol),
-                    _buildComparisonRow('Plan Flexibility', 'Daily Free', 'Auto-Renews', 'Pay Once Forever', isDark: isDark),
+                    _buildComparisonRow('Plan Flexibility', 'Daily Free',
+                        'Auto-Renews', 'Pay Once Forever',
+                        isDark: isDark),
                   ],
                 ),
               ),
@@ -474,19 +454,26 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                         Container(
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
-                            color: (isDark ? AppColors.accentWarm : AppColors.primary)
+                            color: (isDark
+                                    ? AppColors.accentWarm
+                                    : AppColors.primary)
                                 .withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Icon(
                             Icons.workspace_premium_outlined,
                             size: 16,
-                            color: isDark ? AppColors.accentWarm : AppColors.primary,
+                            color: isDark
+                                ? AppColors.accentWarm
+                                : AppColors.primary,
                           ),
                         ),
                         const SizedBox(width: 8),
                         Text('Built for Daily Creators',
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: textCol)),
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                                color: textCol)),
                       ],
                     ),
                     const SizedBox(height: 10),
@@ -494,7 +481,9 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                       'Reply in English, Hindi, Hinglish, or Gujarati, refine outputs with 1-tap Remix controls, and export crisp shareable quote & meme cards without watermarks.',
                       style: TextStyle(
                         fontSize: 13,
-                        color: isDark ? Colors.white.withOpacity(0.85) : AppColors.textPrimaryLight,
+                        color: isDark
+                            ? Colors.white.withOpacity(0.85)
+                            : AppColors.textPrimaryLight,
                         height: 1.45,
                       ),
                     ),
@@ -504,7 +493,8 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: isDark ? AppColors.accentWarm : AppColors.primary,
+                        color:
+                            isDark ? AppColors.accentWarm : AppColors.primary,
                       ),
                     ),
                   ],
@@ -521,9 +511,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                       'Payment is charged to your Google Play account upon purchase confirmation. Auto-renewing plans (Monthly/Annual) renew automatically unless canceled at least 24 hours before the current period ends. Lifetime VIP and Credit Packs are one-time purchases.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                          fontSize: 11,
-                          color: textMutedCol,
-                          height: 1.4),
+                          fontSize: 11, color: textMutedCol, height: 1.4),
                     ),
                     const SizedBox(height: 8),
                     TextButton(
@@ -611,7 +599,8 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                                 : _selectedPlan == AppConfig.creditPack50Id
                                     ? 'Purchase 50 AI Credits'
                                     : hasYearlyFreeTrial &&
-                                            _selectedPlan == AppConfig.proYearlyId
+                                            _selectedPlan ==
+                                                AppConfig.proYearlyId
                                         ? 'Start Free Trial'
                                         : 'Subscribe Now',
                         style: const TextStyle(
@@ -645,7 +634,8 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
         ? AppColors.primary
         : (isDark ? AppColors.textMutedDark : AppColors.textMutedLight);
     final titleCol = isDark ? Colors.white : AppColors.textPrimaryLight;
-    final subCol = isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
+    final subCol =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
 
     return TactileScale(
       child: InkWell(
@@ -692,13 +682,18 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                       children: [
                         Text(
                           title,
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: titleCol),
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                              color: titleCol),
                         ),
                         if (badgeText != null)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
-                              gradient: badgeGradient ?? AppColors.accentGradient,
+                              gradient:
+                                  badgeGradient ?? AppColors.accentGradient,
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -726,9 +721,11 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
               ),
               if (savings != null)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: AppColors.success.withValues(alpha: isDark ? 0.22 : 0.12),
+                    color: AppColors.success
+                        .withValues(alpha: isDark ? 0.22 : 0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
@@ -736,7 +733,8 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
-                      color: isDark ? const Color(0xFF69F0AE) : AppColors.success,
+                      color:
+                          isDark ? const Color(0xFF69F0AE) : AppColors.success,
                     ),
                   ),
                 ),

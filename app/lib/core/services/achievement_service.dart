@@ -30,7 +30,8 @@ class AchievementService {
       AchievementModel(
         id: 'first_spark',
         title: 'First Spark',
-        description: 'Generate your first social reply, caption or bio with AI.',
+        description:
+            'Generate your first social reply, caption or bio with AI.',
         icon: 'first_spark',
         xpReward: 50,
         bonusCredits: 0,
@@ -54,7 +55,8 @@ class AchievementService {
       AchievementModel(
         id: 'polyglot',
         title: 'Multilingual Voice',
-        description: 'Create content in 2 or more languages (Hindi, Hinglish, Gujarati).',
+        description:
+            'Create content in 2 or more languages (Hindi, Hinglish, Gujarati).',
         icon: 'polyglot',
         xpReward: 100,
         bonusCredits: 0,
@@ -66,7 +68,8 @@ class AchievementService {
       AchievementModel(
         id: 'card_artisan',
         title: 'Card Artisan',
-        description: 'Design, render and export your first shareable quote card.',
+        description:
+            'Design, render and export your first shareable quote card.',
         icon: 'card_artisan',
         xpReward: 80,
         bonusCredits: 0,
@@ -83,7 +86,8 @@ class AchievementService {
         xpReward: 120,
         bonusCredits: 0,
         category: 'Daily',
-        isUnlocked: unlocked.contains('challenge_solver') || challengesCount >= 1,
+        isUnlocked:
+            unlocked.contains('challenge_solver') || challengesCount >= 1,
         progress: (challengesCount / 1).clamp(0.0, 1.0),
         progressText: challengesCount >= 1 ? 'Completed' : '0/1 Challenges',
       ),
@@ -127,7 +131,8 @@ class AchievementService {
   }
 
   /// Checks if any achievements qualify for unlocking and triggers rewards
-  Future<List<AchievementModel>> checkAndUnlockAchievements({BuildContext? context}) async {
+  Future<List<AchievementModel>> checkAndUnlockAchievements(
+      {BuildContext? context}) async {
     final unlockedIds = _prefs.getUnlockedAchievements();
     final all = getAllAchievements();
     final newlyUnlocked = <AchievementModel>[];
@@ -172,11 +177,13 @@ class AchievementService {
                     children: [
                       Text(
                         'Achievement Unlocked: ${ach.title}!',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 13),
                       ),
                       Text(
                         '+${ach.xpReward} XP Earned • Level Progress Up!',
-                        style: const TextStyle(fontSize: 11, color: Colors.white70),
+                        style: const TextStyle(
+                            fontSize: 11, color: Colors.white70),
                       ),
                     ],
                   ),
@@ -199,4 +206,3 @@ final achievementServiceProvider = Provider<AchievementService>((ref) {
   final prefs = ref.watch(preferencesServiceProvider);
   return AchievementService(prefs, ref);
 });
-

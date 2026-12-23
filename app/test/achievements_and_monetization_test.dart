@@ -47,12 +47,14 @@ void main() {
     });
 
     test('ApiEndpoints includes credit pack verification endpoint', () {
-      expect(ApiEndpoints.verifyCreditPack, equals('/v1/purchases/credit-pack'));
+      expect(
+          ApiEndpoints.verifyCreditPack, equals('/v1/purchases/credit-pack'));
       expect(ApiEndpoints.verifyPurchase, equals('/v1/purchases/verify'));
       expect(ApiEndpoints.deleteData, equals('/v1/privacy/delete-data'));
     });
 
-    test('PreferencesService tracks achievements, tones, and card exports', () async {
+    test('PreferencesService tracks achievements, tones, and card exports',
+        () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await PreferencesService.create();
 
@@ -89,4 +91,3 @@ void main() {
     });
   });
 }
-

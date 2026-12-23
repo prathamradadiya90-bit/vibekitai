@@ -20,7 +20,8 @@ class VoiceProfileSheet extends ConsumerStatefulWidget {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceLight,
+      backgroundColor:
+          isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceLight,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -84,9 +85,11 @@ class _VoiceProfileSheetState extends ConsumerState<VoiceProfileSheet> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = isDark ? AppColors.accentWarm : AppColors.primary;
-    final cardCol = isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight;
+    final cardCol =
+        isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight;
     final borderCol = isDark ? AppColors.borderDark : AppColors.borderLight;
-    final mutedCol = isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
+    final mutedCol =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
     final previewText = VoiceProfileService.formatText(
       _sampleRaw,
       profile: _draft.copyWith(personaNote: _personaController.text),
@@ -121,10 +124,11 @@ class _VoiceProfileSheetState extends ConsumerState<VoiceProfileSheet> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.14),
+                      color: AppColors.lilac,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(Icons.record_voice_over_rounded, color: accent, size: 22),
+                    child: const Icon(Icons.record_voice_over_rounded,
+                        color: AppColors.ink, size: 22),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -136,7 +140,9 @@ class _VoiceProfileSheetState extends ConsumerState<VoiceProfileSheet> {
                           style: GoogleFonts.outfit(
                             fontSize: 19,
                             fontWeight: FontWeight.w800,
-                            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                            color: isDark
+                                ? AppColors.textPrimaryDark
+                                : AppColors.textPrimaryLight,
                           ),
                         ),
                         Text(
@@ -178,7 +184,8 @@ class _VoiceProfileSheetState extends ConsumerState<VoiceProfileSheet> {
                       _draft.personaNote == preset.profile.personaNote;
                   return TactileScale(
                     child: ChoiceChip(
-                      label: Text(preset.name, style: const TextStyle(fontSize: 12)),
+                      label: Text(preset.name,
+                          style: const TextStyle(fontSize: 12)),
                       selected: selected,
                       selectedColor: accent.withValues(alpha: 0.2),
                       onSelected: (_) => _applyPreset(preset),
@@ -234,13 +241,15 @@ class _VoiceProfileSheetState extends ConsumerState<VoiceProfileSheet> {
                 children: VoiceEmojiHabit.values.map((habit) {
                   final isSelected = _draft.emojiHabit == habit;
                   return ChoiceChip(
-                    label: Text(habit.label, style: const TextStyle(fontSize: 12)),
+                    label:
+                        Text(habit.label, style: const TextStyle(fontSize: 12)),
                     selected: isSelected,
                     selectedColor: accent.withValues(alpha: 0.2),
                     onSelected: (_) {
                       HapticFeedback.selectionClick();
                       setState(() {
-                        _draft = _draft.copyWith(enabled: true, emojiHabit: habit);
+                        _draft =
+                            _draft.copyWith(enabled: true, emojiHabit: habit);
                       });
                     },
                   );
@@ -290,10 +299,13 @@ class _VoiceProfileSheetState extends ConsumerState<VoiceProfileSheet> {
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.visibility_outlined, size: 14, color: accent),
+                        Icon(Icons.visibility_outlined,
+                            size: 14, color: accent),
                         const SizedBox(width: 6),
                         Text(
-                          _draft.enabled ? 'LIVE VOICE PREVIEW' : 'VOICE DISABLED (STANDARD)',
+                          _draft.enabled
+                              ? 'LIVE VOICE PREVIEW'
+                              : 'VOICE DISABLED (STANDARD)',
                           style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w800,
@@ -309,7 +321,9 @@ class _VoiceProfileSheetState extends ConsumerState<VoiceProfileSheet> {
                       style: TextStyle(
                         fontSize: 13,
                         height: 1.4,
-                        color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                        color: isDark
+                            ? AppColors.textPrimaryDark
+                            : AppColors.textPrimaryLight,
                       ),
                     ),
                   ],
@@ -323,7 +337,8 @@ class _VoiceProfileSheetState extends ConsumerState<VoiceProfileSheet> {
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
                   minimumSize: const Size.fromHeight(48),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
                 ),
                 icon: const Icon(Icons.check_rounded, size: 18),
                 label: const Text(

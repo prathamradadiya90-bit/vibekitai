@@ -43,8 +43,8 @@ class LocalDatabase {
           ''');
           await db.execute(
               'CREATE INDEX IF NOT EXISTS idx_history_created_at ON $_tableName (created_at DESC)');
-          await db
-              .execute('CREATE INDEX IF NOT EXISTS idx_history_type ON $_tableName (type)');
+          await db.execute(
+              'CREATE INDEX IF NOT EXISTS idx_history_type ON $_tableName (type)');
           await db.execute(
               'CREATE INDEX IF NOT EXISTS idx_history_type_created ON $_tableName (type, created_at DESC)');
           await db.execute(
@@ -89,7 +89,10 @@ class LocalDatabase {
       await _prefs.setWebHistoryJson(null);
       return;
     }
-    final capped = _fallbackMemoryStore.take(_maxFallbackItems).map((i) => i.toMap()).toList();
+    final capped = _fallbackMemoryStore
+        .take(_maxFallbackItems)
+        .map((i) => i.toMap())
+        .toList();
     try {
       await _prefs.setWebHistoryJson(jsonEncode(capped));
     } catch (e) {
@@ -108,7 +111,8 @@ class LocalDatabase {
       _fallbackMemoryStore.removeWhere((i) => i.id == item.id);
       _fallbackMemoryStore.insert(0, item);
       if (_fallbackMemoryStore.length > _maxFallbackItems) {
-        _fallbackMemoryStore.removeRange(_maxFallbackItems, _fallbackMemoryStore.length);
+        _fallbackMemoryStore.removeRange(
+            _maxFallbackItems, _fallbackMemoryStore.length);
       }
       await _persistFallback();
     }

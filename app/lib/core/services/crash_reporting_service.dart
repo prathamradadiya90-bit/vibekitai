@@ -6,8 +6,10 @@ class CrashReportingService {
   CrashReportingService._();
   static final CrashReportingService instance = CrashReportingService._();
 
-  static final RegExp _emailRegex = RegExp(r'[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+');
-  static final RegExp _phoneRegex = RegExp(r'\b(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b');
+  static final RegExp _emailRegex =
+      RegExp(r'[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+');
+  static final RegExp _phoneRegex =
+      RegExp(r'\b(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b');
   static final RegExp _ipRegex = RegExp(r'\b(?:\d{1,3}\.){3}\d{1,3}\b');
 
   final List<String> _breadcrumbs = [];
@@ -33,7 +35,8 @@ class CrashReportingService {
     final sanitizedStack = stack != null ? _scrubPii(stack.toString()) : '';
 
     if (kDebugMode) {
-      debugPrint('[CrashService] ${fatal ? "FATAL" : "ERROR"}: $sanitizedMessage');
+      debugPrint(
+          '[CrashService] ${fatal ? "FATAL" : "ERROR"}: $sanitizedMessage');
       if (sanitizedStack.isNotEmpty) {
         debugPrint(sanitizedStack);
       }

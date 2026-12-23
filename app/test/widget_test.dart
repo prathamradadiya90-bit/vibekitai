@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -50,8 +51,10 @@ void main() {
       expect(cycleModel.canGenerate, isTrue);
     });
 
-    test('QuotaNotifier accurately decrements free, rewarded, and pro credits', () async {
-      SharedPreferences.setMockInitialValues({'cached_credits': 3, 'cached_is_pro': false});
+    test('QuotaNotifier accurately decrements free, rewarded, and pro credits',
+        () async {
+      SharedPreferences.setMockInitialValues(
+          {'cached_credits': 3, 'cached_is_pro': false});
       final prefs = await PreferencesService.create();
       final client = ApiClient(prefs: prefs);
       final notifier = QuotaNotifier(client, prefs);
@@ -76,7 +79,8 @@ void main() {
 
       // Test Pro credit consumption
       notifier.setPro(true);
-      notifier.state = notifier.state.copyWith(isPro: true, proCreditsRemaining: 200);
+      notifier.state =
+          notifier.state.copyWith(isPro: true, proCreditsRemaining: 200);
       notifier.consumeOneCredit();
       expect(notifier.state.proCreditsRemaining, equals(199));
 
@@ -149,7 +153,8 @@ void main() {
       expect(bioRes.creditsRemaining, equals(1));
     });
 
-    test('StreakModel correctly serializes and tracks milestones and levels', () {
+    test('StreakModel correctly serializes and tracks milestones and levels',
+        () {
       final initial = StreakModel.initial();
       expect(initial.currentStreak, equals(0));
       expect(initial.level, equals(1));
@@ -233,29 +238,37 @@ void main() {
       expect(names, contains('Cream Paper'));
     });
 
-    test('ShareService constructs viral referral links and formatted share text', () {
+    test(
+        'ShareService constructs viral referral links and formatted share text',
+        () {
       const testId = 'inst_test_abc_123';
       final link = ShareService.buildReferralLink(testId);
       expect(link, contains('id=com.vibekit.vibekit_ai'));
       expect(link, contains('&referrer=ref_$testId'));
 
-      final text = ShareService.formatShareText('Awesome witty reply!', installationId: testId);
+      final text = ShareService.formatShareText('Awesome witty reply!',
+          installationId: testId);
       expect(text, contains('Awesome witty reply!'));
       expect(text, contains('Made with ReplyVibe AI'));
       expect(text, contains(link));
     });
 
-    test('AnalyticsService suppresses non-whitelisted events and logs valid funnel events', () {
+    test(
+        'AnalyticsService suppresses non-whitelisted events and logs valid funnel events',
+        () {
       final analytics = AnalyticsService.instance;
       // Should execute without throw and filter non-whitelisted events
-      analytics.logEvent('unknown_random_event', parameters: {'prompt': 'secret'});
+      analytics
+          .logEvent('unknown_random_event', parameters: {'prompt': 'secret'});
       analytics.logGenerateSuccess('reply');
       analytics.logPaywallView('test_screen');
       analytics.logStreakDay(7);
       analytics.logShareCard();
     });
 
-    test('PreferencesService increments successful generations count and tracks review prompted state', () async {
+    test(
+        'PreferencesService increments successful generations count and tracks review prompted state',
+        () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await PreferencesService.create();
       expect(prefs.getSuccessfulGenerationsCount(), equals(0));
@@ -296,8 +309,8 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('REPLYVIBE AI'), findsOneWidget);
-      expect(find.text('Clever Replies in Seconds'), findsOneWidget);
+      expect(find.text('ReplyVibe AI'), findsOneWidget);
+      expect(find.text('Stuck on a reply?'), findsOneWidget);
       expect(find.text('Skip'), findsOneWidget);
       expect(find.text('Continue'), findsOneWidget);
     });
@@ -323,13 +336,30 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('ReplyVibe AI'), findsOneWidget);
-      expect(find.text('EXAMPLE TO TRY'), findsOneWidget);
-      expect(find.text('Or paste your own message instead'), findsOneWidget);
-      expect(find.text('Daily AI Credits'), findsOneWidget);
-      expect(find.text('Reply Studio'), findsOneWidget);
-      expect(find.text('Caption Lab'), findsOneWidget);
-      expect(find.text('Meme & Card Maker'), findsOneWidget);
+      expect(find.text('What are we replying to?'), findsOneWidget);
+      expect(find.text('Suggest replies'), findsOneWidget);
+
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 740);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Caption'));
+      await tester.pumpAndSettle();
+      expect(find.text('Write captions'), findsOneWidget);
+      final example = find.text('Try an example');
+      await tester.ensureVisible(example);
+      expect(example, findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'Paste text'), findsOneWidget);
+
+      tester.view.physicalSize = const Size(900, 420);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Open navigation'), findsOneWidget);
+
+      tester.view.physicalSize = const Size(1280, 800);
+      await tester.pumpAndSettle();
+      expect(find.text('Write captions'), findsOneWidget);
 
       adMob.dispose();
       await tester.pump(const Duration(seconds: 1));

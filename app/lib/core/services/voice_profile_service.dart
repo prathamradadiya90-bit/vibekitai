@@ -23,19 +23,25 @@ class VoiceProfileService {
   }) {
     final trimmed = rawPrompt.trim();
     if (!profile.enabled || trimmed.isEmpty) {
-      return trimmed.length > maxLength ? trimmed.substring(0, maxLength) : trimmed;
+      return trimmed.length > maxLength
+          ? trimmed.substring(0, maxLength)
+          : trimmed;
     }
 
     final note = profile.personaNote.trim();
     if (note.isEmpty) {
-      return trimmed.length > maxLength ? trimmed.substring(0, maxLength) : trimmed;
+      return trimmed.length > maxLength
+          ? trimmed.substring(0, maxLength)
+          : trimmed;
     }
 
     final prefix = '[Voice: $note] ';
     if (trimmed.length + prefix.length <= maxLength) {
       return '$prefix$trimmed';
     }
-    return trimmed.length > maxLength ? trimmed.substring(0, maxLength) : trimmed;
+    return trimmed.length > maxLength
+        ? trimmed.substring(0, maxLength)
+        : trimmed;
   }
 
   /// Applies casing and emoji cleanup rules deterministically across any text output.
@@ -124,9 +130,8 @@ class VoiceProfileService {
       captions: response.captions
           .map((c) => formatText(c, profile: profile))
           .toList(),
-      hooks: response.hooks
-          .map((h) => formatText(h, profile: profile))
-          .toList(),
+      hooks:
+          response.hooks.map((h) => formatText(h, profile: profile)).toList(),
       callToActions: response.callToActions
           .map((c) => formatText(c, profile: profile))
           .toList(),

@@ -49,7 +49,8 @@ class ClipboardParser {
       line = line.replaceFirst(_dashWhatsAppPrefix, '').trim();
       if (line.isEmpty) continue;
 
-      if (_standaloneTimeLine.hasMatch(line) || _messengerStatusLine.hasMatch(line)) {
+      if (_standaloneTimeLine.hasMatch(line) ||
+          _messengerStatusLine.hasMatch(line)) {
         continue;
       }
 

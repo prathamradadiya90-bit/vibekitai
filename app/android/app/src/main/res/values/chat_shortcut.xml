@@ -1,0 +1,5 @@
+<resources>
+    <string name="chat_shortcut">ReplyVibe shortcut</string>
+    <string name="open_replyvibe">Open ReplyVibe</string>
+    <string name="choose_keyboard">Switch keyboard</string>
+</resources>

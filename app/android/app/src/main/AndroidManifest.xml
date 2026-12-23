@@ -18,6 +18,18 @@
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="${admobAppId}"/>
 
+        <service
+            android:name=".ChatShortcutService"
+            android:label="@string/chat_shortcut"
+            android:icon="@mipmap/ic_launcher"
+            android:exported="true"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/chat_shortcut" />
+        </service>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

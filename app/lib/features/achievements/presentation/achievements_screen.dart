@@ -1,3 +1,4 @@
+import '../../../core/widgets/workspace_title.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -25,7 +26,9 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(achievementServiceProvider).checkAndUnlockAchievements(context: context);
+      ref
+          .read(achievementServiceProvider)
+          .checkAndUnlockAchievements(context: context);
     });
   }
 
@@ -48,31 +51,30 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
     final progressToNextLevel = (currentXpInLevel / 100.0).clamp(0.0, 1.0);
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final scaffoldBg = isDark ? AppColors.backgroundDark : AppColors.backgroundLight;
+    final scaffoldBg =
+        isDark ? AppColors.backgroundDark : AppColors.backgroundLight;
     final textCol = isDark ? Colors.white : AppColors.textPrimaryLight;
     final subtitleCol = isDark ? Colors.white70 : AppColors.textSecondaryLight;
-    final descCol = isDark ? Colors.white.withOpacity(0.65) : AppColors.textSecondaryLight;
-    final cardBgUnlocked = isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceCardLight;
-    final cardBgLocked = isDark ? AppColors.surfaceDark : const Color(0xFFF3ECE1);
-    final borderLocked = isDark ? Colors.white.withOpacity(0.06) : AppColors.borderLight;
+    final descCol =
+        isDark ? Colors.white.withOpacity(0.65) : AppColors.textSecondaryLight;
+    final cardBgUnlocked =
+        isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceCardLight;
+    final cardBgLocked =
+        isDark ? AppColors.surfaceDark : AppColors.surfaceCardLight;
+    final borderLocked =
+        isDark ? Colors.white.withOpacity(0.06) : AppColors.borderLight;
 
     return Scaffold(
       backgroundColor: scaffoldBg,
       appBar: AppBar(
-        title: Text(
-          'Achievements & Badges',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 18,
-            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-          ),
-        ),
-        centerTitle: true,
+        title: const WorkspaceTitle('Achievements & Badges', Icons.workspace_premium_rounded),
+        centerTitle: false,
         leading: IconButton(
           icon: Icon(
             Icons.arrow_back_ios_new,
             size: 20,
-            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+            color:
+                isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
           ),
           onPressed: () {
             if (context.canPop()) {
@@ -89,13 +91,11 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // 1. Level & Badges Banner (Harmonized Warm Espresso & Caramel Gold)
+            // 1. Level and badges summary
             Container(
               padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
-                gradient: isDark
-                    ? AppColors.cardGlowGradient
-                    : AppColors.primaryGradient,
+                gradient: AppColors.cardGlowGradient,
                 borderRadius: BorderRadius.circular(24),
                 border: Border.all(
                   color: AppColors.accent.withValues(alpha: 0.45),
@@ -125,7 +125,8 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
                               decoration: BoxDecoration(
                                 color: AppColors.accent.withValues(alpha: 0.22),
                                 shape: BoxShape.circle,
-                                border: Border.all(color: AppColors.accent, width: 2),
+                                border: Border.all(
+                                    color: AppColors.accent, width: 2),
                               ),
                               child: Center(
                                 child: EspressoRankEmblem(
@@ -167,7 +168,8 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
                       ),
                       const SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(
                           color: Colors.white.withOpacity(0.12),
                           borderRadius: BorderRadius.circular(16),
@@ -225,9 +227,11 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
               children: [
                 _buildFilterChip('All ($totalCount)', 'all', isDark),
                 const SizedBox(width: 8),
-                _buildFilterChip('Unlocked ($unlockedCount)', 'unlocked', isDark),
+                _buildFilterChip(
+                    'Unlocked ($unlockedCount)', 'unlocked', isDark),
                 const SizedBox(width: 8),
-                _buildFilterChip('In Progress (${totalCount - unlockedCount})', 'in_progress', isDark),
+                _buildFilterChip('In Progress (${totalCount - unlockedCount})',
+                    'in_progress', isDark),
               ],
             ),
 
@@ -241,165 +245,191 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
                 key: ValueKey<String>('${_selectedFilter}_${ach.id}'),
                 index: idx,
                 child: Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: ach.isUnlocked ? cardBgUnlocked : cardBgLocked,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: ach.isUnlocked
-                        ? AppColors.primary.withOpacity(0.5)
-                        : borderLocked,
-                    width: ach.isUnlocked ? 1.5 : 1.0,
-                  ),
-                  boxShadow: (ach.isUnlocked && !kIsWeb)
-                      ? [
-                          BoxShadow(
-                            color: AppColors.primary.withOpacity(0.12),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
-                          ),
-                        ]
-                      : null,
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    EspressoAchievementEmblem(
-                      badgeKey: ach.icon,
-                      unlocked: ach.isUnlocked,
-                      size: 50,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: ach.isUnlocked ? cardBgUnlocked : cardBgLocked,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: ach.isUnlocked
+                          ? AppColors.primary.withOpacity(0.5)
+                          : borderLocked,
+                      width: ach.isUnlocked ? 1.5 : 1.0,
                     ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  ach.title,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 15,
-                                    color: ach.isUnlocked ? textCol : subtitleCol,
-                                  ),
-                                ),
-                              ),
-                              if (ach.isUnlocked) ...[
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.success.withValues(alpha: isDark ? 0.22 : 0.12),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.check_rounded,
-                                        size: 11,
-                                        color: isDark ? const Color(0xFF69F0AE) : AppColors.success,
-                                      ),
-                                      const SizedBox(width: 3),
-                                      Text(
-                                        'UNLOCKED',
-                                        style: TextStyle(
-                                          color: isDark ? const Color(0xFF69F0AE) : AppColors.success,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 10,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            ach.description,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: descCol,
-                              height: 1.3,
+                    boxShadow: (ach.isUnlocked && !kIsWeb)
+                        ? [
+                            BoxShadow(
+                              color: AppColors.primary.withOpacity(0.12),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
                             ),
-                          ),
-                          const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Wrap(
-                                  spacing: 6,
-                                  runSpacing: 4,
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.primary.withOpacity(0.15),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        '+${ach.xpReward} XP',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.bold,
-                                          color: isDark ? AppColors.primaryLight : AppColors.primary,
-                                        ),
-                                      ),
+                          ]
+                        : null,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      EspressoAchievementEmblem(
+                        badgeKey: ach.icon,
+                        unlocked: ach.isUnlocked,
+                        size: 50,
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    ach.title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 15,
+                                      color: ach.isUnlocked
+                                          ? textCol
+                                          : subtitleCol,
                                     ),
-                                    if (ach.bonusCredits > 0)
+                                  ),
+                                ),
+                                if (ach.isUnlocked) ...[
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.success.withValues(
+                                          alpha: isDark ? 0.22 : 0.12),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.check_rounded,
+                                          size: 11,
+                                          color: isDark
+                                              ? const Color(0xFF69F0AE)
+                                              : AppColors.success,
+                                        ),
+                                        const SizedBox(width: 3),
+                                        Text(
+                                          'UNLOCKED',
+                                          style: TextStyle(
+                                            color: isDark
+                                                ? const Color(0xFF69F0AE)
+                                                : AppColors.success,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 10,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              ach.description,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: descCol,
+                                height: 1.3,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    children: [
                                       Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 6, vertical: 2),
                                         decoration: BoxDecoration(
-                                          color: AppColors.amberGold.withValues(alpha: 0.16),
-                                          borderRadius: BorderRadius.circular(6),
+                                          color: AppColors.primary
+                                              .withOpacity(0.15),
+                                          borderRadius:
+                                              BorderRadius.circular(6),
                                         ),
                                         child: Text(
-                                          '+${ach.bonusCredits} AI Credit',
+                                          '+${ach.xpReward} XP',
                                           style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.bold,
-                                            color: isDark ? AppColors.amberGold : const Color(0xFF9A6700),
+                                            color: isDark
+                                                ? AppColors.primaryLight
+                                                : AppColors.primary,
                                           ),
                                         ),
                                       ),
-                                  ],
+                                      if (ach.bonusCredits > 0)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 6, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.amberGold
+                                                .withValues(alpha: 0.16),
+                                            borderRadius:
+                                                BorderRadius.circular(6),
+                                          ),
+                                          child: Text(
+                                            '+${ach.bonusCredits} AI Credit',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.bold,
+                                              color: isDark
+                                                  ? AppColors.amberGold
+                                                  : const Color(0xFF9A6700),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                ach.progressText,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: ach.isUnlocked
-                                      ? (isDark ? const Color(0xFF69F0AE) : AppColors.success)
-                                      : (isDark ? Colors.white54 : AppColors.textMutedLight),
-                                  fontWeight: FontWeight.w600,
+                                const SizedBox(width: 8),
+                                Text(
+                                  ach.progressText,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: ach.isUnlocked
+                                        ? (isDark
+                                            ? const Color(0xFF69F0AE)
+                                            : AppColors.success)
+                                        : (isDark
+                                            ? Colors.white54
+                                            : AppColors.textMutedLight),
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
+                              ],
+                            ),
+                            if (!ach.isUnlocked) ...[
+                              const SizedBox(height: 8),
+                              AnimatedProgressBar(
+                                value: ach.progress,
+                                minHeight: 5,
+                                backgroundColor: isDark
+                                    ? Colors.white.withOpacity(0.08)
+                                    : AppColors.borderLight,
+                                color: isDark
+                                    ? AppColors.accentWarm
+                                    : AppColors.primary,
                               ),
                             ],
-                          ),
-                          if (!ach.isUnlocked) ...[
-                            const SizedBox(height: 8),
-                            AnimatedProgressBar(
-                              value: ach.progress,
-                              minHeight: 5,
-                              backgroundColor: isDark ? Colors.white.withOpacity(0.08) : const Color(0xFFDDD2C4),
-                              color: isDark ? AppColors.accentWarm : AppColors.primary,
-                            ),
                           ],
-                        ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
               );
             }),
 
@@ -409,15 +439,23 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
             TactileScale(
               child: ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceCardLight,
-                  foregroundColor: isDark ? Colors.white : AppColors.textPrimaryLight,
+                  backgroundColor: isDark
+                      ? AppColors.surfaceElevatedDark
+                      : AppColors.surfaceCardLight,
+                  foregroundColor:
+                      isDark ? Colors.white : AppColors.textPrimaryLight,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
-                    side: BorderSide(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+                    side: BorderSide(
+                        color: isDark
+                            ? AppColors.borderDark
+                            : AppColors.borderLight),
                   ),
                 ),
-                icon: Icon(Icons.share_rounded, size: 18, color: isDark ? Colors.white : AppColors.textPrimaryLight),
+                icon: Icon(Icons.share_rounded,
+                    size: 18,
+                    color: isDark ? Colors.white : AppColors.textPrimaryLight),
                 label: Text(
                   'Share Creator Achievements Card',
                   style: TextStyle(
@@ -441,9 +479,12 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
 
   Widget _buildFilterChip(String label, String filterKey, bool isDark) {
     final isSelected = _selectedFilter == filterKey;
-    final unselectedBg = isDark ? AppColors.surfaceDark : AppColors.surfaceCardLight;
-    final unselectedBorder = isDark ? Colors.white.withOpacity(0.08) : AppColors.borderLight;
-    final unselectedText = isDark ? Colors.white70 : AppColors.textSecondaryLight;
+    final unselectedBg =
+        isDark ? AppColors.surfaceDark : AppColors.surfaceCardLight;
+    final unselectedBorder =
+        isDark ? Colors.white.withOpacity(0.08) : AppColors.borderLight;
+    final unselectedText =
+        isDark ? Colors.white70 : AppColors.textSecondaryLight;
     return Expanded(
       child: TactileScale(
         child: InkWell(

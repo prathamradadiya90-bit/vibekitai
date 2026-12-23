@@ -1,3 +1,4 @@
+import '../../core/widgets/workspace_title.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +13,7 @@ import '../../core/widgets/language_picker.dart';
 import '../../core/widgets/loading_shimmer.dart';
 import '../../core/widgets/motion_widgets.dart';
 import '../../core/widgets/primary_button.dart';
+import '../../core/widgets/prompt_panel.dart';
 import '../../core/widgets/quota_badge.dart';
 import '../../core/widgets/result_card.dart';
 import '../../core/widgets/tone_chips.dart';
@@ -109,23 +111,24 @@ class _ReplyStudioScreenState extends ConsumerState<ReplyStudioScreen> {
     );
 
     final success = await ref.read(replyGenerationProvider.notifier).execute(
-      request: request,
-      caller: () => ref.read(apiClientProvider).generateReply(request),
-      getCreditsRemaining: (res) => res.creditsRemaining,
-      buildHistoryItems: (res) => res.suggestions
-          .map(
-            (suggestion) => HistoryItem(
-              id: const Uuid().v4(),
-              title: text.length > 40 ? '${text.substring(0, 40)}...' : text,
-              content: suggestion,
-              type: 'reply',
-              category: '$_selectedTone • $_selectedLanguage',
-              createdAt: DateTime.now(),
-            ),
-          )
-          .toList(),
-      actionType: 'reply',
-    );
+          request: request,
+          caller: () => ref.read(apiClientProvider).generateReply(request),
+          getCreditsRemaining: (res) => res.creditsRemaining,
+          buildHistoryItems: (res) => res.suggestions
+              .map(
+                (suggestion) => HistoryItem(
+                  id: const Uuid().v4(),
+                  title:
+                      text.length > 40 ? '${text.substring(0, 40)}...' : text,
+                  content: suggestion,
+                  type: 'reply',
+                  category: '$_selectedTone • $_selectedLanguage',
+                  createdAt: DateTime.now(),
+                ),
+              )
+              .toList(),
+          actionType: 'reply',
+        );
 
     if (mounted) {
       final genState = ref.read(replyGenerationProvider);
@@ -139,7 +142,9 @@ class _ReplyStudioScreenState extends ConsumerState<ReplyStudioScreen> {
         await prefs.recordToneUsed(_selectedTone);
         await prefs.recordLanguageUsed(_selectedLanguage);
         if (mounted) {
-          await ref.read(achievementServiceProvider).checkAndUnlockAchievements(context: context);
+          await ref
+              .read(achievementServiceProvider)
+              .checkAndUnlockAchievements(context: context);
         }
       }
     }
@@ -191,8 +196,10 @@ class _ReplyStudioScreenState extends ConsumerState<ReplyStudioScreen> {
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(isFav ? 'Saved to Favorites!' : 'Removed from Favorites'),
-          backgroundColor: isFav ? AppColors.success : AppColors.surfaceElevatedDark,
+          content:
+              Text(isFav ? 'Saved to Favorites!' : 'Removed from Favorites'),
+          backgroundColor:
+              isFav ? AppColors.success : AppColors.surfaceElevatedDark,
           duration: const Duration(seconds: 2),
           behavior: SnackBarBehavior.floating,
         ),
@@ -206,18 +213,32 @@ class _ReplyStudioScreenState extends ConsumerState<ReplyStudioScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final quickExamples = [
-      {'prompt': 'Someone replied with just "k."', 'tone': 'Funny', 'label': 'Reply to "k."'},
-      {'prompt': 'Hey, are you free to grab coffee tonight?', 'tone': 'Flirty', 'label': 'Coffee tonight?'},
-      {'prompt': 'Can we reschedule our meeting to tomorrow morning?', 'tone': 'Professional', 'label': 'Reschedule meeting'},
-      {'prompt': 'Thanks so much for helping out today, really appreciate it!', 'tone': 'Friendly', 'label': 'Say thanks'},
+      {
+        'prompt': 'Someone replied with just "k."',
+        'tone': 'Funny',
+        'label': 'Reply to "k."'
+      },
+      {
+        'prompt': 'Hey, are you free to grab coffee tonight?',
+        'tone': 'Flirty',
+        'label': 'Coffee tonight?'
+      },
+      {
+        'prompt': 'Can we reschedule our meeting to tomorrow morning?',
+        'tone': 'Professional',
+        'label': 'Reschedule meeting'
+      },
+      {
+        'prompt': 'Thanks so much for helping out today, really appreciate it!',
+        'tone': 'Friendly',
+        'label': 'Say thanks'
+      },
     ];
 
-    return Scaffold(
+    return AppNavigationScaffold(
+      currentIndex: 1,
       appBar: AppBar(
-        title: const Text(
-          'Reply Studio',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
+        title: const WorkspaceTitle('Reply Studio', Icons.chat_bubble_rounded),
         actions: const [
           Padding(
             padding: EdgeInsets.only(right: AppSpacing.md),
@@ -232,36 +253,35 @@ class _ReplyStudioScreenState extends ConsumerState<ReplyStudioScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // 1. Message Input Field
-            Container(
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight,
-                borderRadius: AppSpacing.roundedMd,
-                border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
-              ),
-              padding: AppSpacing.paddingMd,
-              child: Column(
-                children: [
-                  TextField(
-                    controller: _textController,
-                    maxLines: 4,
-                    maxLength: _maxChars,
-                    style: TextStyle(
-                      color: isDark ? Colors.white : AppColors.textPrimaryLight,
-                      fontSize: 15,
-                    ),
-                    decoration: InputDecoration(
-                      filled: false,
-                      hintText: 'Paste the message you want to reply to...',
-                      hintStyle: TextStyle(
-                        color: isDark ? AppColors.textMutedDark : AppColors.textSecondaryLight,
-                      ),
-                      border: InputBorder.none,
-                      counterStyle: TextStyle(
-                        color: isDark ? AppColors.textMutedDark : AppColors.textSecondaryLight,
-                      ),
-                    ),
+            PromptPanel(
+              label: 'Message to reply to',
+              icon: Icons.chat_bubble_outline_rounded,
+              tint: AppColors.lilac,
+              child: TextField(
+                controller: _textController,
+                maxLines: 4,
+                maxLength: _maxChars,
+                style: TextStyle(
+                  color: isDark ? Colors.white : AppColors.textPrimaryLight,
+                  fontSize: 15,
+                ),
+                decoration: InputDecoration(
+                  filled: false,
+                  hintText: 'Paste the message you want to reply to...',
+                  hintStyle: TextStyle(
+                    color: isDark
+                        ? AppColors.textMutedDark
+                        : AppColors.textSecondaryLight,
                   ),
-                ],
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  counterStyle: TextStyle(
+                    color: isDark
+                        ? AppColors.textMutedDark
+                        : AppColors.textSecondaryLight,
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 10),
@@ -280,7 +300,9 @@ class _ReplyStudioScreenState extends ConsumerState<ReplyStudioScreen> {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                    color: isDark
+                        ? AppColors.textSecondaryDark
+                        : AppColors.textSecondaryLight,
                   ),
                 ),
               ],
@@ -302,14 +324,17 @@ class _ReplyStudioScreenState extends ConsumerState<ReplyStudioScreen> {
                       },
                       borderRadius: BorderRadius.circular(16),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
                           color: isDark
                               ? AppColors.surfaceElevatedDark
                               : AppColors.surfaceCardLight,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                            color: isDark
+                                ? AppColors.borderDark
+                                : AppColors.borderLight,
                           ),
                         ),
                         child: Text(
@@ -317,7 +342,9 @@ class _ReplyStudioScreenState extends ConsumerState<ReplyStudioScreen> {
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color: isDark ? AppColors.accentWarm : AppColors.primary,
+                            color: isDark
+                                ? AppColors.accentWarm
+                                : AppColors.primary,
                           ),
                         ),
                       ),
@@ -335,7 +362,9 @@ class _ReplyStudioScreenState extends ConsumerState<ReplyStudioScreen> {
                 Text(
                   'Select Tone',
                   style: TextStyle(
-                    color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                    color: isDark
+                        ? AppColors.textSecondaryDark
+                        : AppColors.textSecondaryLight,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
@@ -343,7 +372,9 @@ class _ReplyStudioScreenState extends ConsumerState<ReplyStudioScreen> {
                 Text(
                   'Changes voice & banter',
                   style: TextStyle(
-                    color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                    color: isDark
+                        ? AppColors.textMutedDark
+                        : AppColors.textMutedLight,
                     fontSize: 11,
                   ),
                 ),
@@ -367,7 +398,9 @@ class _ReplyStudioScreenState extends ConsumerState<ReplyStudioScreen> {
                       Text(
                         'Language',
                         style: TextStyle(
-                          color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                          color: isDark
+                              ? AppColors.textSecondaryDark
+                              : AppColors.textSecondaryLight,
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
@@ -376,7 +409,8 @@ class _ReplyStudioScreenState extends ConsumerState<ReplyStudioScreen> {
                       LanguagePicker(
                         languages: _languages,
                         selectedLanguage: _selectedLanguage,
-                        onChanged: (lang) => setState(() => _selectedLanguage = lang),
+                        onChanged: (lang) =>
+                            setState(() => _selectedLanguage = lang),
                       ),
                     ],
                   ),
@@ -389,27 +423,39 @@ class _ReplyStudioScreenState extends ConsumerState<ReplyStudioScreen> {
                       Text(
                         'Length',
                         style: TextStyle(
-                          color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                          color: isDark
+                              ? AppColors.textSecondaryDark
+                              : AppColors.textSecondaryLight,
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.md, vertical: 2),
                         decoration: BoxDecoration(
-                          color: isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight,
+                          color: isDark
+                              ? AppColors.surfaceCardDark
+                              : AppColors.surfaceCardLight,
                           borderRadius: AppSpacing.roundedMd,
-                          border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+                          border: Border.all(
+                              color: isDark
+                                  ? AppColors.borderDark
+                                  : AppColors.borderLight),
                         ),
                         child: DropdownButtonHideUnderline(
                           child: DropdownButton<String>(
                             value: _selectedLength,
                             isExpanded: true,
-                            dropdownColor: isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceCardLight,
+                            dropdownColor: isDark
+                                ? AppColors.surfaceElevatedDark
+                                : AppColors.surfaceCardLight,
                             icon: Icon(
                               Icons.arrow_drop_down,
-                              color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                              color: isDark
+                                  ? AppColors.textSecondaryDark
+                                  : AppColors.textSecondaryLight,
                             ),
                             items: _lengths.map((len) {
                               return DropdownMenuItem<String>(
@@ -417,14 +463,18 @@ class _ReplyStudioScreenState extends ConsumerState<ReplyStudioScreen> {
                                 child: Text(
                                   len['label']!,
                                   style: TextStyle(
-                                    color: isDark ? Colors.white : AppColors.textPrimaryLight,
+                                    color: isDark
+                                        ? Colors.white
+                                        : AppColors.textPrimaryLight,
                                     fontSize: 14,
                                   ),
                                 ),
                               );
                             }).toList(),
                             onChanged: (val) {
-                              if (val != null) setState(() => _selectedLength = val);
+                              if (val != null) {
+                                setState(() => _selectedLength = val);
+                              }
                             },
                           ),
                         ),
@@ -473,22 +523,21 @@ class _ReplyStudioScreenState extends ConsumerState<ReplyStudioScreen> {
               ),
               const SizedBox(height: AppSpacing.md),
               ...genState.result!.suggestions.asMap().entries.map(
-                (entry) => StaggeredEntrance(
-                  key: ValueKey('rs_${entry.key}_${entry.value.hashCode}'),
-                  index: entry.key,
-                  child: ResultCard(
-                    content: entry.value,
-                    category: '$_selectedTone • $_selectedLanguage',
-                    isFavorite: _favoritedTexts.contains(entry.value),
-                    onFavoriteToggle: () => _toggleFavorite(entry.value),
+                    (entry) => StaggeredEntrance(
+                      key: ValueKey('rs_${entry.key}_${entry.value.hashCode}'),
+                      index: entry.key,
+                      child: ResultCard(
+                        content: entry.value,
+                        category: '$_selectedTone • $_selectedLanguage',
+                        isFavorite: _favoritedTexts.contains(entry.value),
+                        onFavoriteToggle: () => _toggleFavorite(entry.value),
+                      ),
+                    ),
                   ),
-                ),
-              ),
             ],
           ],
         ),
       ),
-      bottomNavigationBar: const AppBottomNav(currentIndex: 1),
     );
   }
 }

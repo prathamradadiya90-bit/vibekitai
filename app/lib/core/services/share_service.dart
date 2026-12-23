@@ -20,7 +20,8 @@ class ShareService {
   }
 
   /// Appends viral referral footer to shared text.
-  static String formatShareText(String text, {String? installationId, String? referralCode}) {
+  static String formatShareText(String text,
+      {String? installationId, String? referralCode}) {
     final code = referralCode ?? installationId;
     final link = buildReferralLink(code);
     return '$text\n\nMade with ${AppConfig.appName} — Get it on Google Play: $link';
@@ -42,8 +43,11 @@ class ShareService {
   }
 
   /// Triggers Android's native share sheet with text and optional referral footer.
-  static Future<void> shareText(String text, {String? subject, String? installationId}) async {
-    final body = installationId != null ? formatShareText(text, installationId: installationId) : text;
+  static Future<void> shareText(String text,
+      {String? subject, String? installationId}) async {
+    final body = installationId != null
+        ? formatShareText(text, installationId: installationId)
+        : text;
     await Share.share(
       body,
       subject: subject ?? 'Created with ${AppConfig.appName}',
@@ -59,21 +63,28 @@ class ShareService {
     Uint8List? imageBytes,
   }) async {
     final formattedCaption = text != null
-        ? (installationId != null ? formatShareText(text, installationId: installationId) : text)
+        ? (installationId != null
+            ? formatShareText(text, installationId: installationId)
+            : text)
         : (installationId != null
             ? 'Created with ${AppConfig.appName}: ${buildReferralLink(installationId)}'
             : 'Created with ${AppConfig.appName}');
 
     if (kIsWeb) {
       Uint8List? effectiveBytes = imageBytes;
-      if (effectiveBytes == null && filePath.startsWith('data:image/png;base64,')) {
+      if (effectiveBytes == null &&
+          filePath.startsWith('data:image/png;base64,')) {
         try {
-          effectiveBytes = base64Decode(filePath.substring('data:image/png;base64,'.length));
+          effectiveBytes =
+              base64Decode(filePath.substring('data:image/png;base64,'.length));
         } catch (_) {}
       }
       if (effectiveBytes != null) {
         await Share.shareXFiles(
-          [XFile.fromData(effectiveBytes, mimeType: 'image/png', name: 'replyvibe_card.png')],
+          [
+            XFile.fromData(effectiveBytes,
+                mimeType: 'image/png', name: 'replyvibe_card.png')
+          ],
           text: formattedCaption,
         );
       } else {

@@ -3,7 +3,7 @@ import '../constants/app_colors.dart';
 import '../constants/app_durations.dart';
 import '../constants/app_spacing.dart';
 
-/// Reusable shimmer placeholder container for smooth loading states.
+/// Subtle editorial shimmer placeholder for loading states.
 class LoadingShimmer extends StatefulWidget {
   final double height;
   final double? width;
@@ -46,9 +46,8 @@ class _LoadingShimmerState extends State<LoadingShimmer>
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final baseColor = isDark ? AppColors.surfaceCardDark : const Color(0xFFEFE8DE);
-    final highlightColor = isDark ? AppColors.surfaceElevatedDark : const Color(0xFFE7DACA);
+    final baseColor = context.surfaceCard;
+    final highlightColor = context.surfaceElevated;
 
     return AnimatedBuilder(
       animation: _animation,
@@ -61,11 +60,7 @@ class _LoadingShimmerState extends State<LoadingShimmer>
             gradient: LinearGradient(
               begin: Alignment(_animation.value - 1, 0),
               end: Alignment(_animation.value, 0),
-              colors: [
-                baseColor,
-                highlightColor,
-                baseColor,
-              ],
+              colors: [baseColor, highlightColor, baseColor],
             ),
           ),
         );
@@ -74,52 +69,38 @@ class _LoadingShimmerState extends State<LoadingShimmer>
   }
 }
 
-/// Multi-line skeleton mimicking a generated result or history card anatomy.
+/// Multi-line skeleton mimicking an editorial result card.
 class ResultCardSkeleton extends StatelessWidget {
   const ResultCardSkeleton({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDark ? AppColors.borderDark : AppColors.borderLight,
-        ),
+        color: context.surfaceBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: context.borderCol),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           LoadingShimmer(
-            height: 18,
-            width: 84,
-            borderRadius: BorderRadius.circular(8),
+            height: 12,
+            width: 72,
+            borderRadius: BorderRadius.circular(4),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           LoadingShimmer(
             height: 14,
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(5),
           ),
           const SizedBox(height: 8),
           LoadingShimmer(
             height: 14,
-            width: 220,
-            borderRadius: BorderRadius.circular(6),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              LoadingShimmer(height: 22, width: 54, borderRadius: BorderRadius.circular(10)),
-              const SizedBox(width: 8),
-              LoadingShimmer(height: 22, width: 54, borderRadius: BorderRadius.circular(10)),
-              const SizedBox(width: 8),
-              LoadingShimmer(height: 22, width: 72, borderRadius: BorderRadius.circular(10)),
-            ],
+            width: 240,
+            borderRadius: BorderRadius.circular(5),
           ),
         ],
       ),

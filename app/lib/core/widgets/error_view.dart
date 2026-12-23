@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_colors.dart';
-import '../constants/app_spacing.dart';
-import 'motion_widgets.dart';
 
-/// Reusable inline or banner error view with optional retry action.
+/// Calm editorial inline error panel with optional retry action.
 class ErrorView extends StatelessWidget {
   final String message;
   final VoidCallback? onRetry;
@@ -16,58 +15,47 @@ class ErrorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textCol = isDark ? Colors.white : AppColors.textPrimaryLight;
-
-    return StaggeredEntrance(
-      index: 0,
-      offsetY: 8,
-      child: Container(
-        width: double.infinity,
-        padding: AppSpacing.paddingMd,
-        decoration: BoxDecoration(
-          color: AppColors.error.withAlpha(25),
-          border: Border.all(color: AppColors.error.withAlpha(80)),
-          borderRadius: AppSpacing.roundedMd,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Icon(Icons.error_outline, color: AppColors.error, size: 22),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    message,
-                    style: TextStyle(
-                      color: textCol,
-                      fontSize: 14,
-                      height: 1.4,
-                    ),
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.errorContainer,
+        border: Border.all(
+            color: Theme.of(context).colorScheme.error.withValues(alpha: 0.35)),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.error_outline_rounded,
+            color: Theme.of(context).colorScheme.onErrorContainer,
+            size: 18,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  message,
+                  style: GoogleFonts.inter(
+                    color: context.textPrimary,
+                    fontSize: 13.5,
+                    height: 1.45,
                   ),
-                  if (onRetry != null) ...[
-                    const SizedBox(height: AppSpacing.xs),
-                    TactileScale(
-                      child: GestureDetector(
-                        onTap: onRetry,
-                        child: Text(
-                          'Tap to retry',
-                          style: TextStyle(
-                            color: isDark ? AppColors.accentWarm : AppColors.primary,
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                ),
+                if (onRetry != null) ...[
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                      onPressed: onRetry,
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text('Try again')),
                 ],
-              ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

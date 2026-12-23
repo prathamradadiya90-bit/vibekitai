@@ -21,14 +21,18 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Product Upgrade & Integrity Regression Suite', () {
-    test('OfflineFallback on 500 error marks isOfflineFallback=true and charges zero credits', () async {
+    test(
+        'OfflineFallback on 500 error marks isOfflineFallback=true and charges zero credits',
+        () async {
       SharedPreferences.setMockInitialValues({
         'cached_credits': 3,
         'cached_is_pro': false,
       });
       final prefs = await PreferencesService.create();
-      final mockHttp = MockClient((_) async => http.Response('{"error":"upstream"}', 500));
-      final client = ApiClient(client: mockHttp, prefs: prefs, baseUrl: 'https://example.test');
+      final mockHttp =
+          MockClient((_) async => http.Response('{"error":"upstream"}', 500));
+      final client = ApiClient(
+          client: mockHttp, prefs: prefs, baseUrl: 'https://example.test');
 
       final res = await client.generateReply(
         const ReplyRequest(message: 'hey', tone: 'Funny', language: 'English'),
@@ -39,7 +43,9 @@ void main() {
       expect(prefs.getCachedCredits(), equals(3));
     });
 
-    test('getReferralStats caches public referral code and throws cleanly on network error', () async {
+    test(
+        'getReferralStats caches public referral code and throws cleanly on network error',
+        () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await PreferencesService.create();
 
@@ -53,17 +59,20 @@ void main() {
             }),
             200,
           ));
-      final okClient = ApiClient(client: okHttp, prefs: prefs, baseUrl: 'https://example.test');
+      final okClient = ApiClient(
+          client: okHttp, prefs: prefs, baseUrl: 'https://example.test');
       final stats = await okClient.getReferralStats();
       expect(stats['referral_code'], equals('RV_CREATOR_42'));
       expect(prefs.getReferralCode(), equals('RV_CREATOR_42'));
 
       final failHttp = MockClient((_) async => throw Exception('network_down'));
-      final failClient = ApiClient(client: failHttp, prefs: prefs, baseUrl: 'https://example.test');
+      final failClient = ApiClient(
+          client: failHttp, prefs: prefs, baseUrl: 'https://example.test');
       await expectLater(failClient.getReferralStats(), throwsException);
     });
 
-    test('ThemeModeNotifier preserves system theme selection across restarts', () async {
+    test('ThemeModeNotifier preserves system theme selection across restarts',
+        () async {
       SharedPreferences.setMockInitialValues({'theme_mode': 'system'});
       final prefs = await PreferencesService.create();
       final notifier = ThemeModeNotifier(prefs);
@@ -75,7 +84,9 @@ void main() {
       expect(prefs.getThemeMode(), equals('system'));
     });
 
-    test('LocalDatabase search matches category metadata as well as title and content', () async {
+    test(
+        'LocalDatabase search matches category metadata as well as title and content',
+        () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await PreferencesService.create();
       final db = LocalDatabase(prefs: prefs);
@@ -95,8 +106,11 @@ void main() {
       expect(matches.first.id, equals('hist_cat_1'));
     });
 
-    testWidgets('PaywallScreen renders Weekly Pass alongside Annual/Lifetime/Monthly and removes fake testimonials', (tester) async {
-      SharedPreferences.setMockInitialValues({'cached_credits': 3, 'cached_is_pro': false});
+    testWidgets(
+        'PaywallScreen renders Weekly Pass alongside Annual/Lifetime/Monthly and removes fake testimonials',
+        (tester) async {
+      SharedPreferences.setMockInitialValues(
+          {'cached_credits': 3, 'cached_is_pro': false});
       final prefs = await PreferencesService.create();
 
       await tester.pumpWidget(
@@ -117,11 +131,14 @@ void main() {
       expect(find.text('What Creators Say'), findsNothing);
     });
 
-    testWidgets('ReferralModal shows explicit error state with Retry button when stats request fails', (tester) async {
+    testWidgets(
+        'ReferralModal shows explicit error state with Retry button when stats request fails',
+        (tester) async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await PreferencesService.create();
       final failHttp = MockClient((_) async => throw Exception('offline'));
-      final client = ApiClient(client: failHttp, prefs: prefs, baseUrl: 'https://example.test');
+      final client = ApiClient(
+          client: failHttp, prefs: prefs, baseUrl: 'https://example.test');
 
       await tester.pumpWidget(
         ProviderScope(
@@ -139,7 +156,9 @@ void main() {
       expect(find.text('Retry'), findsOneWidget);
     });
 
-    testWidgets('StudioScreen renders Reply Length, Relationship Context, Platform filters, and Save Preset', (tester) async {
+    testWidgets(
+        'StudioScreen renders Reply Length, Relationship Context, Platform filters, and Save Preset',
+        (tester) async {
       SharedPreferences.setMockInitialValues({
         'cached_credits': 3,
         'cached_is_pro': false,
@@ -160,12 +179,19 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Reply Length'), findsOneWidget);
-      expect(find.text('Relationship Context (Optional)'), findsOneWidget);
-      expect(find.text('Save Preset'), findsOneWidget);
+      await tester.ensureVisible(find.text('Writing options'));
+      await tester.tap(find.text('Writing options'));
+      await tester.pumpAndSettle();
+      expect(find.text('Medium'), findsOneWidget);
+      expect(find.text('Context'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, 'Hey, what time works?');
+      await tester.pumpAndSettle();
+      expect(find.text('Save prompt'), findsOneWidget);
     });
 
-    testWidgets('OnboardingScreen Slide 3 persists selected AI language into languageProvider', (tester) async {
+    testWidgets(
+        'OnboardingScreen Slide 3 persists selected AI language into languageProvider',
+        (tester) async {
       SharedPreferences.setMockInitialValues({'onboarding_done': false});
       final prefs = await PreferencesService.create();
 
@@ -177,12 +203,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      for (int i = 0; i < 3; i++) {
+      for (int i = 0; i < 2; i++) {
         await tester.tap(find.text('Continue'));
         await tester.pumpAndSettle();
       }
 
-      expect(find.text('Choose Your AI Language'), findsOneWidget);
+      expect(find.text('Write in your natural voice.'), findsOneWidget);
       await tester.ensureVisible(find.text('Hindi'));
       await tester.tap(find.text('Hindi'));
       await tester.pumpAndSettle();
@@ -190,4 +216,3 @@ void main() {
     });
   });
 }
-

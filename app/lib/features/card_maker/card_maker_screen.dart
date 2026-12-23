@@ -1,3 +1,4 @@
+import '../../core/widgets/workspace_title.dart';
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
@@ -51,7 +52,8 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
   double _fontSize = 20.0;
   bool _isExporting = false;
   bool _isSavingFavorite = false;
-  int _activeEditorTab = 0; // 0: Content, 1: Style & Templates, 2: Typography & Ratio
+  int _activeEditorTab =
+      0; // 0: Content, 1: Style & Templates, 2: Typography & Ratio
 
   final List<Map<String, dynamic>> _aspectRatios = [
     {
@@ -103,7 +105,8 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
     },
     {
       'category': 'Meme',
-      'quote': 'I’m not arguing, I’m just passionately explaining why I’m right.',
+      'quote':
+          'I’m not arguing, I’m just passionately explaining why I’m right.',
       'author': 'savage_quotes',
     },
     {
@@ -158,7 +161,9 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
   ) {
     if (!template.isProOnly || isPro) return true;
     if (template.id == 'aura_glow' && streak.isMilestoneClaimed(7)) return true;
-    if (template.id == 'cyberpunk_neon' && streak.isMilestoneClaimed(14)) return true;
+    if (template.id == 'cyberpunk_neon' && streak.isMilestoneClaimed(14)) {
+      return true;
+    }
     return false;
   }
 
@@ -182,7 +187,8 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
       _authorController.text = prompt['author']!;
       _selectedTemplate = template;
       _selectedStyle = style;
-      _textAlign = style == CardStyle.socialPost ? TextAlign.left : TextAlign.center;
+      _textAlign =
+          style == CardStyle.socialPost ? TextAlign.left : TextAlign.center;
     });
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -280,7 +286,9 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
 
         await prefs.incrementCardsExported();
         if (mounted) {
-          await ref.read(achievementServiceProvider).checkAndUnlockAchievements(context: context);
+          await ref
+              .read(achievementServiceProvider)
+              .checkAndUnlockAchievements(context: context);
         }
 
         ref.read(adMobServiceProvider).showInterstitialAd();
@@ -374,11 +382,12 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
     final showWatermark = !quota.isPro;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Scaffold(
+    return AppNavigationScaffold(
+      currentIndex: 2,
       backgroundColor: context.scaffoldBg,
       appBar: AppBar(
-        title: const Text('Meme & Card Studio'),
-        centerTitle: true,
+        title: const WorkspaceTitle('Meme & Card Studio', Icons.style_rounded),
+        titleSpacing: 10,
         actions: [
           IconButton(
             icon: const Icon(Icons.shuffle_rounded),
@@ -398,91 +407,106 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
         ],
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // 1. Live Interactive Canvas Area (Ambient Darkroom Stage + Morph)
-              AnimatedContainer(
-                duration: AppDurations.normal,
-                curve: AppCurves.espressoPour,
-                constraints: const BoxConstraints(maxHeight: 340),
-                margin: const EdgeInsets.only(bottom: 12),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: Alignment.center,
-                    radius: 0.95,
-                    colors: [
-                      _selectedTemplate.accentColor.withValues(alpha: isDark ? 0.16 : 0.11),
-                      isDark
-                          ? AppColors.surfaceElevatedDark.withValues(alpha: 0.35)
-                          : const Color(0xFFF3EDE2),
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: isDark ? AppColors.borderDark : AppColors.borderLight,
-                    width: 1.2,
+        bottom: false,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= 740;
+            final preview = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Text(
+                    'Live preview',
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
-                child: Center(
-                  child: CardCanvas(
-                    repaintKey: _repaintKey,
-                    text: _textController.text,
-                    author: _authorController.text,
-                    template: _selectedTemplate,
-                    aspectRatio: _aspectRatio,
-                    textAlign: _textAlign,
-                    fontSize: _fontSize,
-                    showWatermark: showWatermark,
-                    style: _selectedStyle,
-                    fontFamily: _selectedFont,
+                Container(
+                  constraints: const BoxConstraints(maxHeight: 360),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: context.neutralPill.withValues(alpha: 0.7),
+                    borderRadius: BorderRadius.circular(32),
+                    border: Border.all(
+                      color: context.borderCol,
+                      width: 1,
+                    ),
+                  ),
+                  child: Center(
+                    child: CardCanvas(
+                      repaintKey: _repaintKey,
+                      text: _textController.text,
+                      author: _authorController.text,
+                      template: _selectedTemplate,
+                      aspectRatio: _aspectRatio,
+                      textAlign: _textAlign,
+                      fontSize: _fontSize,
+                      showWatermark: showWatermark,
+                      style: _selectedStyle,
+                      fontFamily: _selectedFont,
+                    ),
                   ),
                 ),
-              ),
-
-              // 2. Editor Gliding Segmented Tab Bar
-              SlidingSegmentedPill<int>(
-                items: const [0, 1, 2],
-                selectedItem: _activeEditorTab,
-                labelBuilder: (idx) => switch (idx) {
-                  0 => 'Content',
-                  1 => 'Style',
-                  _ => 'Layout',
-                },
-                iconBuilder: (idx) => switch (idx) {
-                  0 => Icons.edit_note_rounded,
-                  1 => Icons.palette_outlined,
-                  _ => Icons.tune_rounded,
-                },
-                onSelected: (idx) => setState(() => _activeEditorTab = idx),
-              ),
-              const SizedBox(height: 12),
-
-              // 3. Tab Contents
-              AnimatedSwitcher(
-                duration: AppDurations.fast,
-                switchInCurve: AppCurves.espressoPour,
-                child: KeyedSubtree(
-                  key: ValueKey<int>(_activeEditorTab),
-                  child: _buildActiveTabContent(isDark, quota.isPro, streak),
+              ],
+            );
+            final editor = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SlidingSegmentedPill<int>(
+                  items: const [0, 1, 2],
+                  selectedItem: _activeEditorTab,
+                  labelBuilder: (idx) => switch (idx) {
+                    0 => 'Content',
+                    1 => 'Style',
+                    _ => 'Layout',
+                  },
+                  iconBuilder: (idx) => switch (idx) {
+                    0 => Icons.edit_note_rounded,
+                    1 => Icons.palette_outlined,
+                    _ => Icons.tune_rounded,
+                  },
+                  onSelected: (idx) => setState(() => _activeEditorTab = idx),
                 ),
-              ),
+                const SizedBox(height: 12),
 
-              const SizedBox(height: 16),
+                // 3. Tab Contents
+                AnimatedSwitcher(
+                  duration: AppDurations.fast,
+                  switchInCurve: AppCurves.espressoPour,
+                  child: KeyedSubtree(
+                    key: ValueKey<int>(_activeEditorTab),
+                    child: _buildActiveTabContent(isDark, quota.isPro, streak),
+                  ),
+                ),
 
-              // 4. Modern Primary Action Bar
-              _buildBottomActionBar(isDark),
+                const SizedBox(height: 16),
+                _buildBottomActionBar(isDark),
+              ],
+            );
 
-              const SizedBox(height: 12),
-            ],
-          ),
+            return SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+              child: wide
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: preview),
+                        const SizedBox(width: 20),
+                        Expanded(child: editor),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        preview,
+                        const SizedBox(height: 16),
+                        editor,
+                      ],
+                    ),
+            );
+          },
         ),
       ),
-      bottomNavigationBar: const AppBottomNav(currentIndex: 2),
     );
   }
 
@@ -503,38 +527,18 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Quick Viral Inspiration Chips
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
           children: [
-            Text(
+            const Text(
               'Instant Inspiration',
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-                color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-              ),
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
             ),
-            InkWell(
-              onTap: _shuffleInspiration,
-              borderRadius: BorderRadius.circular(12),
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                child: Row(
-                  children: [
-                    Icon(Icons.refresh_rounded, size: 13, color: AppColors.accent),
-                    SizedBox(width: 3),
-                    Text(
-                      'More ideas',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.accent,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            TextButton.icon(
+              onPressed: _shuffleInspiration,
+              icon: const Icon(Icons.refresh_rounded, size: 15),
+              label: const Text('More ideas'),
             ),
           ],
         ),
@@ -556,12 +560,17 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                   },
                   borderRadius: BorderRadius.circular(16),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                     decoration: BoxDecoration(
-                      color: isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceCardLight,
+                      color: isDark
+                          ? AppColors.surfaceElevatedDark
+                          : AppColors.surfaceCardLight,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                        color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                        color: isDark
+                            ? AppColors.borderDark
+                            : AppColors.borderLight,
                       ),
                     ),
                     child: Row(
@@ -583,7 +592,9 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w500,
-                            color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                            color: isDark
+                                ? AppColors.textSecondaryDark
+                                : AppColors.textSecondaryLight,
                           ),
                         ),
                       ],
@@ -603,7 +614,8 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
           maxLength: 300,
           style: TextStyle(
             fontSize: 14,
-            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+            color:
+                isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
           ),
           decoration: InputDecoration(
             hintText: 'Enter your quote, funny text, tweet or meme...',
@@ -637,7 +649,8 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
           maxLength: 40,
           style: TextStyle(
             fontSize: 13,
-            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+            color:
+                isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
           ),
           decoration: const InputDecoration(
             hintText: 'Author, handle, or meme setup (e.g. @username)',
@@ -661,7 +674,8 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
           style: TextStyle(
             fontWeight: FontWeight.w700,
             fontSize: 13,
-            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+            color:
+                isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
           ),
         ),
         const SizedBox(height: 8),
@@ -690,12 +704,16 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                       decoration: BoxDecoration(
                         color: isSelected
                             ? AppColors.primary
-                            : (isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight),
+                            : (isDark
+                                ? AppColors.surfaceCardDark
+                                : AppColors.surfaceCardLight),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: isSelected
                               ? AppColors.primary
-                              : (isDark ? AppColors.borderDark : AppColors.borderLight),
+                              : (isDark
+                                  ? AppColors.borderDark
+                                  : AppColors.borderLight),
                         ),
                       ),
                       child: Column(
@@ -704,15 +722,25 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                           Icon(
                             style.icon,
                             size: 18,
-                            color: isSelected ? Colors.white : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                            color: isSelected
+                                ? Colors.white
+                                : (isDark
+                                    ? AppColors.textSecondaryDark
+                                    : AppColors.textSecondaryLight),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             style.label,
                             style: TextStyle(
                               fontSize: 11,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                              color: isSelected ? Colors.white : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                              fontWeight: isSelected
+                                  ? FontWeight.bold
+                                  : FontWeight.w500,
+                              color: isSelected
+                                  ? Colors.white
+                                  : (isDark
+                                      ? AppColors.textSecondaryDark
+                                      : AppColors.textSecondaryLight),
                             ),
                           ),
                         ],
@@ -726,29 +754,19 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
         ),
         const SizedBox(height: 18),
 
-        // 2. Templates Carousel
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Wrap(
+          spacing: 10,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Text(
+            const Text(
               'Aesthetic Palettes',
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-                color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-              ),
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
             ),
             if (!isPro)
-              const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.workspace_premium_rounded, size: 13, color: AppColors.accent),
-                  SizedBox(width: 4),
-                  Text(
-                    'Pro unlocked templates',
-                    style: TextStyle(fontSize: 11, color: AppColors.accent, fontWeight: FontWeight.w600),
-                  ),
-                ],
+              Text(
+                'Pro unlocks more templates',
+                style: Theme.of(context).textTheme.bodySmall,
               ),
           ],
         ),
@@ -783,7 +801,9 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                       gradient: t.backgroundGradient,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                        color: isSelected ? AppColors.accent : Colors.white.withValues(alpha: 0.15),
+                        color: isSelected
+                            ? AppColors.accent
+                            : Colors.white.withValues(alpha: 0.15),
                         width: isSelected ? 2.8 : 1,
                       ),
                       boxShadow: isSelected
@@ -796,41 +816,42 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                             ]
                           : null,
                     ),
-                  child: Stack(
-                    children: [
-                      Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: Text(
-                            t.name,
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: t.textColor,
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
+                    child: Stack(
+                      children: [
+                        Center(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Text(
+                              t.name,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: t.textColor,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      if (!isUnlocked)
-                        Positioned(
-                          top: 6,
-                          right: 6,
-                          child: Container(
-                            padding: const EdgeInsets.all(3),
-                            decoration: const BoxDecoration(
-                              color: Colors.black87,
-                              shape: BoxShape.circle,
+                        if (!isUnlocked)
+                          Positioned(
+                            top: 6,
+                            right: 6,
+                            child: Container(
+                              padding: const EdgeInsets.all(3),
+                              decoration: const BoxDecoration(
+                                color: Colors.black87,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.lock,
+                                  size: 10, color: Colors.amber),
                             ),
-                            child: const Icon(Icons.lock, size: 10, color: Colors.amber),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
               );
             },
           ),
@@ -851,10 +872,10 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
     return switch (font) {
       CardFontFamily.modernSans =>
         GoogleFonts.outfit(fontSize: 11, fontWeight: weight, color: color),
-      CardFontFamily.editorialSerif =>
-        GoogleFonts.playfairDisplay(fontSize: 11, fontWeight: weight, color: color),
-      CardFontFamily.boldImpact =>
-        GoogleFonts.anton(fontSize: 11, fontWeight: weight, color: color, letterSpacing: 0.4),
+      CardFontFamily.editorialSerif => GoogleFonts.playfairDisplay(
+          fontSize: 11, fontWeight: weight, color: color),
+      CardFontFamily.boldImpact => GoogleFonts.anton(
+          fontSize: 11, fontWeight: weight, color: color, letterSpacing: 0.4),
       CardFontFamily.techMono =>
         GoogleFonts.spaceMono(fontSize: 10.5, fontWeight: weight, color: color),
     };
@@ -871,7 +892,8 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
           style: TextStyle(
             fontWeight: FontWeight.w700,
             fontSize: 13,
-            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+            color:
+                isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
           ),
         ),
         const SizedBox(height: 8),
@@ -895,12 +917,16 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                       decoration: BoxDecoration(
                         color: isSelected
                             ? AppColors.primary
-                            : (isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight),
+                            : (isDark
+                                ? AppColors.surfaceCardDark
+                                : AppColors.surfaceCardLight),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: isSelected
                               ? AppColors.primary
-                              : (isDark ? AppColors.borderDark : AppColors.borderLight),
+                              : (isDark
+                                  ? AppColors.borderDark
+                                  : AppColors.borderLight),
                         ),
                       ),
                       child: Center(
@@ -930,17 +956,22 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                     style: TextStyle(
                       fontWeight: FontWeight.w700,
                       fontSize: 13,
-                      color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                      color: isDark
+                          ? AppColors.textPrimaryDark
+                          : AppColors.textPrimaryLight,
                     ),
                   ),
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      _buildAlignButton(TextAlign.left, Icons.format_align_left_rounded, isDark),
+                      _buildAlignButton(TextAlign.left,
+                          Icons.format_align_left_rounded, isDark),
                       const SizedBox(width: 4),
-                      _buildAlignButton(TextAlign.center, Icons.format_align_center_rounded, isDark),
+                      _buildAlignButton(TextAlign.center,
+                          Icons.format_align_center_rounded, isDark),
                       const SizedBox(width: 4),
-                      _buildAlignButton(TextAlign.right, Icons.format_align_right_rounded, isDark),
+                      _buildAlignButton(TextAlign.right,
+                          Icons.format_align_right_rounded, isDark),
                     ],
                   ),
                 ],
@@ -959,7 +990,9 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                         style: TextStyle(
                           fontWeight: FontWeight.w700,
                           fontSize: 13,
-                          color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                          color: isDark
+                              ? AppColors.textPrimaryDark
+                              : AppColors.textPrimaryLight,
                         ),
                       ),
                       Text(
@@ -978,7 +1011,8 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                     min: 14.0,
                     max: 34.0,
                     divisions: 10,
-                    activeColor: isDark ? AppColors.accentWarm : AppColors.primary,
+                    activeColor:
+                        isDark ? AppColors.accentWarm : AppColors.primary,
                     onChanged: (val) => setState(() => _fontSize = val),
                   ),
                 ],
@@ -994,7 +1028,8 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
           style: TextStyle(
             fontWeight: FontWeight.w700,
             fontSize: 13,
-            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+            color:
+                isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
           ),
         ),
         const SizedBox(height: 8),
@@ -1002,17 +1037,18 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
           children: _aspectRatios.map((ar) {
             final ratio = ar['ratio'] as double;
             final isSelected = _aspectRatio == ratio;
-            final selectedAccent = isDark ? AppColors.accentWarm : AppColors.primary;
+            final selectedAccent =
+                isDark ? AppColors.accentWarm : AppColors.primary;
             final frameColor = isSelected
                 ? selectedAccent
-                : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight);
+                : (isDark
+                    ? AppColors.textSecondaryDark
+                    : AppColors.textSecondaryLight);
             final Size boxSize = ratio == 1.0
                 ? const Size(15, 15)
                 : (ratio < 0.7
                     ? const Size(10, 17)
-                    : (ratio < 1.0
-                        ? const Size(13, 16)
-                        : const Size(18, 11)));
+                    : (ratio < 1.0 ? const Size(13, 16) : const Size(18, 11)));
 
             return Expanded(
               child: Padding(
@@ -1027,13 +1063,17 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                       side: BorderSide(
                         color: isSelected
                             ? selectedAccent
-                            : (isDark ? AppColors.borderDark : AppColors.borderLight),
+                            : (isDark
+                                ? AppColors.borderDark
+                                : AppColors.borderLight),
                         width: isSelected ? 1.5 : 1,
                       ),
-                      backgroundColor:
-                          isSelected ? selectedAccent.withValues(alpha: 0.14) : null,
+                      backgroundColor: isSelected
+                          ? selectedAccent.withValues(alpha: 0.14)
+                          : null,
                       padding: const EdgeInsets.symmetric(vertical: 8),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -1063,7 +1103,9 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                           ar['name'] as String,
                           style: TextStyle(
                             fontSize: 11,
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                            fontWeight: isSelected
+                                ? FontWeight.bold
+                                : FontWeight.normal,
                             fontFeatures: AppTypography.tabularFigures,
                             color: isSelected ? selectedAccent : null,
                           ),
@@ -1082,9 +1124,11 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
           margin: const EdgeInsets.only(top: 14, bottom: 8),
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight,
+            color:
+                isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+            border: Border.all(
+                color: isDark ? AppColors.borderDark : AppColors.borderLight),
           ),
           child: Row(
             children: [
@@ -1101,7 +1145,9 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                       : 'Free exports include subtle watermark. Upgrade to Pro for watermark-free cards.',
                   style: TextStyle(
                     fontSize: 11,
-                    color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                    color: isDark
+                        ? AppColors.textSecondaryDark
+                        : AppColors.textSecondaryLight,
                   ),
                 ),
               ),
@@ -1126,16 +1172,26 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
           curve: AppCurves.espressoPour,
           padding: const EdgeInsets.all(7),
           decoration: BoxDecoration(
-            color: isSelected ? AppColors.primary : (isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight),
+            color: isSelected
+                ? AppColors.primary
+                : (isDark
+                    ? AppColors.surfaceCardDark
+                    : AppColors.surfaceCardLight),
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-              color: isSelected ? AppColors.primary : (isDark ? AppColors.borderDark : AppColors.borderLight),
+              color: isSelected
+                  ? AppColors.primary
+                  : (isDark ? AppColors.borderDark : AppColors.borderLight),
             ),
           ),
           child: Icon(
             icon,
             size: 16,
-            color: isSelected ? Colors.white : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+            color: isSelected
+                ? Colors.white
+                : (isDark
+                    ? AppColors.textSecondaryDark
+                    : AppColors.textSecondaryLight),
           ),
         ),
       ),
@@ -1147,12 +1203,15 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
     return Row(
       children: [
         OutlinedButton.icon(
-          onPressed: (_isSavingFavorite || _isExporting) ? null : _saveToFavorites,
+          onPressed:
+              (_isSavingFavorite || _isExporting) ? null : _saveToFavorites,
           style: OutlinedButton.styleFrom(
             minimumSize: const Size(0, 48),
             padding: const EdgeInsets.symmetric(horizontal: 14),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            side: BorderSide(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            side: BorderSide(
+                color: isDark ? AppColors.borderDark : AppColors.borderLight),
           ),
           icon: _isSavingFavorite
               ? const SizedBox(
@@ -1161,32 +1220,32 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Icons.save_alt_rounded, size: 18),
-          label: const Text('Save', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+          label: const Text('Save'),
         ),
         const SizedBox(width: 10),
         Expanded(
           child: TactileScale(
             enabled: !_isExporting,
             child: SizedBox(
-              height: 48,
               child: ElevatedButton.icon(
                 onPressed: _isExporting ? null : _exportAndShare,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  elevation: 2,
+                  minimumSize: const Size(0, 48),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                 ),
                 icon: _isExporting
                     ? const SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.share_rounded, size: 18),
                 label: Text(
-                  _isExporting ? 'Exporting High-Res...' : 'Export & Share Card',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  _isExporting
+                      ? 'Exporting High-Res...'
+                      : 'Export & Share Card',
+                  textAlign: TextAlign.center,
                 ),
               ),
             ),

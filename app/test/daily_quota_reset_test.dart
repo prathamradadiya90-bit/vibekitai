@@ -8,7 +8,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Daily Free Credit Auto-Reset & Quota Verification', () {
-    test('Credits properly decrement and automatically reset when calendar day changes', () async {
+    test(
+        'Credits properly decrement and automatically reset when calendar day changes',
+        () async {
       SharedPreferences.setMockInitialValues({
         'cached_credits': 3,
         'cached_is_pro': false,
@@ -50,7 +52,8 @@ void main() {
       // (today in real time is >= 2026-11-20, so setting last reset to a past date '2026-01-01' guarantees reset)
       await prefs.setLastCreditResetDate('2026-01-01');
 
-      final didReset = prefs.checkAndPerformDailyLocalReset(defaultDailyCredits: 3);
+      final didReset =
+          prefs.checkAndPerformDailyLocalReset(defaultDailyCredits: 3);
       expect(didReset, isTrue);
 
       // Free credits must be 3 again!
@@ -63,7 +66,8 @@ void main() {
       expect(notifier.state.canGenerate, isTrue);
     });
 
-    test('syncCredits properly decrements credit count on generation', () async {
+    test('syncCredits properly decrements credit count on generation',
+        () async {
       SharedPreferences.setMockInitialValues({
         'cached_credits': 3,
         'cached_is_pro': false,
@@ -98,7 +102,8 @@ void main() {
       });
 
       final prefs = await PreferencesService.create();
-      final didReset = prefs.checkAndPerformDailyLocalReset(defaultDailyCredits: 3);
+      final didReset =
+          prefs.checkAndPerformDailyLocalReset(defaultDailyCredits: 3);
 
       expect(didReset, isTrue);
       expect(prefs.getCachedCredits(), equals(5));

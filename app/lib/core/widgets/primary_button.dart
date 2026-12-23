@@ -1,18 +1,11 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_durations.dart';
 import '../constants/app_spacing.dart';
 import 'motion_widgets.dart';
 
-/// Reusable primary CTA button with gradient styling, tactile press depth, and loading state.
+/// Signature full-pill primary button matching the Dribbble rounded aesthetic.
 class PrimaryButton extends StatelessWidget {
-  final String label;
-  final VoidCallback? onPressed;
-  final bool isLoading;
-  final IconData? icon;
-  final double? width;
-
   const PrimaryButton({
     super.key,
     required this.label,
@@ -22,74 +15,53 @@ class PrimaryButton extends StatelessWidget {
     this.width,
   });
 
+  final String label;
+  final VoidCallback? onPressed;
+  final bool isLoading;
+  final IconData? icon;
+  final double? width;
+
   @override
   Widget build(BuildContext context) {
-    final isEnabled = onPressed != null && !isLoading;
-
     return TactileScale(
-      enabled: isEnabled,
+      enabled: onPressed != null && !isLoading,
       child: SizedBox(
         width: width ?? double.infinity,
-        height: 52,
-        child: AnimatedContainer(
-          duration: AppDurations.fast,
-          curve: AppCurves.espressoPour,
-          decoration: BoxDecoration(
-            gradient: isEnabled ? AppColors.primaryGradient : null,
-            color: isEnabled ? null : Colors.grey.withAlpha(50),
-            borderRadius: AppSpacing.roundedMd,
-            boxShadow: !kIsWeb && isEnabled
-                ? [
-                    BoxShadow(
-                      color: AppColors.primary.withAlpha(80),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ]
-                : null,
+        child: ElevatedButton(
+          onPressed: isLoading ? null : onPressed,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: context.activeInk,
+            foregroundColor: context.activeOnInk,
+            minimumSize: const Size(0, 52),
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+            shape: const StadiumBorder(),
           ),
-          child: ElevatedButton(
-            onPressed: isLoading ? null : onPressed,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.transparent,
-              foregroundColor: Colors.white,
-              shadowColor: Colors.transparent,
-              shape: const RoundedRectangleBorder(
-                borderRadius: AppSpacing.roundedMd,
-              ),
-            ),
-            child: AnimatedSwitcher(
-              duration: AppDurations.fast,
-              child: isLoading
-                  ? const SizedBox(
-                      key: ValueKey('loading'),
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                      ),
-                    )
-                  : Row(
-                      key: ValueKey('label_$label'),
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (icon != null) ...[
-                          Icon(icon, size: 20),
-                          const SizedBox(width: AppSpacing.sm),
-                        ],
-                        Text(
-                          label,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 0.3,
-                          ),
-                        ),
-                      ],
+          child: AnimatedSwitcher(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : AppDurations.fast,
+            child: isLoading
+                ? SizedBox(
+                    key: const ValueKey('loading'),
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: context.activeOnInk,
                     ),
-            ),
+                  )
+                : Row(
+                    key: ValueKey('label_$label'),
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(child: Text(label, textAlign: TextAlign.center)),
+                      if (icon != null) ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        Icon(icon, size: 17),
+                      ],
+                    ],
+                  ),
           ),
         ),
       ),

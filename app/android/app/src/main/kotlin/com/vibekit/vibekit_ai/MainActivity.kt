@@ -23,6 +23,19 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger,
+            "com.vibekit.vibekit_ai/keyboard").setMethodCallHandler { call, result ->
+            if (call.method == "openKeyboardSettings") {
+                try {
+                    startActivity(Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS))
+                    result.success(null)
+                } catch (e: android.content.ActivityNotFoundException) {
+                    result.error("unavailable", "Keyboard settings unavailable", null)
+                }
+            } else {
+                result.notImplemented()
+            }
+        }
         shareChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).apply {
             setMethodCallHandler { call, result ->
                 if (call.method == "getInitialSharedText") {

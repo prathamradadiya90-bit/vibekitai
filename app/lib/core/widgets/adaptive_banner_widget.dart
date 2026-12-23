@@ -14,7 +14,8 @@ class AdaptiveBannerWidget extends ConsumerStatefulWidget {
   const AdaptiveBannerWidget({super.key});
 
   @override
-  ConsumerState<AdaptiveBannerWidget> createState() => _AdaptiveBannerWidgetState();
+  ConsumerState<AdaptiveBannerWidget> createState() =>
+      _AdaptiveBannerWidgetState();
 }
 
 class _AdaptiveBannerWidgetState extends ConsumerState<AdaptiveBannerWidget> {
@@ -95,7 +96,8 @@ class _AdaptiveBannerWidgetState extends ConsumerState<AdaptiveBannerWidget> {
     });
     final isPro = ref.watch(quotaProvider.select((q) => q.isPro));
     if (isPro || _loadFailed || !_isLoaded || _bannerAd == null) {
-      return const SizedBox.shrink(); // Policy requirement: No blank whitespace on no-fill
+      return const SizedBox
+          .shrink(); // Policy requirement: No blank whitespace on no-fill
     }
 
     return Container(

@@ -117,7 +117,8 @@ class BillingService extends ChangeNotifier {
     }
   }
 
-  Future<bool> buyProduct(ProductDetails product, {bool isConsumable = false}) async {
+  Future<bool> buyProduct(ProductDetails product,
+      {bool isConsumable = false}) async {
     if (_iap == null) return false;
     try {
       final purchaseParam = PurchaseParam(productDetails: product);
@@ -173,7 +174,8 @@ class BillingService extends ChangeNotifier {
         notifyListeners();
         onSubscriptionStateChanged?.call(SubscriptionState.error);
         onBillingMessage?.call(
-          purchase.error?.message ?? 'Billing error occurred. No charges were completed.',
+          purchase.error?.message ??
+              'Billing error occurred. No charges were completed.',
         );
         if (purchase.pendingCompletePurchase && _iap != null) {
           await _iap.completePurchase(purchase);
@@ -226,7 +228,8 @@ class BillingService extends ChangeNotifier {
         notifyListeners();
         onSubscriptionStateChanged?.call(SubscriptionState.inactive);
         onProStatusChanged?.call(false);
-        onBillingMessage?.call('Subscription is canceled or expired in Google Play.');
+        onBillingMessage
+            ?.call('Subscription is canceled or expired in Google Play.');
       }
       return _isPermanentRejection(e);
     }
@@ -250,7 +253,8 @@ class BillingService extends ChangeNotifier {
       }
       return false;
     } catch (e) {
-      debugPrint('Credit pack verification failed, will retry on next restore: $e');
+      debugPrint(
+          'Credit pack verification failed, will retry on next restore: $e');
       onBillingMessage?.call(
           'We couldn\'t confirm your credit pack yet. It will be added automatically — you won\'t be charged twice.');
       return _isPermanentRejection(e);

@@ -24,7 +24,8 @@ class AdMobService {
   int _interstitialRetryCount = 0;
   DateTime? _lastInterstitialShownAt;
   int _interstitialsShownToday = 0;
-  String _todayDateStr = DateTime.now().toUtc().toIso8601String().substring(0, 10);
+  String _todayDateStr =
+      DateTime.now().toUtc().toIso8601String().substring(0, 10);
   Timer? _rewardedRetryTimer;
   Timer? _interstitialRetryTimer;
 
@@ -127,7 +128,11 @@ class AdMobService {
   /// Preloads a rewarded ad with exponential backoff on failure
   void loadRewardedAd() {
     final unitId = AppConfig.rewardedAdUnitId;
-    if (!_isInitialized || _isRewardedAdLoading || _rewardedAd != null || _isProUser || unitId.isEmpty) {
+    if (!_isInitialized ||
+        _isRewardedAdLoading ||
+        _rewardedAd != null ||
+        _isProUser ||
+        unitId.isEmpty) {
       return;
     }
 
@@ -143,7 +148,8 @@ class AdMobService {
           AnalyticsService.instance.logAdLoadSuccess('rewarded');
         },
         onAdFailedToLoad: (error) {
-          debugPrint('RewardedAd failed to load: ${error.message} (${error.code})');
+          debugPrint(
+              'RewardedAd failed to load: ${error.message} (${error.code})');
           _rewardedAd = null;
           _isRewardedAdLoading = false;
           AnalyticsService.instance.logAdLoadFail('rewarded', error.code);
@@ -180,7 +186,8 @@ class AdMobService {
         onAdFailed?.call();
         return false;
       }
-      debugPrint('[AdMob] Web debug build detected. Simulating rewarded ad for local testing.');
+      debugPrint(
+          '[AdMob] Web debug build detected. Simulating rewarded ad for local testing.');
       await Future.delayed(const Duration(milliseconds: 600));
       onRewardEarned(RewardItem(3, 'credits'));
       onAdClosed?.call();
@@ -189,7 +196,8 @@ class AdMobService {
 
     // Double-tap mutex lock
     if (_isShowingRewardedAd) {
-      debugPrint('[AdMob] Rewarded ad already showing. Suppressing double invocation.');
+      debugPrint(
+          '[AdMob] Rewarded ad already showing. Suppressing double invocation.');
       return false;
     }
 
@@ -271,7 +279,11 @@ class AdMobService {
   /// Preloads an interstitial ad with exponential backoff on failure
   void loadInterstitialAd() {
     final unitId = AppConfig.interstitialAdUnitId;
-    if (!_isInitialized || _isInterstitialLoading || _interstitialAd != null || _isProUser || unitId.isEmpty) {
+    if (!_isInitialized ||
+        _isInterstitialLoading ||
+        _interstitialAd != null ||
+        _isProUser ||
+        unitId.isEmpty) {
       return;
     }
 
@@ -287,7 +299,8 @@ class AdMobService {
           AnalyticsService.instance.logAdLoadSuccess('interstitial');
         },
         onAdFailedToLoad: (error) {
-          debugPrint('InterstitialAd failed to load: ${error.message} (${error.code})');
+          debugPrint(
+              'InterstitialAd failed to load: ${error.message} (${error.code})');
           _interstitialAd = null;
           _isInterstitialLoading = false;
           AnalyticsService.instance.logAdLoadFail('interstitial', error.code);
@@ -316,7 +329,11 @@ class AdMobService {
   Future<bool> showInterstitialIfEligible({
     VoidCallback? onDismissed,
   }) async {
-    if (kIsWeb || !_isInitialized || _isProUser || _isShowingInterstitialAd || AppConfig.interstitialAdUnitId.isEmpty) {
+    if (kIsWeb ||
+        !_isInitialized ||
+        _isProUser ||
+        _isShowingInterstitialAd ||
+        AppConfig.interstitialAdUnitId.isEmpty) {
       return false;
     }
 
@@ -328,14 +345,17 @@ class AdMobService {
     }
 
     if (_interstitialsShownToday >= 3) {
-      debugPrint('[AdMob] Interstitial suppressed: Daily frequency cap reached (3/3).');
+      debugPrint(
+          '[AdMob] Interstitial suppressed: Daily frequency cap reached (3/3).');
       return false;
     }
 
     if (_lastInterstitialShownAt != null) {
-      final elapsedSeconds = DateTime.now().difference(_lastInterstitialShownAt!).inSeconds;
+      final elapsedSeconds =
+          DateTime.now().difference(_lastInterstitialShownAt!).inSeconds;
       if (elapsedSeconds < 180) {
-        debugPrint('[AdMob] Interstitial suppressed: Cooldown active ($elapsedSeconds / 180s).');
+        debugPrint(
+            '[AdMob] Interstitial suppressed: Cooldown active ($elapsedSeconds / 180s).');
         return false;
       }
     }

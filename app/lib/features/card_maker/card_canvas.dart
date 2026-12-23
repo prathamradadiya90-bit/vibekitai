@@ -1,15 +1,16 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/app_durations.dart';
 import 'card_templates.dart';
 
+/// Soft Pastel Dot-Grid Card Canvas matching the Dribbble rounded card UI.
 class CardCanvas extends StatelessWidget {
   final GlobalKey repaintKey;
   final String text;
   final String? author;
   final CardTemplate template;
-  final double aspectRatio; // 1.0 (Square), 9/16 (Story), 4/5 (Portrait), 16/9 (Landscape)
+  final double
+      aspectRatio; // 1.0 (Square), 9/16 (Story), 4/5 (Portrait), 16/9 (Landscape)
   final TextAlign textAlign;
   final double fontSize;
   final bool showWatermark;
@@ -39,12 +40,12 @@ class CardCanvas extends StatelessWidget {
   }) {
     switch (fontFamily) {
       case CardFontFamily.modernSans:
-        return GoogleFonts.outfit(
+        return GoogleFonts.plusJakartaSans(
           fontSize: size,
           fontWeight: weight,
           color: color,
           height: height,
-          letterSpacing: letterSpacing,
+          letterSpacing: letterSpacing ?? -0.45,
         );
       case CardFontFamily.editorialSerif:
         return GoogleFonts.playfairDisplay(
@@ -73,6 +74,20 @@ class CardCanvas extends StatelessWidget {
     }
   }
 
+  Color get _badgeSurface => template.isDark
+      ? Colors.white.withValues(alpha: 0.12)
+      : Colors.white.withValues(alpha: 0.92);
+
+  Color get _pillSurface =>
+      template.isDark ? Colors.white : const Color(0xFF111214);
+
+  Color get _pillText =>
+      template.isDark ? const Color(0xFF111214) : Colors.white;
+
+  Color get _innerWell => template.isDark
+      ? Colors.white.withValues(alpha: 0.06)
+      : Colors.white.withValues(alpha: 0.72);
+
   @override
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
@@ -83,35 +98,38 @@ class CardCanvas extends StatelessWidget {
           key: repaintKey,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final cardPadding = (constraints.maxWidth * 0.06).clamp(12.0, 28.0);
+              final cardPadding =
+                  (constraints.maxWidth * 0.065).clamp(16.0, 28.0);
               return AnimatedContainer(
                 duration: reduceMotion ? Duration.zero : AppDurations.normal,
-                curve: AppCurves.espressoPour,
+                curve: Curves.easeOutCubic,
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
                   gradient: template.backgroundGradient,
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: BorderRadius.circular(28),
                   border: Border.all(
-                    color: template.accentColor.withValues(alpha: 0.25),
-                    width: 1.2,
+                    color: template.isDark
+                        ? Colors.white.withValues(alpha: 0.1)
+                        : template.accentColor.withValues(alpha: 0.18),
+                    width: 1,
                   ),
-                  boxShadow: kIsWeb
-                      ? null
-                      : [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.35),
-                            blurRadius: 28,
-                            offset: const Offset(0, 10),
-                          ),
-                        ],
                 ),
-                padding: EdgeInsets.all(cardPadding),
-                child: AnimatedSwitcher(
-                  duration: reduceMotion ? Duration.zero : AppDurations.fast,
-                  switchInCurve: AppCurves.espressoPour,
-                  child: KeyedSubtree(
-                    key: ValueKey<CardStyle>(style),
-                    child: _buildLayout(constraints),
+                child: CustomPaint(
+                  painter: _CardDotPainter(
+                    color: template.isDark
+                        ? Colors.white.withValues(alpha: 0.055)
+                        : template.accentColor.withValues(alpha: 0.10),
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.all(cardPadding),
+                    child: AnimatedSwitcher(
+                      duration:
+                          reduceMotion ? Duration.zero : AppDurations.fast,
+                      child: KeyedSubtree(
+                        key: ValueKey<CardStyle>(style),
+                        child: _buildLayout(constraints),
+                      ),
+                    ),
                   ),
                 ),
               );
@@ -135,71 +153,115 @@ class CardCanvas extends StatelessWidget {
     }
   }
 
-  // 1. Classic & Aesthetic Quote Card
+  // 1. Soft Pastel Quote Card with circular white quote badge & pill header
   Widget _buildQuoteLayout(BoxConstraints constraints) {
-    final displayText = text.isEmpty ? 'Type your thought, quote or meme text here...' : text;
+    final displayText =
+        text.isEmpty ? 'Type your thought, quote or meme text here...' : text;
+    final cleanAuthor = (author != null && author!.trim().isNotEmpty)
+        ? author!.trim()
+        : null;
+
     return Column(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
+        // Top row: crisp circular quote badge + capsule tag
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Container(
-              padding: const EdgeInsets.all(8),
+              width: 42,
+              height: 42,
               decoration: BoxDecoration(
-                color: template.accentColor.withValues(alpha: 0.18),
+                color: _badgeSurface,
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 Icons.format_quote_rounded,
-                size: 20,
+                size: 21,
                 color: template.accentColor,
               ),
             ),
-            const SizedBox(width: 8),
-            Icon(
-              Icons.auto_awesome,
-              size: 15,
-              color: template.accentColor.withValues(alpha: 0.5),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+              decoration: BoxDecoration(
+                color: _pillSurface,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.auto_awesome_rounded, size: 11, color: _pillText),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Quote',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: _pillText,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
+
+        // Center inner soft rounded well with quote typography
         Expanded(
           child: Center(
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              child: SizedBox(
-                width: double.infinity,
-                child: Text(
-                  displayText,
-                  textAlign: textAlign,
-                  style: _getTextStyle(
-                    size: fontSize,
-                    weight: FontWeight.w600,
-                    color: template.textColor,
-                    height: 1.4,
+            child: Container(
+              width: double.infinity,
+              margin: const EdgeInsets.symmetric(vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+              decoration: BoxDecoration(
+                color: _innerWell,
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Center(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  child: Text(
+                    displayText,
+                    textAlign: textAlign,
+                    style: _getTextStyle(
+                      size: fontSize,
+                      weight: FontWeight.w700,
+                      color: template.textColor,
+                      height: 1.38,
+                    ),
                   ),
                 ),
               ),
             ),
           ),
         ),
-        Column(
+
+        // Bottom author pill + clean watermark
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            if (author != null && author!.trim().isNotEmpty) ...[
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  '— ${author!.trim()}',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: template.textColor.withValues(alpha: 0.75),
+            if (cleanAuthor != null)
+              Flexible(
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: _badgeSurface,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '— $cleanAuthor',
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: template.textColor.withValues(alpha: 0.85),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 6),
-            ],
+              )
+            else
+              const SizedBox.shrink(),
             if (showWatermark) _buildWatermarkBadge(),
           ],
         ),
@@ -207,12 +269,17 @@ class CardCanvas extends StatelessWidget {
     );
   }
 
-  // 2. Viral Social Media Post / Tweet Card
+  // 2. Social Media Post Card with circular white avatar + rounded inner card
   Widget _buildSocialPostLayout(BoxConstraints constraints) {
-    final displayText = text.isEmpty ? 'Drop your hot take, relatable tweet, or viral moment here...' : text;
-    final authorClean = (author != null && author!.trim().isNotEmpty) ? author!.trim() : 'replyvibe';
+    final displayText = text.isEmpty
+        ? 'Drop your hot take, relatable tweet, or viral moment here...'
+        : text;
+    final authorClean = (author != null && author!.trim().isNotEmpty)
+        ? author!.trim()
+        : 'replyvibe';
     final displayAuthor = authorClean.replaceFirst(RegExp(r'^@+'), '').trim();
-    final initial = displayAuthor.isNotEmpty ? displayAuthor[0].toUpperCase() : 'R';
+    final initial =
+        displayAuthor.isNotEmpty ? displayAuthor[0].toUpperCase() : 'R';
     final handle = (displayAuthor.isNotEmpty ? displayAuthor : 'replyvibe')
         .replaceAll(' ', '')
         .toLowerCase();
@@ -221,134 +288,135 @@ class CardCanvas extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        // Profile Header
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    colors: [template.accentColor, template.accentColor.withValues(alpha: 0.6)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                ),
-                child: Center(
-                  child: Text(
-                    initial,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                    ),
-                  ),
+        Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: _badgeSurface,
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                initial,
+                style: GoogleFonts.plusJakartaSans(
+                  color: template.accentColor,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
                 ),
               ),
-              const SizedBox(width: 8),
-              Column(
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Text(
-                        authorClean,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: template.textColor,
-                        ),
-                      ),
-                    ],
+                  Text(
+                    displayAuthor,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: template.textColor,
+                    ),
                   ),
                   Text(
-                    '@$handle • Just now',
-                    style: TextStyle(
+                    '@$handle',
+                    style: GoogleFonts.plusJakartaSans(
                       fontSize: 11,
-                      color: template.textColor.withValues(alpha: 0.5),
+                      color: template.textColor.withValues(alpha: 0.55),
                     ),
                   ),
                 ],
               ),
-            ],
-          ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: _pillSurface,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                'Now',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: _pillText,
+                ),
+              ),
+            ),
+          ],
         ),
-
-        // Body Content
         Expanded(
           child: Center(
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              child: Align(
-                alignment: textAlign == TextAlign.center
-                    ? Alignment.center
-                    : (textAlign == TextAlign.right ? Alignment.centerRight : Alignment.centerLeft),
-                child: Text(
-                  displayText,
-                  textAlign: textAlign,
-                  style: _getTextStyle(
-                    size: fontSize,
-                    weight: FontWeight.w500,
-                    color: template.textColor,
-                    height: 1.45,
+            child: Container(
+              width: double.infinity,
+              margin: const EdgeInsets.symmetric(vertical: 12),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: _innerWell,
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                child: Align(
+                  alignment: textAlign == TextAlign.center
+                      ? Alignment.center
+                      : (textAlign == TextAlign.right
+                          ? Alignment.centerRight
+                          : Alignment.centerLeft),
+                  child: Text(
+                    displayText,
+                    textAlign: textAlign,
+                    style: _getTextStyle(
+                      size: fontSize,
+                      weight: FontWeight.w600,
+                      color: template.textColor,
+                      height: 1.42,
+                    ),
                   ),
                 ),
               ),
             ),
           ),
         ),
-
-        // Clean bottom rule & optional Watermark (zero fabricated engagement counters)
-        if (showWatermark)
-          Column(
-            children: [
-              Divider(
-                height: 12,
-                color: template.textColor.withValues(alpha: 0.12),
-              ),
-              _buildWatermarkBadge(),
-            ],
-          ),
+        if (showWatermark) Center(child: _buildWatermarkBadge()),
       ],
     );
   }
 
-  // 3. Modern High-Impact Meme Format
+  // 3. Modern Bold Meme Card with black pill header
   Widget _buildMemeImpactLayout(BoxConstraints constraints) {
-    final displayText = text.isEmpty ? 'PUNCHLINE OR RELATABLE MEME TEXT' : text.toUpperCase();
-    final setup = author?.isNotEmpty == true ? author!.trim().toUpperCase() : 'POV: YOU JUST OPENED THIS APP';
+    final displayText =
+        text.isEmpty ? 'PUNCHLINE OR RELATABLE MEME TEXT' : text.toUpperCase();
+    final setup = author?.isNotEmpty == true
+        ? author!.trim().toUpperCase()
+        : 'POV: JUST ONE MORE DRAFT';
 
     return Column(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        // Top Setup Header
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             decoration: BoxDecoration(
-              color: template.accentColor.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: template.accentColor.withValues(alpha: 0.35)),
+              color: _pillSurface,
+              borderRadius: BorderRadius.circular(999),
             ),
             child: Text(
               setup,
               textAlign: TextAlign.center,
-              style: GoogleFonts.outfit(
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1.0,
-                color: template.textColor,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.7,
+                color: _pillText,
               ),
             ),
           ),
         ),
-
-        // Bold Punchline
         Expanded(
           child: Center(
             child: SingleChildScrollView(
@@ -360,9 +428,9 @@ class CardCanvas extends StatelessWidget {
                   textAlign: textAlign,
                   style: _getTextStyle(
                     size: (fontSize + 2).clamp(16.0, 36.0),
-                    weight: FontWeight.w900,
+                    weight: FontWeight.w800,
                     color: template.textColor,
-                    letterSpacing: 1.1,
+                    letterSpacing: 0.5,
                     height: 1.25,
                   ),
                 ),
@@ -370,62 +438,73 @@ class CardCanvas extends StatelessWidget {
             ),
           ),
         ),
-
         if (showWatermark) _buildWatermarkBadge(),
       ],
     );
   }
 
-  // 4. Minimalist Aesthetic Note Card
+  // 4. Minimalist Pastel Memo Card
   Widget _buildMinimalNoteLayout(BoxConstraints constraints) {
-    final displayText = text.isEmpty ? 'Write your stream of consciousness or midnight epiphany...' : text;
-    final authorClean = (author != null && author!.trim().isNotEmpty) ? author!.trim() : 'Daily Memo';
+    final displayText = text.isEmpty
+        ? 'Write your stream of consciousness or midnight epiphany...'
+        : text;
+    final authorClean = (author != null && author!.trim().isNotEmpty)
+        ? author!.trim()
+        : 'Daily Memo';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Header
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.push_pin_rounded, size: 15, color: template.accentColor),
-                const SizedBox(width: 5),
-                Text(
-                  'Memo',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: template.textColor,
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+              decoration: BoxDecoration(
+                color: _badgeSurface,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.push_pin_rounded,
+                      size: 13, color: template.accentColor),
+                  const SizedBox(width: 5),
+                  Text(
+                    'Memo',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: template.textColor,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-            const SizedBox(width: 12),
             Flexible(
               child: Text(
                 authorClean,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w500,
                   color: template.textColor.withValues(alpha: 0.6),
                 ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        Divider(color: template.textColor.withValues(alpha: 0.15), height: 1),
-        const SizedBox(height: 10),
-
-        // Body
+        const SizedBox(height: 12),
         Expanded(
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            child: SizedBox(
-              width: double.infinity,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: _innerWell,
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
               child: Text(
                 displayText,
                 textAlign: textAlign,
@@ -439,9 +518,8 @@ class CardCanvas extends StatelessWidget {
             ),
           ),
         ),
-
         if (showWatermark) ...[
-          const SizedBox(height: 6),
+          const SizedBox(height: 10),
           Center(child: _buildWatermarkBadge()),
         ],
       ],
@@ -449,29 +527,54 @@ class CardCanvas extends StatelessWidget {
   }
 
   Widget _buildWatermarkBadge() {
-    return FittedBox(
-      fit: BoxFit.scaleDown,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: _badgeSurface.withValues(alpha: template.isDark ? 0.08 : 0.75),
+        borderRadius: BorderRadius.circular(999),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(
             Icons.auto_awesome_rounded,
-            size: 11,
-            color: template.textColor.withValues(alpha: 0.45),
+            size: 10,
+            color: template.textColor.withValues(alpha: 0.55),
           ),
           const SizedBox(width: 4),
           Text(
             'Made with ReplyVibe AI',
             style: GoogleFonts.plusJakartaSans(
-              fontSize: 10,
+              fontSize: 9.5,
               fontWeight: FontWeight.w600,
-              letterSpacing: 0.6,
-              color: template.textColor.withValues(alpha: 0.45),
+              color: template.textColor.withValues(alpha: 0.6),
             ),
           ),
         ],
       ),
     );
   }
+}
+
+class _CardDotPainter extends CustomPainter {
+  _CardDotPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const spacing = 18.0;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+    for (double y = spacing / 2; y < size.height; y += spacing) {
+      for (double x = spacing / 2; x < size.width; x += spacing) {
+        canvas.drawCircle(Offset(x, y), 0.9, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CardDotPainter oldDelegate) =>
+      oldDelegate.color != color;
 }

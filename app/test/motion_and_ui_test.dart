@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vibekit_ai/core/constants/app_colors.dart';
 import 'package:vibekit_ai/core/constants/app_durations.dart';
@@ -8,6 +9,8 @@ import 'package:vibekit_ai/core/providers/app_providers.dart';
 import 'package:vibekit_ai/core/storage/local_database.dart';
 import 'package:vibekit_ai/core/storage/preferences_service.dart';
 import 'package:vibekit_ai/core/theme/app_theme.dart';
+import 'package:vibekit_ai/core/widgets/app_bottom_nav.dart';
+import 'package:vibekit_ai/core/widgets/nav_icons.dart';
 import 'package:vibekit_ai/core/widgets/espresso_emblems.dart';
 import 'package:vibekit_ai/core/widgets/loading_shimmer.dart';
 import 'package:vibekit_ai/core/widgets/motion_widgets.dart';
@@ -18,6 +21,60 @@ import 'package:vibekit_ai/features/streaks/presentation/streak_screen.dart';
 import 'package:vibekit_ai/models/history_item.dart';
 
 void main() {
+  testWidgets('Navigation highlights the section for the displayed route',
+      (tester) async {
+    final router = GoRouter(
+      initialLocation: '/reply-studio?initialTone=friendly',
+      routes: [
+        for (final path in [
+          '/reply-studio',
+          '/settings',
+          '/history',
+          '/insights'
+        ])
+          GoRoute(
+            path: path,
+            builder: (_, __) => AppNavigationScaffold(
+              currentIndex: path == '/settings' ? 3 : 1,
+              body: const SizedBox(),
+            ),
+          ),
+      ],
+    );
+    addTearDown(router.dispose);
+    addTearDown(() => tester.view.resetPhysicalSize());
+    addTearDown(() => tester.view.resetDevicePixelRatio());
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 800);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpAndSettle();
+
+    Iterable<NavIconKind> activeIcons() => tester
+        .widgetList<NavVectorIcon>(find.byType(NavVectorIcon))
+        .where((icon) => icon.active)
+        .map((icon) => icon.kind);
+
+    expect(activeIcons(), [NavIconKind.compose]);
+    await tester.tap(find.text('Library'));
+    await tester.pumpAndSettle();
+    expect(activeIcons(), [NavIconKind.library]);
+    router.go('/settings');
+    await tester.pumpAndSettle();
+    expect(activeIcons(), isEmpty);
+    tester.view.physicalSize = const Size(1100, 850);
+    await tester.pumpAndSettle();
+    expect(activeIcons(), [NavIconKind.settings]);
+    router.go('/reply-studio');
+    await tester.pumpAndSettle();
+    expect(activeIcons(), [NavIconKind.compose]);
+    router.go('/insights');
+    await tester.pumpAndSettle();
+    expect(activeIcons(), [NavIconKind.insights]);
+    tester.view.physicalSize = const Size(400, 800);
+    await tester.pumpAndSettle();
+    expect(activeIcons(), [NavIconKind.stats]);
+  });
+
   group('UI Motion Primitives & Brand Harmony Tests', () {
     test('AppDurations & AppCurves expose cohesive motion tokens', () {
       expect(AppDurations.press.inMilliseconds, equals(90));
@@ -28,7 +85,8 @@ void main() {
       expect(AppCurves.ambientBreath, isNotNull);
     });
 
-    testWidgets('SlidingSegmentedPill glides cleanly between options', (tester) async {
+    testWidgets('SlidingSegmentedPill glides cleanly between options',
+        (tester) async {
       String selected = 'Replies';
       await tester.pumpWidget(
         MaterialApp(
@@ -57,7 +115,9 @@ void main() {
       expect(selected, equals('Vibe Check'));
     });
 
-    testWidgets('TactileScale, StaggeredEntrance & AnimatedProgressBar settle under Reduced Motion', (tester) async {
+    testWidgets(
+        'TactileScale, StaggeredEntrance & AnimatedProgressBar settle under Reduced Motion',
+        (tester) async {
       bool tapped = false;
       await tester.pumpWidget(
         MaterialApp(
@@ -96,7 +156,8 @@ void main() {
       expect(tapped, isTrue);
     });
 
-    testWidgets('ResultCardSkeleton animates shimmer placeholders cleanly', (tester) async {
+    testWidgets('ResultCardSkeleton animates shimmer placeholders cleanly',
+        (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.darkTheme,
@@ -109,8 +170,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
     });
 
-    testWidgets('AchievementsScreen uses Espresso harmony instead of indigo gradient', (tester) async {
-      SharedPreferences.setMockInitialValues({'has_completed_onboarding': true});
+    testWidgets(
+        'AchievementsScreen uses Espresso harmony instead of indigo gradient',
+        (tester) async {
+      SharedPreferences.setMockInitialValues(
+          {'has_completed_onboarding': true});
       final prefs = await PreferencesService.create();
       final db = LocalDatabase();
 
@@ -131,8 +195,10 @@ void main() {
       expect(find.textContaining('Badges Unlocked'), findsOneWidget);
     });
 
-    testWidgets('StreakScreen renders 7-day rhythm strip cleanly', (tester) async {
-      SharedPreferences.setMockInitialValues({'has_completed_onboarding': true});
+    testWidgets('StreakScreen shows an empty week when there are no creations',
+        (tester) async {
+      SharedPreferences.setMockInitialValues(
+          {'has_completed_onboarding': true});
       final prefs = await PreferencesService.create();
       final db = LocalDatabase();
 
@@ -149,13 +215,15 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Vibe Streaks & Rewards'), findsOneWidget);
-      expect(find.text('M'), findsOneWidget);
-      expect(find.text('S'), findsNWidgets(2));
+      expect(find.text('7-Day Creation Rhythm'), findsOneWidget);
+      expect(find.text('No creations in the last 7 days.'), findsOneWidget);
     });
 
-    testWidgets('AuraRadarScreen transitions smoothly from quiz to polygon result', (tester) async {
-      SharedPreferences.setMockInitialValues({'has_completed_onboarding': true});
+    testWidgets(
+        'AuraRadarScreen transitions smoothly from quiz to polygon result',
+        (tester) async {
+      SharedPreferences.setMockInitialValues(
+          {'has_completed_onboarding': true});
       final prefs = await PreferencesService.create();
       final db = LocalDatabase();
 
@@ -190,8 +258,10 @@ void main() {
       expect(find.byType(CustomPaint), findsWidgets);
     });
 
-    testWidgets('HistoryScreen renders date group headers cleanly', (tester) async {
-      SharedPreferences.setMockInitialValues({'has_completed_onboarding': true});
+    testWidgets('HistoryScreen renders date group headers cleanly',
+        (tester) async {
+      SharedPreferences.setMockInitialValues(
+          {'has_completed_onboarding': true});
       final prefs = await PreferencesService.create();
       final db = LocalDatabase();
       await db.insertItem(
@@ -223,7 +293,8 @@ void main() {
       expect(find.text('Coffee-fueled comeback'), findsOneWidget);
     });
 
-    testWidgets('Custom Espresso emblems render cleanly without emoji glyphs', (tester) async {
+    testWidgets('Custom Espresso emblems render cleanly without emoji glyphs',
+        (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.lightTheme,
@@ -237,8 +308,10 @@ void main() {
                 EspressoRankEmblem(level: 3, size: 24),
                 EspressoRankEmblem(level: 6, size: 24),
                 EspressoTargetEmblem(size: 24),
-                EspressoAchievementEmblem(badgeKey: 'first_spark', unlocked: true, size: 42),
-                EspressoAchievementEmblem(badgeKey: 'day_30', unlocked: false, size: 42),
+                EspressoAchievementEmblem(
+                    badgeKey: 'first_spark', unlocked: true, size: 42),
+                EspressoAchievementEmblem(
+                    badgeKey: 'day_30', unlocked: false, size: 42),
                 EspressoAuraEmblem(archetypeKey: 'rizz', size: 60),
                 StudioPillBadge(icon: Icons.bolt_rounded, label: 'VIRAL'),
               ],

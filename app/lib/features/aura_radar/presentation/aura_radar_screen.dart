@@ -1,3 +1,4 @@
+import '../../../core/widgets/workspace_title.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -59,7 +60,8 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
       ],
     },
     {
-      'question': 'Your crush drops a low-effort selfie with no caption. Your move?',
+      'question':
+          'Your crush drops a low-effort selfie with no caption. Your move?',
       'options': [
         {
           'text': '“You owe me a coffee for distracting me like this”',
@@ -84,10 +86,12 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
       ],
     },
     {
-      'question': 'Your social battery is at 0% and you need to cancel tonight. You text:',
+      'question':
+          'Your social battery is at 0% and you need to cancel tonight. You text:',
       'options': [
         {
-          'text': '“Completely drained from work today, let\'s reschedule this weekend!”',
+          'text':
+              '“Completely drained from work today, let\'s reschedule this weekend!”',
           'type': 'unbothered',
           'points': 3,
         },
@@ -102,7 +106,8 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
           'points': 3,
         },
         {
-          'text': '“So sorry to miss out! I will make it up to you with pizza!”',
+          'text':
+              '“So sorry to miss out! I will make it up to you with pizza!”',
           'type': 'golden',
           'points': 3,
         },
@@ -151,56 +156,64 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
           'title': 'The Magnetic Rizzler',
           'archetype': 'rizz',
           'badge': 'CHARM ARCHETYPE',
-          'tagline': 'Effortless banter, magnetic confidence, and main-character energy.',
+          'tagline':
+              'Effortless banter, magnetic confidence, and main-character energy.',
           'stats': [
             {'label': 'Banter & Charm', 'val': 0.98},
             {'label': 'Confidence', 'val': 0.94},
             {'label': 'Timing', 'val': 0.88},
             {'label': 'Awkwardness', 'val': 0.08},
           ],
-          'cardQuote': '“Too charming to leave on delivered, too confident to care.”',
+          'cardQuote':
+              '“Too charming to leave on delivered, too confident to care.”',
         };
       case 'unbothered':
         return {
           'title': 'The Unbothered CEO',
           'archetype': 'unbothered',
           'badge': 'EXECUTIVE CALM',
-          'tagline': 'Clear boundaries, calm presence, and zero patience for low-effort drama.',
+          'tagline':
+              'Clear boundaries, calm presence, and zero patience for low-effort drama.',
           'stats': [
             {'label': 'Composure', 'val': 0.97},
             {'label': 'Directness', 'val': 0.92},
             {'label': 'Overthinking', 'val': 0.05},
             {'label': 'Peace of Mind', 'val': 0.99},
           ],
-          'cardQuote': '“Peace over drama, clarity over games, silence over low effort.”',
+          'cardQuote':
+              '“Peace over drama, clarity over games, silence over low effort.”',
         };
       case 'golden':
         return {
           'title': 'The Golden Retriever',
           'archetype': 'golden',
           'badge': 'WHOLESOME VIBE',
-          'tagline': 'Warm, loyal, uplifting, and makes everyone feel valued in 1 text.',
+          'tagline':
+              'Warm, loyal, uplifting, and makes everyone feel valued in 1 text.',
           'stats': [
             {'label': 'Warmth', 'val': 0.99},
             {'label': 'Loyalty', 'val': 0.95},
             {'label': 'Hype Factor', 'val': 0.92},
             {'label': 'Sarcasm', 'val': 0.15},
           ],
-          'cardQuote': '“Protect your peace and hype your friends unconditionally.”',
+          'cardQuote':
+              '“Protect your peace and hype your friends unconditionally.”',
         };
       case 'mystic':
         return {
           'title': 'The Mystic Ghost',
           'archetype': 'mystic',
           'badge': 'INTRIGUE ARCHETYPE',
-          'tagline': 'Deep thoughts, selective replies, and an effortless aura of mystery.',
+          'tagline':
+              'Deep thoughts, selective replies, and an effortless aura of mystery.',
           'stats': [
             {'label': 'Intrigue', 'val': 0.96},
             {'label': 'Independence', 'val': 0.93},
             {'label': 'Availability', 'val': 0.12},
             {'label': 'Observation', 'val': 0.95},
           ],
-          'cardQuote': '“Not ignoring, just maintaining an aura of quiet mystery.”',
+          'cardQuote':
+              '“Not ignoring, just maintaining an aura of quiet mystery.”',
         };
       case 'savage':
       default:
@@ -208,14 +221,16 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
           'title': 'The Savage Virtuoso',
           'archetype': 'savage',
           'badge': 'MIC-DROP ARCHETYPE',
-          'tagline': 'Lightning-fast comebacks, unfiltered truth, and unmatched wit.',
+          'tagline':
+              'Lightning-fast comebacks, unfiltered truth, and unmatched wit.',
           'stats': [
             {'label': 'Wit & Sarcasm', 'val': 0.98},
             {'label': 'Roast Precision', 'val': 0.95},
             {'label': 'Filter', 'val': 0.14},
             {'label': 'Fearlessness', 'val': 0.92},
           ],
-          'cardQuote': '“I would match your energy, but my standards are higher.”',
+          'cardQuote':
+              '“I would match your energy, but my standards are higher.”',
         };
     }
   }
@@ -228,7 +243,9 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
       setState(() => _quizCompleted = true);
       // Award XP & trigger achievements
       ref.read(streakProvider.notifier).recordAction('aura_radar');
-      ref.read(achievementServiceProvider).checkAndUnlockAchievements(context: context);
+      ref
+          .read(achievementServiceProvider)
+          .checkAndUnlockAchievements(context: context);
     }
   }
 
@@ -246,13 +263,11 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
     final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
+      backgroundColor:
+          isDark ? AppColors.backgroundDark : AppColors.backgroundLight,
       appBar: AppBar(
-        title: Text(
-          'Vibe Radar & Aura',
-          style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 18),
-        ),
-        centerTitle: true,
+        title: const WorkspaceTitle('Vibe Radar & Aura', Icons.track_changes_rounded),
+        centerTitle: false,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded, size: 20),
@@ -297,9 +312,13 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceElevatedLight,
+                color: isDark
+                    ? AppColors.surfaceElevatedDark
+                    : AppColors.surfaceElevatedLight,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+                border: Border.all(
+                    color:
+                        isDark ? AppColors.borderDark : AppColors.borderLight),
               ),
               child: Text(
                 'QUESTION ${_currentQuestionIndex + 1} OF ${_questions.length}',
@@ -325,7 +344,8 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
         // Progress bar
         AnimatedProgressBar(
           value: (_currentQuestionIndex + 1) / _questions.length,
-          backgroundColor: isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight,
+          backgroundColor:
+              isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight,
           color: isDark ? AppColors.accentWarm : AppColors.primary,
           minHeight: 6,
         ),
@@ -353,9 +373,14 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
               Container(
                 padding: const EdgeInsets.all(22),
                 decoration: BoxDecoration(
-                  color: isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight,
+                  color: isDark
+                      ? AppColors.surfaceCardDark
+                      : AppColors.surfaceCardLight,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+                  border: Border.all(
+                      color: isDark
+                          ? AppColors.borderDark
+                          : AppColors.borderLight),
                 ),
                 child: Text(
                   currentQ['question'] as String,
@@ -363,7 +388,9 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
                     height: 1.35,
-                    color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                    color: isDark
+                        ? AppColors.textPrimaryDark
+                        : AppColors.textPrimaryLight,
                   ),
                 ),
               ),
@@ -382,16 +409,22 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
                       child: InkWell(
                         onTap: () {
                           HapticFeedback.selectionClick();
-                          _selectOption(opt['type'] as String, opt['points'] as int);
+                          _selectOption(
+                              opt['type'] as String, opt['points'] as int);
                         },
                         borderRadius: BorderRadius.circular(16),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 18, vertical: 16),
                           decoration: BoxDecoration(
-                            color: isDark ? AppColors.surfaceElevatedDark : Colors.white,
+                            color: isDark
+                                ? AppColors.surfaceElevatedDark
+                                : Colors.white,
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(
-                              color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                              color: isDark
+                                  ? AppColors.borderDark
+                                  : AppColors.borderLight,
                               width: 1.2,
                             ),
                           ),
@@ -403,7 +436,9 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
                                   style: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w500,
-                                    color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                                    color: isDark
+                                        ? AppColors.textPrimaryDark
+                                        : AppColors.textPrimaryLight,
                                     height: 1.35,
                                   ),
                                 ),
@@ -412,7 +447,9 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
                               Icon(
                                 Icons.arrow_forward_ios_rounded,
                                 size: 14,
-                                color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                                color: isDark
+                                    ? AppColors.textSecondaryDark
+                                    : AppColors.textSecondaryLight,
                               ),
                             ],
                           ),
@@ -442,21 +479,24 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
           decoration: BoxDecoration(
             gradient: LinearGradient(
               colors: isDark
-                  ? [const Color(0xFF2A170C), const Color(0xFF190F08)]
-                  : [const Color(0xFFFBF4ED), const Color(0xFFF3E7DA)],
+                  ? [AppColors.surfaceElevatedDark, AppColors.backgroundDark]
+                  : [AppColors.lilac, AppColors.surfaceCardLight],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
-              color: isDark ? AppColors.primary.withOpacity(0.5) : AppColors.primaryLight,
+              color: isDark
+                  ? AppColors.primary.withOpacity(0.5)
+                  : AppColors.primaryLight,
               width: 1.5,
             ),
           ),
           child: Column(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                 decoration: BoxDecoration(
                   color: AppColors.primary.withOpacity(0.15),
                   borderRadius: BorderRadius.circular(999),
@@ -483,7 +523,9 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
                 style: GoogleFonts.outfit(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
-                  color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                  color: isDark
+                      ? AppColors.textPrimaryDark
+                      : AppColors.textPrimaryLight,
                 ),
               ),
               const SizedBox(height: 8),
@@ -492,7 +534,9 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13,
-                  color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                  color: isDark
+                      ? AppColors.textSecondaryDark
+                      : AppColors.textSecondaryLight,
                   height: 1.4,
                 ),
               ),
@@ -505,9 +549,11 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight,
+            color:
+                isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+            border: Border.all(
+                color: isDark ? AppColors.borderDark : AppColors.borderLight),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -517,7 +563,9 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
                 style: GoogleFonts.outfit(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
-                  color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                  color: isDark
+                      ? AppColors.textPrimaryDark
+                      : AppColors.textPrimaryLight,
                 ),
               ),
               const SizedBox(height: 16),
@@ -536,8 +584,11 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
                               .map((s) => (s['val'] as double).clamp(0.0, 1.0))
                               .toList(),
                           progress: progress,
-                          accentColor: isDark ? AppColors.accentWarm : AppColors.primary,
-                          gridColor: isDark ? AppColors.borderDark : AppColors.borderLight,
+                          accentColor:
+                              isDark ? AppColors.accentWarm : AppColors.primary,
+                          gridColor: isDark
+                              ? AppColors.borderDark
+                              : AppColors.borderLight,
                         ),
                       );
                     },
@@ -559,7 +610,9 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
                             st['label'] as String,
                             style: TextStyle(
                               fontSize: 13,
-                              color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                              color: isDark
+                                  ? AppColors.textPrimaryDark
+                                  : AppColors.textPrimaryLight,
                             ),
                           ),
                           TweenAnimationBuilder<int>(
@@ -572,7 +625,9 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
                                 fontFeatures: AppTypography.tabularFigures,
-                                color: isDark ? AppColors.accentWarm : AppColors.primary,
+                                color: isDark
+                                    ? AppColors.accentWarm
+                                    : AppColors.primary,
                               ),
                             ),
                           ),
@@ -581,8 +636,10 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
                       const SizedBox(height: 6),
                       AnimatedProgressBar(
                         value: val,
-                        backgroundColor: isDark ? Colors.white10 : Colors.black12,
-                        color: isDark ? AppColors.accentWarm : AppColors.primary,
+                        backgroundColor:
+                            isDark ? Colors.white10 : Colors.black12,
+                        color:
+                            isDark ? AppColors.accentWarm : AppColors.primary,
                         minHeight: 6,
                       ),
                     ],
@@ -601,10 +658,12 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
               context.push('/card-maker', extra: {'text': res['cardQuote']});
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: isDark ? AppColors.accentWarm : AppColors.primary,
-              foregroundColor: isDark ? const Color(0xFF140E0A) : Colors.white,
+              backgroundColor:
+                  isDark ? AppColors.accentWarm : AppColors.primary,
+              foregroundColor: isDark ? AppColors.ink : Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
             ),
             icon: const Icon(Icons.palette_outlined, size: 20),
             label: const Text(
@@ -624,8 +683,10 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
             },
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              side: BorderSide(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
+              side: BorderSide(
+                  color: isDark ? AppColors.borderDark : AppColors.borderLight),
             ),
             icon: const Icon(Icons.share_outlined, size: 18),
             label: Text(
@@ -633,7 +694,9 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                color: isDark
+                    ? AppColors.textPrimaryDark
+                    : AppColors.textPrimaryLight,
               ),
             ),
           ),

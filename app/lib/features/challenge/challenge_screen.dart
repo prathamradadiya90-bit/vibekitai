@@ -1,3 +1,4 @@
+import '../../core/widgets/workspace_title.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -59,20 +60,20 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final scaffoldBg = isDark ? AppColors.backgroundDark : AppColors.backgroundLight;
-    final cardBg = isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight;
+    final scaffoldBg =
+        isDark ? AppColors.backgroundDark : AppColors.backgroundLight;
+    final cardBg = context.surfaceBg;
     final borderCol = isDark ? AppColors.borderDark : AppColors.borderLight;
     final titleCol = isDark ? Colors.white : AppColors.textPrimaryLight;
-    final subtitleCol = isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
-    final toneMutedCol = isDark ? AppColors.textMutedDark : AppColors.textSecondaryLight;
+    final subtitleCol =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
+    final toneMutedCol =
+        isDark ? AppColors.textMutedDark : AppColors.textSecondaryLight;
 
     return Scaffold(
       backgroundColor: scaffoldBg,
       appBar: AppBar(
-        title: Text(
-          'Creative Challenges',
-          style: TextStyle(fontWeight: FontWeight.bold, color: titleCol),
-        ),
+        title: const WorkspaceTitle('Creative Challenges', Icons.bolt_rounded),
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
@@ -96,11 +97,15 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.explore_off_rounded, size: 48, color: subtitleCol),
+                          Icon(Icons.explore_off_rounded,
+                              size: 48, color: subtitleCol),
                           const SizedBox(height: 12),
                           Text(
                             'No Challenges Loaded',
-                            style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: titleCol),
+                            style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.bold,
+                                color: titleCol),
                           ),
                           const SizedBox(height: 6),
                           Text(
@@ -122,117 +127,124 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
                     ),
                   )
                 : ListView.separated(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.all(20),
-                itemCount: _challenges.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 14),
-                itemBuilder: (context, index) {
-                  final item = _challenges[index];
-                  final icon = item.targetFeature == 'reply'
-                      ? Icons.chat_bubble_outline_rounded
-                      : item.targetFeature == 'caption'
-                          ? Icons.auto_awesome_rounded
-                          : Icons.brush_outlined;
-                  final color = item.targetFeature == 'reply'
-                      ? AppColors.primary
-                      : item.targetFeature == 'caption'
-                          ? AppColors.accent
-                          : AppColors.accentPink;
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.all(20),
+                    itemCount: _challenges.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 14),
+                    itemBuilder: (context, index) {
+                      final item = _challenges[index];
+                      final icon = item.targetFeature == 'reply'
+                          ? Icons.chat_bubble_outline_rounded
+                          : item.targetFeature == 'caption'
+                              ? Icons.auto_awesome_rounded
+                              : Icons.brush_outlined;
+                      final color = item.targetFeature == 'reply'
+                          ? AppColors.lilac
+                          : item.targetFeature == 'caption'
+                              ? AppColors.peach
+                              : AppColors.mint;
 
-                  return StaggeredEntrance(
-                    index: index,
-                    child: Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: cardBg,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: borderCol),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Flexible(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: color.withOpacity(0.15),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(icon, size: 14, color: color),
-                                    const SizedBox(width: 6),
-                                    Flexible(
-                                      child: Text(
-                                        item.tag.toUpperCase(),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.bold,
-                                          color: color,
-                                        ),
+                      return StaggeredEntrance(
+                        index: index,
+                        child: Container(
+                          padding: const EdgeInsets.all(18),
+                          decoration: BoxDecoration(
+                            color: cardBg,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: borderCol),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Flexible(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: color,
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(icon,
+                                              size: 14, color: AppColors.ink),
+                                          const SizedBox(width: 6),
+                                          Flexible(
+                                            child: Text(
+                                              item.tag.toUpperCase(),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.bold,
+                                                color: AppColors.ink,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                  ],
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Tone: ${item.tone}',
+                                    style: TextStyle(
+                                        fontSize: 12, color: toneMutedCol),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                item.title,
+                                style: TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.bold,
+                                    color: titleCol),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                item.prompt,
+                                style: TextStyle(
+                                    fontSize: 13,
+                                    color: subtitleCol,
+                                    height: 1.4),
+                              ),
+                              const SizedBox(height: 14),
+                              TactileScale(
+                                child: SizedBox(
+                                  width: double.infinity,
+                                  child: ElevatedButton.icon(
+                                    onPressed: () {
+                                      HapticFeedback.lightImpact();
+                                      _startChallenge(item);
+                                    },
+                                    icon: const Icon(Icons.play_arrow_rounded,
+                                        size: 18),
+                                    label: const Text(
+                                        'Accept Challenge (+25 XP)',
+                                        style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.bold)),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: context.activeInk,
+                                      foregroundColor: context.activeOnInk,
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 10),
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Tone: ${item.tone}',
-                              style: TextStyle(
-                                  fontSize: 12, color: toneMutedCol),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          item.title,
-                          style: TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.bold, color: titleCol),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          item.prompt,
-                          style: TextStyle(
-                              fontSize: 13,
-                              color: subtitleCol,
-                              height: 1.4),
-                        ),
-                        const SizedBox(height: 14),
-                        TactileScale(
-                          child: SizedBox(
-                            width: double.infinity,
-                            child: ElevatedButton.icon(
-                              onPressed: () {
-                                HapticFeedback.lightImpact();
-                                _startChallenge(item);
-                              },
-                              icon:
-                                  const Icon(Icons.play_arrow_rounded, size: 18),
-                              label: const Text('Accept Challenge (+25 XP)',
-                                  style: TextStyle(
-                                      fontSize: 13, fontWeight: FontWeight.bold)),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: color,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 10),
-                              ),
-                            ),
+                            ],
                           ),
                         ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
-                  );
-                },
-              ),
       ),
     );
   }

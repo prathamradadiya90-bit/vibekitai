@@ -27,7 +27,9 @@ void main() {
   });
 
   group('Modern Meme & Card Maker Tests', () {
-    test('CardTemplates contains signature brand palettes and backward-compatible templates', () {
+    test(
+        'CardTemplates contains signature brand palettes and backward-compatible templates',
+        () {
       const templates = CardTemplates.all;
       expect(templates.length, greaterThanOrEqualTo(11));
 
@@ -85,7 +87,9 @@ void main() {
       expect(find.byIcon(Icons.format_quote_rounded), findsOneWidget);
     });
 
-    testWidgets('CardCanvas renders social post (tweet) layout cleanly without fake metrics or spoofed verified badge', (tester) async {
+    testWidgets(
+        'CardCanvas renders social post (tweet) layout cleanly without fake metrics or spoofed verified badge',
+        (tester) async {
       final key = GlobalKey();
       await tester.pumpWidget(
         MaterialApp(
@@ -108,14 +112,16 @@ void main() {
 
       expect(find.text('Texted first, put phone in fridge.'), findsOneWidget);
       expect(find.text('@alex_vibe'), findsOneWidget);
-      expect(find.text('@alex_vibe • Just now'), findsOneWidget);
+      expect(find.text('alex_vibe'), findsOneWidget);
       expect(find.text('@@alex_vibe • Just now'), findsNothing);
       expect(find.byIcon(Icons.verified_rounded), findsNothing);
       expect(find.text('3.4k'), findsNothing);
-      expect(find.text('Made with ReplyVibe AI'), findsNothing); // Watermark suppressed
+      expect(find.text('Made with ReplyVibe AI'),
+          findsNothing); // Watermark suppressed
     });
 
-    testWidgets('CardCanvas renders meme impact layout cleanly', (tester) async {
+    testWidgets('CardCanvas renders meme impact layout cleanly',
+        (tester) async {
       final key = GlobalKey();
       await tester.pumpWidget(
         MaterialApp(
@@ -142,7 +148,8 @@ void main() {
       expect(find.text('Made with ReplyVibe AI'), findsOneWidget);
     });
 
-    testWidgets('CardCanvas renders minimal note layout cleanly', (tester) async {
+    testWidgets('CardCanvas renders minimal note layout cleanly',
+        (tester) async {
       final key = GlobalKey();
       await tester.pumpWidget(
         MaterialApp(
@@ -163,13 +170,15 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('In a world of fast trends, remain timeless.'), findsOneWidget);
+      expect(find.text('In a world of fast trends, remain timeless.'),
+          findsOneWidget);
       expect(find.text('Daily Epiphany'), findsOneWidget);
       expect(find.byIcon(Icons.push_pin_rounded), findsOneWidget);
       expect(find.text('Made with ReplyVibe AI'), findsOneWidget);
     });
 
-    testWidgets('CardMakerScreen mounts and switches editor tabs without error', (tester) async {
+    testWidgets('CardMakerScreen mounts and switches editor tabs without error',
+        (tester) async {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [

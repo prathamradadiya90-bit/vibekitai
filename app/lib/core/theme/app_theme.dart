@@ -2,274 +2,270 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_colors.dart';
 
+/// Soft Pastel Automation Material 3 Theme (Light & Dark).
 class AppTheme {
   AppTheme._();
 
-  static ThemeData get darkTheme {
-    final baseText =
-        GoogleFonts.plusJakartaSansTextTheme(ThemeData.dark().textTheme);
+  static ThemeData get darkTheme => _build(Brightness.dark);
+  static ThemeData get lightTheme => _build(Brightness.light);
 
-    return ThemeData(
+  static ThemeData _build(Brightness brightness) {
+    final dark = brightness == Brightness.dark;
+    final canvas = dark ? AppColors.backgroundDark : AppColors.backgroundLight;
+    final surface = dark ? AppColors.surfaceDark : AppColors.surfaceLight;
+    final panel =
+        dark ? AppColors.pastelLavenderDark : AppColors.pastelLavender;
+    final neutral =
+        dark ? AppColors.pastelNeutralDark : AppColors.pastelNeutral;
+    final ink = dark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight;
+    final secondaryText =
+        dark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
+    final muted = dark ? AppColors.textMutedDark : AppColors.textMutedLight;
+    final outline = dark ? AppColors.borderDark : AppColors.borderLight;
+    final primary = dark ? AppColors.lime : AppColors.primary;
+    final onPrimary = dark ? AppColors.ink : Colors.white;
+    final accent = dark ? AppColors.periwinkle : AppColors.periwinkleDeep;
+
+    final scheme = ColorScheme.fromSeed(
+      seedColor: AppColors.periwinkleDeep,
+      brightness: brightness,
+    ).copyWith(
+      primary: primary,
+      onPrimary: onPrimary,
+      primaryContainer: panel,
+      onPrimaryContainer: ink,
+      secondary: accent,
+      onSecondary: dark ? AppColors.ink : Colors.white,
+      secondaryContainer:
+          dark ? AppColors.pastelBlushDark : AppColors.pastelBlush,
+      onSecondaryContainer: ink,
+      tertiary: dark ? AppColors.pastelMistDark : AppColors.pastelMist,
+      surface: surface,
+      surfaceContainerLowest: canvas,
+      surfaceContainerLow: surface,
+      surfaceContainer: neutral,
+      surfaceContainerHigh: panel,
+      surfaceContainerHighest: panel,
+      onSurface: ink,
+      onSurfaceVariant: muted,
+      outline: outline,
+      outlineVariant: outline,
+      error: dark ? const Color(0xFFF38BA0) : AppColors.error,
+    );
+
+    final base = ThemeData(
       useMaterial3: true,
-      brightness: Brightness.dark,
-      scaffoldBackgroundColor: AppColors.backgroundDark,
-      primaryColor: AppColors.primary,
-      colorScheme: const ColorScheme.dark(
-        primary: AppColors.accent,
-        secondary: AppColors.secondary,
-        tertiary: AppColors.accentWarm,
-        surface: AppColors.surfaceDark,
-        error: AppColors.error,
-        onPrimary: Color(0xFF1E130B),
-        onSecondary: Colors.white,
-        onSurface: AppColors.textPrimaryDark,
+      brightness: brightness,
+      colorScheme: scheme,
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: neutral.withValues(alpha: 0.6),
+      hoverColor: neutral.withValues(alpha: 0.45),
+    );
+
+    final body = GoogleFonts.plusJakartaSansTextTheme(base.textTheme);
+    final text = body.copyWith(
+      displayLarge: GoogleFonts.plusJakartaSans(
+        fontSize: 38,
+        height: 1.12,
+        fontWeight: FontWeight.w400,
+        letterSpacing: -1.1,
+        color: ink,
       ),
-      textTheme: baseText.copyWith(
-        displayLarge: GoogleFonts.outfit(
-          fontSize: 32,
-          fontWeight: FontWeight.w800,
-          color: AppColors.textPrimaryDark,
-          letterSpacing: -0.6,
-        ),
-        displayMedium: GoogleFonts.outfit(
-          fontSize: 26,
-          fontWeight: FontWeight.bold,
-          color: AppColors.textPrimaryDark,
-          letterSpacing: -0.4,
-        ),
-        titleLarge: GoogleFonts.outfit(
-          fontSize: 20,
-          fontWeight: FontWeight.w700,
-          color: AppColors.textPrimaryDark,
-          letterSpacing: -0.2,
-        ),
-        titleMedium: GoogleFonts.plusJakartaSans(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-          color: AppColors.textPrimaryDark,
-        ),
-        bodyLarge: GoogleFonts.plusJakartaSans(
-          fontSize: 15,
-          color: AppColors.textPrimaryDark,
-          height: 1.45,
-        ),
-        bodyMedium: GoogleFonts.plusJakartaSans(
-          fontSize: 13,
-          color: AppColors.textSecondaryDark,
-          height: 1.4,
-        ),
+      displayMedium: GoogleFonts.plusJakartaSans(
+        fontSize: 30,
+        height: 1.15,
+        fontWeight: FontWeight.w400,
+        letterSpacing: -0.8,
+        color: ink,
       ),
+      headlineSmall: GoogleFonts.plusJakartaSans(
+        fontSize: 22,
+        height: 1.2,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.5,
+        color: ink,
+      ),
+      titleLarge: GoogleFonts.plusJakartaSans(
+        fontSize: 19,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.4,
+        color: ink,
+      ),
+      titleMedium: body.titleMedium?.copyWith(
+        fontSize: 15.5,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.25,
+        color: ink,
+      ),
+      titleSmall: body.titleSmall?.copyWith(
+        fontSize: 13.5,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.15,
+        color: ink,
+      ),
+      bodyLarge: body.bodyLarge?.copyWith(
+        fontSize: 15,
+        height: 1.5,
+        color: ink,
+      ),
+      bodyMedium: body.bodyMedium?.copyWith(
+        fontSize: 13.5,
+        height: 1.48,
+        color: ink,
+      ),
+      bodySmall: body.bodySmall?.copyWith(
+        fontSize: 12,
+        height: 1.4,
+        color: muted,
+      ),
+      labelLarge: body.labelLarge?.copyWith(
+        fontSize: 13.5,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.1,
+      ),
+      labelMedium: body.labelMedium?.copyWith(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+      ),
+      labelSmall: body.labelSmall?.copyWith(
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+
+    final pillShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(999),
+    );
+    OutlineInputBorder fieldBorder(Color color, [double width = 1]) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(20),
+          borderSide: BorderSide(color: color, width: width),
+        );
+
+    return base.copyWith(
+      scaffoldBackgroundColor: canvas,
+      canvasColor: canvas,
+      textTheme: text,
       appBarTheme: AppBarTheme(
-        backgroundColor: AppColors.backgroundDark,
+        backgroundColor: Colors.transparent,
+        foregroundColor: ink,
+        surfaceTintColor: Colors.transparent,
+        centerTitle: false,
         elevation: 0,
-        centerTitle: true,
         scrolledUnderElevation: 0,
-        titleTextStyle: GoogleFonts.outfit(
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
-          color: AppColors.textPrimaryDark,
-        ),
-        iconTheme: const IconThemeData(color: AppColors.textPrimaryDark),
+        titleTextStyle: text.titleLarge,
+        toolbarHeight: 64,
       ),
       cardTheme: CardThemeData(
-        color: AppColors.surfaceCardDark,
+        color: surface,
         elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: AppColors.borderDark, width: 1.2),
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: outline.withValues(alpha: 0.6)),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.surfaceDark,
+        fillColor: surface,
         contentPadding:
-            const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: AppColors.borderDark),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: AppColors.borderDark),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: AppColors.accent, width: 1.5),
-        ),
-        hintStyle:
-            const TextStyle(color: AppColors.textMutedDark, fontSize: 14),
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        border: fieldBorder(outline),
+        enabledBorder: fieldBorder(outline),
+        focusedBorder: fieldBorder(primary, 1.4),
+        hintStyle: text.bodyMedium?.copyWith(color: muted),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
+          backgroundColor: primary,
+          foregroundColor: onPrimary,
           elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28), // Chic coffee pill button
-          ),
-          textStyle: GoogleFonts.plusJakartaSans(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.2,
-          ),
+          shadowColor: Colors.transparent,
+          shape: pillShape,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+          textStyle: text.labelLarge,
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: primary,
+          foregroundColor: onPrimary,
+          elevation: 0,
+          shape: pillShape,
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+          textStyle: text.labelLarge,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.textPrimaryDark,
-          side: const BorderSide(color: AppColors.accent, width: 1.2),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
-          ),
-          textStyle: GoogleFonts.plusJakartaSans(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
+          backgroundColor: surface,
+          foregroundColor: ink,
+          side: BorderSide(color: outline),
+          shape: pillShape,
+          textStyle: text.labelLarge,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: AppColors.accentWarm,
+          foregroundColor: ink,
+          textStyle: text.labelLarge,
+          shape: pillShape,
         ),
       ),
-      switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith((states) {
-          return states.contains(WidgetState.selected) ? AppColors.accent : AppColors.textMutedDark;
-        }),
-        trackColor: WidgetStateProperty.resolveWith((states) {
-          return states.contains(WidgetState.selected)
-              ? AppColors.accent.withValues(alpha: 0.35)
-              : AppColors.surfaceElevatedDark;
-        }),
+      chipTheme: ChipThemeData(
+        backgroundColor: neutral,
+        selectedColor: primary,
+        side: BorderSide.none,
+        shape: pillShape,
+        labelStyle: text.labelMedium?.copyWith(color: ink),
       ),
-    );
-  }
-
-  static ThemeData get lightTheme {
-    final baseText =
-        GoogleFonts.plusJakartaSansTextTheme(ThemeData.light().textTheme);
-
-    return ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.light,
-      scaffoldBackgroundColor: AppColors.backgroundLight,
-      primaryColor: AppColors.primary,
-      colorScheme: const ColorScheme.light(
-        primary: AppColors.primary,
-        secondary: AppColors.secondary,
-        tertiary: AppColors.accent,
-        surface: AppColors.surfaceLight,
-        error: AppColors.error,
-        onPrimary: Colors.white,
-        onSecondary: Colors.white,
-        onSurface: AppColors.textPrimaryLight,
-      ),
-      textTheme: baseText.copyWith(
-        displayLarge: GoogleFonts.outfit(
-          fontSize: 32,
-          fontWeight: FontWeight.w800,
-          color: AppColors.textPrimaryLight,
-          letterSpacing: -0.6,
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: surface,
+        indicatorColor: neutral,
+        surfaceTintColor: Colors.transparent,
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            color: states.contains(WidgetState.selected) ? ink : muted,
+            size: 22,
+          ),
         ),
-        displayMedium: GoogleFonts.outfit(
-          fontSize: 26,
-          fontWeight: FontWeight.bold,
-          color: AppColors.textPrimaryLight,
-          letterSpacing: -0.4,
-        ),
-        titleLarge: GoogleFonts.outfit(
-          fontSize: 20,
-          fontWeight: FontWeight.w700,
-          color: AppColors.textPrimaryLight,
-          letterSpacing: -0.2,
-        ),
-        titleMedium: GoogleFonts.plusJakartaSans(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-          color: AppColors.textPrimaryLight,
-        ),
-        bodyLarge: GoogleFonts.plusJakartaSans(
-          fontSize: 15,
-          color: AppColors.textPrimaryLight,
-          height: 1.45,
-        ),
-        bodyMedium: GoogleFonts.plusJakartaSans(
-          fontSize: 13,
-          color: AppColors.textSecondaryLight,
-          height: 1.4,
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => text.labelSmall?.copyWith(
+            color: states.contains(WidgetState.selected) ? ink : muted,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w700
+                : FontWeight.w500,
+          ),
         ),
       ),
-      appBarTheme: AppBarTheme(
-        backgroundColor: AppColors.backgroundLight,
-        elevation: 0,
-        centerTitle: true,
-        scrolledUnderElevation: 0,
-        titleTextStyle: GoogleFonts.outfit(
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
-          color: AppColors.textPrimaryLight,
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
-        iconTheme: const IconThemeData(color: AppColors.textPrimaryLight),
       ),
-      cardTheme: CardThemeData(
-        color: AppColors.surfaceCardLight,
-        elevation: 0,
+      dialogTheme: DialogThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: AppColors.borderLight, width: 1.2),
+          borderRadius: BorderRadius.circular(26),
         ),
       ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: AppColors.surfaceLight,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: AppColors.borderLight),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: AppColors.borderLight),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
-        ),
-        hintStyle:
-            const TextStyle(color: AppColors.textMutedLight, fontSize: 14),
+      dividerColor: outline,
+      dividerTheme: DividerThemeData(color: outline, thickness: 1, space: 1),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: dark ? neutral : AppColors.ink,
+        contentTextStyle: text.bodyMedium?.copyWith(color: Colors.white),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
-          elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28), // Chic coffee pill button
-          ),
-          textStyle: GoogleFonts.plusJakartaSans(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.2,
-          ),
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.textPrimaryLight,
-          side: const BorderSide(color: AppColors.primary, width: 1.2),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
-          ),
-          textStyle: GoogleFonts.plusJakartaSans(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+      listTileTheme: ListTileThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        iconColor: secondaryText,
+        textColor: ink,
       ),
     );
   }

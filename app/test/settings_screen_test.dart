@@ -40,7 +40,9 @@ void main() {
   }
 
   group('Modern User-Friendly Settings Screen Tests', () {
-    testWidgets('SettingsScreen mounts cleanly and renders user-friendly sections', (tester) async {
+    testWidgets(
+        'SettingsScreen mounts cleanly and renders user-friendly sections',
+        (tester) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -76,10 +78,27 @@ void main() {
 
       // Unnecessary / Developer jargon is HIDDEN by default
       expect(find.text('Backend Server Endpoint'), findsNothing);
-      expect(find.text('Engineered with Flutter & Cloudflare Workers'), findsNothing);
+      expect(find.text('Engineered with Flutter & Cloudflare Workers'),
+          findsNothing);
     });
 
-    testWidgets('Tapping version footer 7 times unlocks Developer Mode', (tester) async {
+    testWidgets('Chat shortcut explains setup before opening Android settings',
+        (tester) async {
+      await tester.pumpWidget(buildTestSettingsApp());
+      await tester.pumpAndSettle();
+      final shortcut = find.text('Chat keyboard shortcut');
+      await tester.ensureVisible(shortcut);
+      await tester.tap(shortcut);
+      await tester.pumpAndSettle();
+      expect(find.text('Use ReplyVibe in a chat'), findsOneWidget);
+      expect(find.text('Open keyboard settings'), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      expect(find.text('Use ReplyVibe in a chat'), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('Tapping version footer 7 times unlocks Developer Mode',
+        (tester) async {
       await tester.binding.setSurfaceSize(const Size(800, 2400));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 

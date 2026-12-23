@@ -98,7 +98,8 @@ class _ReferralModalState extends ConsumerState<ReferralModal> {
         AnalyticsService.instance.logEvent('referral_claimed');
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(res['message'] ?? 'Referral reward claimed! +2 credits.'),
+            content:
+                Text(res['message'] ?? 'Referral reward claimed! +2 credits.'),
             backgroundColor: AppColors.success,
           ),
         );
@@ -107,7 +108,9 @@ class _ReferralModalState extends ConsumerState<ReferralModal> {
       }
     } catch (e) {
       if (mounted) {
-        final msg = e is ApiException ? e.message : 'Unable to claim referral right now. Please try again.';
+        final msg = e is ApiException
+            ? e.message
+            : 'Unable to claim referral right now. Please try again.';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(msg),
@@ -159,10 +162,11 @@ class _ReferralModalState extends ConsumerState<ReferralModal> {
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: AppColors.accent.withValues(alpha: 0.18),
-                    shape: BoxShape.circle,
+                    color: AppColors.mint,
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Icon(Icons.group_add_rounded, color: activeAccent, size: 28),
+                  child: const Icon(Icons.group_add_rounded,
+                      color: AppColors.ink, size: 28),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -171,12 +175,13 @@ class _ReferralModalState extends ConsumerState<ReferralModal> {
                     children: [
                       Text(
                         'Refer & Earn Credits',
-                        style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                        style: theme.textTheme.titleLarge
+                            ?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       Text(
                         'Invite friends. Both of you get +2 AI credits!',
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          color: isDark ? Colors.grey[400] : Colors.grey[600],
+                          color: context.textSecondary,
                         ),
                       ),
                     ],
@@ -193,14 +198,18 @@ class _ReferralModalState extends ConsumerState<ReferralModal> {
                 decoration: BoxDecoration(
                   color: AppColors.error.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+                  border:
+                      Border.all(color: AppColors.error.withValues(alpha: 0.3)),
                 ),
                 child: Column(
                   children: [
                     Text(
                       _statsError!,
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: isDark ? Colors.white : AppColors.textPrimaryLight),
+                      style: TextStyle(
+                          color: isDark
+                              ? Colors.white
+                              : AppColors.textPrimaryLight),
                     ),
                     const SizedBox(height: 10),
                     ElevatedButton.icon(
@@ -223,7 +232,8 @@ class _ReferralModalState extends ConsumerState<ReferralModal> {
                     ],
                   ),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.accent.withValues(alpha: 0.35)),
+                  border: Border.all(
+                      color: AppColors.accent.withValues(alpha: 0.35)),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -235,10 +245,12 @@ class _ReferralModalState extends ConsumerState<ReferralModal> {
                                 fontWeight: FontWeight.bold,
                                 fontFeatures: AppTypography.tabularFigures,
                                 color: activeAccent)),
-                        const Text('Friends Joined', style: TextStyle(fontSize: 12)),
+                        const Text('Friends Joined',
+                            style: TextStyle(fontSize: 12)),
                       ],
                     ),
-                    Container(height: 36, width: 1, color: Colors.grey.withAlpha(60)),
+                    Container(
+                        height: 36, width: 1, color: Colors.grey.withAlpha(60)),
                     Column(
                       children: [
                         Text('+$_creditsEarned',
@@ -246,7 +258,8 @@ class _ReferralModalState extends ConsumerState<ReferralModal> {
                                 fontWeight: FontWeight.bold,
                                 fontFeatures: AppTypography.tabularFigures,
                                 color: successColor)),
-                        const Text('Credits Earned', style: TextStyle(fontSize: 12)),
+                        const Text('Credits Earned',
+                            style: TextStyle(fontSize: 12)),
                       ],
                     ),
                   ],
@@ -254,20 +267,28 @@ class _ReferralModalState extends ConsumerState<ReferralModal> {
               ),
               const SizedBox(height: 20),
               // Your referral code box
-              Text('Your Referral Code', style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold)),
+              Text('Your Referral Code',
+                  style: theme.textTheme.labelLarge
+                      ?.copyWith(fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 decoration: BoxDecoration(
-                  color: isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceCardLight,
+                  color: isDark
+                      ? AppColors.surfaceElevatedDark
+                      : AppColors.surfaceCardLight,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
                   children: [
                     Expanded(
                       child: Text(
-                        _referralCode.isEmpty ? 'Unavailable right now' : _referralCode,
-                        style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1),
+                        _referralCode.isEmpty
+                            ? 'Unavailable right now'
+                            : _referralCode,
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold, letterSpacing: 1),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -294,7 +315,8 @@ class _ReferralModalState extends ConsumerState<ReferralModal> {
                       ? null
                       : () {
                           AnalyticsService.instance.logEvent('referral_shared');
-                          final link = ShareService.buildReferralLink(_referralCode);
+                          final link =
+                              ShareService.buildReferralLink(_referralCode);
                           ShareService.shareText(
                             'Hey! Try ${AppConfig.appName} to create awesome replies, captions, and profile bios. Use my referral code: $_referralCode for +2 bonus credits!\n\nDownload: $link',
                           );
@@ -305,7 +327,8 @@ class _ReferralModalState extends ConsumerState<ReferralModal> {
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
                   ),
                 ),
               ),
@@ -313,7 +336,9 @@ class _ReferralModalState extends ConsumerState<ReferralModal> {
               const Divider(),
               const SizedBox(height: 12),
               // Enter friend's code
-              Text('Have a referral code?', style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold)),
+              Text('Have a referral code?',
+                  style: theme.textTheme.labelLarge
+                      ?.copyWith(fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -329,7 +354,9 @@ class _ReferralModalState extends ConsumerState<ReferralModal> {
                         hintText: "Enter friend's code",
                         isDense: true,
                         filled: true,
-                        fillColor: isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceCardLight,
+                        fillColor: isDark
+                            ? AppColors.surfaceElevatedDark
+                            : AppColors.surfaceCardLight,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide.none,
@@ -345,11 +372,17 @@ class _ReferralModalState extends ConsumerState<ReferralModal> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.success,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 20, vertical: 14),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
                       ),
                       child: _isClaiming
-                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: Colors.white))
                           : const Text('Claim'),
                     ),
                   ),

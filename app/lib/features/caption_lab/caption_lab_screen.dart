@@ -1,3 +1,4 @@
+import '../../core/widgets/workspace_title.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +13,7 @@ import '../../core/widgets/language_picker.dart';
 import '../../core/widgets/loading_shimmer.dart';
 import '../../core/widgets/motion_widgets.dart';
 import '../../core/widgets/primary_button.dart';
+import '../../core/widgets/prompt_panel.dart';
 import '../../core/widgets/quota_badge.dart';
 import '../../core/widgets/result_card.dart';
 import '../../core/widgets/tone_chips.dart';
@@ -121,27 +123,29 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
     );
 
     final success = await ref.read(captionGenerationProvider.notifier).execute(
-      request: request,
-      caller: () => ref.read(apiClientProvider).generateCaption(request),
-      getCreditsRemaining: (res) => res.creditsRemaining,
-      buildHistoryItems: (res) {
-        final items = <HistoryItem>[];
-        if (res.captions.isNotEmpty) {
-          items.add(
-            HistoryItem(
-              id: const Uuid().v4(),
-              title: topic.length > 40 ? '${topic.substring(0, 40)}...' : topic,
-              content: res.captions.first,
-              type: 'caption',
-              category: '$_selectedPlatform • $_selectedTone',
-              createdAt: DateTime.now(),
-            ),
-          );
-        }
-        return items;
-      },
-      actionType: 'caption',
-    );
+          request: request,
+          caller: () => ref.read(apiClientProvider).generateCaption(request),
+          getCreditsRemaining: (res) => res.creditsRemaining,
+          buildHistoryItems: (res) {
+            final items = <HistoryItem>[];
+            if (res.captions.isNotEmpty) {
+              items.add(
+                HistoryItem(
+                  id: const Uuid().v4(),
+                  title: topic.length > 40
+                      ? '${topic.substring(0, 40)}...'
+                      : topic,
+                  content: res.captions.first,
+                  type: 'caption',
+                  category: '$_selectedPlatform • $_selectedTone',
+                  createdAt: DateTime.now(),
+                ),
+              );
+            }
+            return items;
+          },
+          actionType: 'caption',
+        );
 
     if (mounted) {
       final genState = ref.read(captionGenerationProvider);
@@ -155,7 +159,9 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
         await prefs.recordToneUsed(_selectedTone);
         await prefs.recordLanguageUsed(_selectedLanguage);
         if (mounted) {
-          await ref.read(achievementServiceProvider).checkAndUnlockAchievements(context: context);
+          await ref
+              .read(achievementServiceProvider)
+              .checkAndUnlockAchievements(context: context);
         }
       }
     }
@@ -207,8 +213,10 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(isFav ? 'Saved to Favorites!' : 'Removed from Favorites'),
-          backgroundColor: isFav ? AppColors.success : AppColors.surfaceElevatedDark,
+          content:
+              Text(isFav ? 'Saved to Favorites!' : 'Removed from Favorites'),
+          backgroundColor:
+              isFav ? AppColors.success : AppColors.surfaceElevatedDark,
           duration: const Duration(seconds: 2),
           behavior: SnackBarBehavior.floating,
         ),
@@ -223,19 +231,22 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
 
     final List<Map<String, dynamic>> quickScenarios = [
       {
-        'prompt': 'Sunday morning aesthetic coffee dump with books and quiet vibes',
+        'prompt':
+            'Sunday morning aesthetic coffee dump with books and quiet vibes',
         'vibe': 'Aesthetic',
         'label': 'Sunday Cafe',
         'icon': Icons.coffee_rounded,
       },
       {
-        'prompt': 'Goa beach trip with best friends, sunset cocktails and road trip',
+        'prompt':
+            'Goa beach trip with best friends, sunset cocktails and road trip',
         'vibe': 'Trendy',
         'label': 'Goa Trip',
         'icon': Icons.flight_takeoff_rounded,
       },
       {
-        'prompt': 'Monday morning gym workout, building discipline and personal bests',
+        'prompt':
+            'Monday morning gym workout, building discipline and personal bests',
         'vibe': 'Confident',
         'label': 'Gym Grind',
         'icon': Icons.fitness_center_rounded,
@@ -248,12 +259,10 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
       },
     ];
 
-    return Scaffold(
+    return AppNavigationScaffold(
+      currentIndex: 1,
       appBar: AppBar(
-        title: const Text(
-          'Caption Lab',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
+        title: const WorkspaceTitle('Caption Lab', Icons.auto_awesome_rounded),
         actions: const [
           Padding(
             padding: EdgeInsets.only(right: AppSpacing.md),
@@ -268,36 +277,36 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // 1. Topic Input Field
-            Container(
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight,
-                borderRadius: AppSpacing.roundedMd,
-                border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
-              ),
-              padding: AppSpacing.paddingMd,
-              child: Column(
-                children: [
-                  TextField(
-                    controller: _topicController,
-                    maxLines: 4,
-                    maxLength: _maxChars,
-                    style: TextStyle(
-                      color: isDark ? Colors.white : AppColors.textPrimaryLight,
-                      fontSize: 15,
-                    ),
-                    decoration: InputDecoration(
-                      filled: false,
-                      hintText: 'What is your photo, reel, or status about? (e.g. Goa trip with friends, new cafe launch)...',
-                      hintStyle: TextStyle(
-                        color: isDark ? AppColors.textMutedDark : AppColors.textSecondaryLight,
-                      ),
-                      border: InputBorder.none,
-                      counterStyle: TextStyle(
-                        color: isDark ? AppColors.textMutedDark : AppColors.textSecondaryLight,
-                      ),
-                    ),
+            PromptPanel(
+              label: 'Caption topic',
+              icon: Icons.photo_outlined,
+              tint: AppColors.peach,
+              child: TextField(
+                controller: _topicController,
+                maxLines: 4,
+                maxLength: _maxChars,
+                style: TextStyle(
+                  color: isDark ? Colors.white : AppColors.textPrimaryLight,
+                  fontSize: 15,
+                ),
+                decoration: InputDecoration(
+                  filled: false,
+                  hintText:
+                      'What is your photo, reel, or status about? (e.g. Goa trip with friends, new cafe launch)...',
+                  hintStyle: TextStyle(
+                    color: isDark
+                        ? AppColors.textMutedDark
+                        : AppColors.textSecondaryLight,
                   ),
-                ],
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  counterStyle: TextStyle(
+                    color: isDark
+                        ? AppColors.textMutedDark
+                        : AppColors.textSecondaryLight,
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 10),
@@ -316,7 +325,9 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                    color: isDark
+                        ? AppColors.textSecondaryDark
+                        : AppColors.textSecondaryLight,
                   ),
                 ),
               ],
@@ -338,14 +349,17 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
                       },
                       borderRadius: BorderRadius.circular(16),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
                           color: isDark
                               ? AppColors.surfaceElevatedDark
                               : AppColors.surfaceCardLight,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: isDark ? AppColors.borderDark : AppColors.borderLight,
+                            color: isDark
+                                ? AppColors.borderDark
+                                : AppColors.borderLight,
                           ),
                         ),
                         child: Row(
@@ -354,7 +368,9 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
                             Icon(
                               sc['icon'] as IconData,
                               size: 12,
-                              color: isDark ? AppColors.accentWarm : AppColors.primary,
+                              color: isDark
+                                  ? AppColors.accentWarm
+                                  : AppColors.primary,
                             ),
                             const SizedBox(width: 5),
                             Text(
@@ -362,7 +378,9 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: isDark ? AppColors.accentWarm : AppColors.primary,
+                                color: isDark
+                                    ? AppColors.accentWarm
+                                    : AppColors.primary,
                               ),
                             ),
                           ],
@@ -382,7 +400,9 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
                 Text(
                   'Target Platform',
                   style: TextStyle(
-                    color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                    color: isDark
+                        ? AppColors.textSecondaryDark
+                        : AppColors.textSecondaryLight,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
@@ -390,7 +410,9 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
                 Text(
                   'Formats hooks & hashtags',
                   style: TextStyle(
-                    color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
+                    color: isDark
+                        ? AppColors.textMutedDark
+                        : AppColors.textMutedLight,
                     fontSize: 11,
                   ),
                 ),
@@ -398,20 +420,29 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
             ),
             const SizedBox(height: AppSpacing.sm),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 2),
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md, vertical: 2),
               decoration: BoxDecoration(
-                color: isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight,
+                color: isDark
+                    ? AppColors.surfaceCardDark
+                    : AppColors.surfaceCardLight,
                 borderRadius: AppSpacing.roundedMd,
-                border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+                border: Border.all(
+                    color:
+                        isDark ? AppColors.borderDark : AppColors.borderLight),
               ),
               child: DropdownButtonHideUnderline(
                 child: DropdownButton<String>(
                   value: _selectedPlatform,
                   isExpanded: true,
-                  dropdownColor: isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceCardLight,
+                  dropdownColor: isDark
+                      ? AppColors.surfaceElevatedDark
+                      : AppColors.surfaceCardLight,
                   icon: Icon(
                     Icons.arrow_drop_down,
-                    color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                    color: isDark
+                        ? AppColors.textSecondaryDark
+                        : AppColors.textSecondaryLight,
                   ),
                   items: _platforms.map((p) {
                     return DropdownMenuItem<String>(
@@ -419,7 +450,9 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
                       child: Text(
                         p,
                         style: TextStyle(
-                          color: isDark ? Colors.white : AppColors.textPrimaryLight,
+                          color: isDark
+                              ? Colors.white
+                              : AppColors.textPrimaryLight,
                           fontSize: 14,
                         ),
                       ),
@@ -437,7 +470,9 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
             Text(
               'Select Vibe',
               style: TextStyle(
-                color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                color: isDark
+                    ? AppColors.textSecondaryDark
+                    : AppColors.textSecondaryLight,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
               ),
@@ -460,7 +495,9 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
                       Text(
                         'Language',
                         style: TextStyle(
-                          color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                          color: isDark
+                              ? AppColors.textSecondaryDark
+                              : AppColors.textSecondaryLight,
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
@@ -469,7 +506,8 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
                       LanguagePicker(
                         languages: _languages,
                         selectedLanguage: _selectedLanguage,
-                        onChanged: (lang) => setState(() => _selectedLanguage = lang),
+                        onChanged: (lang) =>
+                            setState(() => _selectedLanguage = lang),
                       ),
                     ],
                   ),
@@ -482,27 +520,39 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
                       Text(
                         'Length',
                         style: TextStyle(
-                          color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                          color: isDark
+                              ? AppColors.textSecondaryDark
+                              : AppColors.textSecondaryLight,
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.md, vertical: 2),
                         decoration: BoxDecoration(
-                          color: isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight,
+                          color: isDark
+                              ? AppColors.surfaceCardDark
+                              : AppColors.surfaceCardLight,
                           borderRadius: AppSpacing.roundedMd,
-                          border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+                          border: Border.all(
+                              color: isDark
+                                  ? AppColors.borderDark
+                                  : AppColors.borderLight),
                         ),
                         child: DropdownButtonHideUnderline(
                           child: DropdownButton<String>(
                             value: _selectedLength,
                             isExpanded: true,
-                            dropdownColor: isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceCardLight,
+                            dropdownColor: isDark
+                                ? AppColors.surfaceElevatedDark
+                                : AppColors.surfaceCardLight,
                             icon: Icon(
                               Icons.arrow_drop_down,
-                              color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                              color: isDark
+                                  ? AppColors.textSecondaryDark
+                                  : AppColors.textSecondaryLight,
                             ),
                             items: _lengths.map((len) {
                               return DropdownMenuItem<String>(
@@ -510,14 +560,18 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
                                 child: Text(
                                   len['label']!,
                                   style: TextStyle(
-                                    color: isDark ? Colors.white : AppColors.textPrimaryLight,
+                                    color: isDark
+                                        ? Colors.white
+                                        : AppColors.textPrimaryLight,
                                     fontSize: 14,
                                   ),
                                 ),
                               );
                             }).toList(),
                             onChanged: (val) {
-                              if (val != null) setState(() => _selectedLength = val);
+                              if (val != null) {
+                                setState(() => _selectedLength = val);
+                              }
                             },
                           ),
                         ),
@@ -543,13 +597,16 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
                     children: [
                       Checkbox(
                         value: _includeHooks,
-                        onChanged: (val) => setState(() => _includeHooks = val ?? true),
+                        onChanged: (val) =>
+                            setState(() => _includeHooks = val ?? true),
                         activeColor: AppColors.primary,
                       ),
                       Text(
                         'Include Reel Hooks',
                         style: TextStyle(
-                          color: isDark ? Colors.white : AppColors.textPrimaryLight,
+                          color: isDark
+                              ? Colors.white
+                              : AppColors.textPrimaryLight,
                           fontSize: 13,
                         ),
                       ),
@@ -557,20 +614,24 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
                   ),
                 ),
                 InkWell(
-                  onTap: () => setState(() => _includeHashtags = !_includeHashtags),
+                  onTap: () =>
+                      setState(() => _includeHashtags = !_includeHashtags),
                   borderRadius: BorderRadius.circular(8),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Checkbox(
                         value: _includeHashtags,
-                        onChanged: (val) => setState(() => _includeHashtags = val ?? true),
+                        onChanged: (val) =>
+                            setState(() => _includeHashtags = val ?? true),
                         activeColor: AppColors.primary,
                       ),
                       Text(
                         'Include Hashtags',
                         style: TextStyle(
-                          color: isDark ? Colors.white : AppColors.textPrimaryLight,
+                          color: isDark
+                              ? Colors.white
+                              : AppColors.textPrimaryLight,
                           fontSize: 13,
                         ),
                       ),
@@ -618,22 +679,22 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
               ),
               const SizedBox(height: AppSpacing.sm),
               ...genState.result!.captions.asMap().entries.map(
-                (entry) => StaggeredEntrance(
-                  key: ValueKey('cap_${entry.key}_${entry.value.hashCode}'),
-                  index: entry.key,
-                  child: ResultCard(
-                    content: entry.value,
-                    category: '$_selectedPlatform • $_selectedTone',
-                    isFavorite: _favoritedTexts.contains(entry.value),
-                    onFavoriteToggle: () => _toggleFavorite(
-                      entry.value,
-                      _topicController.text.trim().isNotEmpty
-                          ? 'Caption: ${_topicController.text.trim()}'
-                          : 'Caption',
+                    (entry) => StaggeredEntrance(
+                      key: ValueKey('cap_${entry.key}_${entry.value.hashCode}'),
+                      index: entry.key,
+                      child: ResultCard(
+                        content: entry.value,
+                        category: '$_selectedPlatform • $_selectedTone',
+                        isFavorite: _favoritedTexts.contains(entry.value),
+                        onFavoriteToggle: () => _toggleFavorite(
+                          entry.value,
+                          _topicController.text.trim().isNotEmpty
+                              ? 'Caption: ${_topicController.text.trim()}'
+                              : 'Caption',
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
 
               // Hooks
               if (genState.result!.hooks.isNotEmpty) ...[
@@ -648,18 +709,20 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 ...genState.result!.hooks.asMap().entries.map(
-                  (entry) => StaggeredEntrance(
-                    key: ValueKey('hook_${entry.key}_${entry.value.hashCode}'),
-                    index: entry.key + 2,
-                    child: ResultCard(
-                      content: entry.value,
-                      subtitle: 'HOOK',
-                      category: 'Reel Hook',
-                      isFavorite: _favoritedTexts.contains(entry.value),
-                      onFavoriteToggle: () => _toggleFavorite(entry.value, 'Reel Hook'),
+                      (entry) => StaggeredEntrance(
+                        key: ValueKey(
+                            'hook_${entry.key}_${entry.value.hashCode}'),
+                        index: entry.key + 2,
+                        child: ResultCard(
+                          content: entry.value,
+                          subtitle: 'HOOK',
+                          category: 'Reel Hook',
+                          isFavorite: _favoritedTexts.contains(entry.value),
+                          onFavoriteToggle: () =>
+                              _toggleFavorite(entry.value, 'Reel Hook'),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
               ],
 
               // Call to Actions
@@ -675,18 +738,20 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 ...genState.result!.callToActions.asMap().entries.map(
-                  (entry) => StaggeredEntrance(
-                    key: ValueKey('cta_${entry.key}_${entry.value.hashCode}'),
-                    index: entry.key + 3,
-                    child: ResultCard(
-                      content: entry.value,
-                      subtitle: 'CALL TO ACTION',
-                      category: 'Call to Action',
-                      isFavorite: _favoritedTexts.contains(entry.value),
-                      onFavoriteToggle: () => _toggleFavorite(entry.value, 'Call to Action'),
+                      (entry) => StaggeredEntrance(
+                        key: ValueKey(
+                            'cta_${entry.key}_${entry.value.hashCode}'),
+                        index: entry.key + 3,
+                        child: ResultCard(
+                          content: entry.value,
+                          subtitle: 'CALL TO ACTION',
+                          category: 'Call to Action',
+                          isFavorite: _favoritedTexts.contains(entry.value),
+                          onFavoriteToggle: () =>
+                              _toggleFavorite(entry.value, 'Call to Action'),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
               ],
 
               // Hashtags
@@ -707,7 +772,8 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
                     content: genState.result!.hashtags.join(' '),
                     subtitle: 'CATEGORIZED HASHTAGS',
                     category: 'Hashtags',
-                    isFavorite: _favoritedTexts.contains(genState.result!.hashtags.join(' ')),
+                    isFavorite: _favoritedTexts
+                        .contains(genState.result!.hashtags.join(' ')),
                     onFavoriteToggle: () => _toggleFavorite(
                       genState.result!.hashtags.join(' '),
                       'Hashtags',
@@ -719,7 +785,6 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: const AppBottomNav(currentIndex: 1),
     );
   }
 }

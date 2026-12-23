@@ -18,7 +18,8 @@ import 'package:vibekit_ai/features/studio/studio_screen.dart';
 
 void main() {
   group('Theme Contrast & Accessibility Verification Tests', () {
-    testWidgets('ResultCard renders cleanly in Light and Dark themes', (tester) async {
+    testWidgets('ResultCard renders cleanly in Light and Dark themes',
+        (tester) async {
       for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
         await tester.pumpWidget(
           ProviderScope(
@@ -37,13 +38,15 @@ void main() {
 
         expect(find.text('Test savage comeback content'), findsOneWidget);
         expect(find.text('Savage Option'), findsOneWidget);
-        expect(find.byIcon(Icons.copy), findsOneWidget);
-        expect(find.byIcon(Icons.share_outlined), findsOneWidget);
-        expect(find.text('Make Card'), findsOneWidget);
+        expect(find.byIcon(Icons.copy_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.ios_share_rounded), findsOneWidget);
+        expect(find.text('Make card'), findsOneWidget);
       }
     });
 
-    testWidgets('ToneChips adapts to selected and unselected states in Light & Dark mode', (tester) async {
+    testWidgets(
+        'ToneChips adapts to selected and unselected states in Light & Dark mode',
+        (tester) async {
       for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
         String selected = 'Savage';
         await tester.pumpWidget(
@@ -73,7 +76,9 @@ void main() {
       }
     });
 
-    testWidgets('ErrorView renders error message legibly across brightness modes', (tester) async {
+    testWidgets(
+        'ErrorView renders error message legibly across brightness modes',
+        (tester) async {
       for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
         bool retried = false;
         await tester.pumpWidget(
@@ -89,15 +94,16 @@ void main() {
         );
 
         expect(find.text('Something went wrong'), findsOneWidget);
-        expect(find.text('Tap to retry'), findsOneWidget);
+        expect(find.text('Try again'), findsOneWidget);
 
-        await tester.tap(find.text('Tap to retry'));
+        await tester.tap(find.text('Try again'));
         await tester.pump();
         expect(retried, isTrue);
       }
     });
 
-    testWidgets('LoadingShimmer animates without throwing in Light & Dark mode', (tester) async {
+    testWidgets('LoadingShimmer animates without throwing in Light & Dark mode',
+        (tester) async {
       for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
         await tester.pumpWidget(
           MaterialApp(
@@ -114,8 +120,10 @@ void main() {
       }
     });
 
-    testWidgets('QuotaBadge renders in Light & Dark modes without overflowing', (tester) async {
-      SharedPreferences.setMockInitialValues({'cached_credits': 5, 'cached_is_pro': false});
+    testWidgets('QuotaBadge renders in Light & Dark modes without overflowing',
+        (tester) async {
+      SharedPreferences.setMockInitialValues(
+          {'cached_credits': 5, 'cached_is_pro': false});
       final prefs = await PreferencesService.create();
 
       for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
@@ -134,12 +142,15 @@ void main() {
         );
 
         expect(find.byType(QuotaBadge), findsOneWidget);
-        expect(find.text('5 Left'), findsOneWidget);
+        expect(find.text('5 credits'), findsOneWidget);
       }
     });
 
-    testWidgets('PaywallScreen renders in Light and Dark themes without contrast errors', (tester) async {
-      SharedPreferences.setMockInitialValues({'cached_credits': 5, 'cached_is_pro': false});
+    testWidgets(
+        'PaywallScreen renders in Light and Dark themes without contrast errors',
+        (tester) async {
+      SharedPreferences.setMockInitialValues(
+          {'cached_credits': 5, 'cached_is_pro': false});
       final prefs = await PreferencesService.create();
 
       for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
@@ -166,7 +177,9 @@ void main() {
       }
     });
 
-    testWidgets('Shared AI content report sheet renders all moderation options and submits cleanly', (tester) async {
+    testWidgets(
+        'Shared AI content report sheet renders all moderation options and submits cleanly',
+        (tester) async {
       await tester.pumpWidget(
         ProviderScope(
           child: MaterialApp(
@@ -201,8 +214,11 @@ void main() {
       expect(find.text('Report AI Content'), findsNothing);
     });
 
-    testWidgets('StudioScreen renders all four creator modes across Light & Dark themes', (tester) async {
-      SharedPreferences.setMockInitialValues({'cached_credits': 3, 'cached_is_pro': false});
+    testWidgets(
+        'StudioScreen renders all four creator modes across Light & Dark themes',
+        (tester) async {
+      SharedPreferences.setMockInitialValues(
+          {'cached_credits': 3, 'cached_is_pro': false});
       final prefs = await PreferencesService.create();
 
       for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
@@ -218,14 +234,19 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('AI Studio'), findsOneWidget);
+        expect(find.text('What are we replying to?'), findsOneWidget);
         expect(find.text('Reply'), findsOneWidget);
-        expect(find.text('Vibe Check'), findsOneWidget);
+        for (final mode in ['Vibe', 'Caption', 'Bio']) {
+          expect(find.widgetWithText(ChoiceChip, mode), findsOneWidget);
+        }
       }
     });
 
-    testWidgets('OnboardingScreen renders slides and adapts to Light and Dark themes', (tester) async {
-      SharedPreferences.setMockInitialValues({'vibekit_onboarding_completed': false});
+    testWidgets(
+        'OnboardingScreen renders slides and adapts to Light and Dark themes',
+        (tester) async {
+      SharedPreferences.setMockInitialValues(
+          {'vibekit_onboarding_completed': false});
       final prefs = await PreferencesService.create();
 
       for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
@@ -241,14 +262,14 @@ void main() {
           ),
         );
 
-        expect(find.text(AppConfig.appName.toUpperCase()), findsOneWidget);
-        expect(find.text('Clever Replies in Seconds'), findsOneWidget);
+        expect(find.text(AppConfig.appName), findsOneWidget);
+        expect(find.text('Stuck on a reply?'), findsOneWidget);
         expect(find.text('Continue'), findsOneWidget);
 
         // Advance to slide 1
         await tester.tap(find.text('Continue'));
         await tester.pumpAndSettle();
-        expect(find.text('Viral Captions & Reel Hooks'), findsOneWidget);
+        expect(find.text('Keep track of your credits.'), findsOneWidget);
       }
     });
   });

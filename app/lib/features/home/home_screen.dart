@@ -1,2146 +1,1478 @@
-import 'dart:convert';
-import 'package:flutter/foundation.dart';
+import '../studio/widgets/voice_profile_sheet.dart';
+import '../../core/widgets/studio_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../core/config/app_config.dart';
+import 'package:uuid/uuid.dart';
+
 import '../../core/constants/app_colors.dart';
-import '../../core/constants/app_durations.dart';
-import '../../core/constants/app_typography.dart';
 import '../../core/providers/app_providers.dart';
-import '../../core/widgets/adaptive_banner_widget.dart';
+import '../../core/services/achievement_service.dart';
+import '../../core/services/voice_profile_service.dart';
+import '../../core/utils/clipboard_parser.dart';
 import '../../core/widgets/app_bottom_nav.dart';
-import '../../core/widgets/espresso_emblems.dart';
-import '../../core/widgets/motion_widgets.dart';
-import '../../models/challenge_model.dart';
+import '../../core/widgets/dribbble_widgets.dart';
+import '../../core/widgets/error_view.dart';
+import '../../core/widgets/result_card.dart';
+import '../../models/generation_models.dart';
 import '../../models/history_item.dart';
 import '../streaks/providers/streak_provider.dart';
-import '../referrals/presentation/referral_modal.dart';
-import '../../core/services/achievement_service.dart';
 
+/// Unified creator mode.
+enum StudioTab {
+  reply(
+    'reply',
+    'Reply',
+    'Smart response to any text or DM',
+    Icons.chat_bubble_outline_rounded,
+  ),
+  vibeCheck(
+    'vibe_check',
+    'Vibe',
+    'Decode mixed signals & red flags',
+    Icons.radar_rounded,
+  ),
+  caption(
+    'caption',
+    'Caption',
+    'Sharp captions, hooks & hashtags',
+    Icons.auto_awesome_outlined,
+  ),
+  bio(
+    'bio',
+    'Bio',
+    'Clean profile bios & handles',
+    Icons.person_outline_rounded,
+  );
+
+  final String id;
+  final String label;
+  final String description;
+  final IconData icon;
+  const StudioTab(this.id, this.label, this.description, this.icon);
+
+  static StudioTab fromId(String? id) {
+    if (id == null) return StudioTab.reply;
+    return StudioTab.values.firstWhere(
+      (t) => t.id == id,
+      orElse: () => StudioTab.reply,
+    );
+  }
+}
+
+class _VibeModeOption {
+  final String id;
+  final String label;
+  const _VibeModeOption(this.id, this.label);
+}
+
+class _QuickStarter {
+  final StudioTab tab;
+  final String title;
+  final String subtitle;
+  final String prompt;
+  final String option;
+  final IconData topIcon;
+
+  const _QuickStarter({
+    required this.tab,
+    required this.title,
+    required this.subtitle,
+    required this.prompt,
+    required this.option,
+    required this.topIcon,
+  });
+}
+
+/// Focused, uncluttered Home / Compose screen in the Soft Pastel Dot-Grid UI.
+/// Contains only what you need: one headline, one mode pill bar, one clean
+/// pastel composer card, live results, and 2 curated starters for the active mode.
 class HomeScreen extends ConsumerStatefulWidget {
-  const HomeScreen({super.key});
+  final String? initialTabId;
+  final String? initialPrompt;
+  final String? initialOption;
+  final String? initialLanguage;
+  final bool fromChallenge;
+
+  const HomeScreen({
+    super.key,
+    this.initialTabId,
+    this.initialPrompt,
+    this.initialOption,
+    this.initialLanguage,
+    this.fromChallenge = false,
+  });
 
   @override
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  ChallengeModel? _todaysChallenge;
-  List<HistoryItem> _recentCreations = [];
-  List<HistoryItem> _savedFavorites = [];
-  bool _showSavedPlaybook = false;
-  int _sparkIndex = 0;
-  int _sparkDirection = 1;
-  bool _showAllShortcuts = false;
-  bool _isStartingRewardedAd = false;
+  late StudioTab _activeTab;
+  final TextEditingController _textController = TextEditingController();
+  final FocusNode _inputFocusNode = FocusNode();
+  final ScrollController _scrollController = ScrollController();
 
-  static const List<Map<String, String>> _viralSparks = [
-    {
-      'title': 'Check a message for red flags',
-      'subtitle': 'Spot guilt-tripping, love bombing, or genuine green flags in seconds.',
-      'prompt': "My ex was totally crazy, you are the only one who gets me so don't let me down.",
-      'buttonText': 'Check Red Flags',
-      'option': 'flags',
-      'tab': 'vibe_check',
-    },
-    {
-      'title': 'Reply to a silent story post',
-      'subtitle': 'Send a natural opener to an Instagram or Snapchat story without sounding forced.',
-      'prompt': "Reacting to an aesthetic late night ramen story with no caption",
-      'buttonText': 'Get Story Replies',
-      'option': 'story',
-      'tab': 'vibe_check',
-    },
-    {
-      'title': 'Check your texting chemistry',
-      'subtitle': 'See how your conversation reads and get balanced, witty reply ideas.',
-      'prompt': "Him: you have good music taste. Her: only took you 3 months to notice.",
-      'buttonText': 'Check Chemistry',
-      'option': 'chemistry',
-      'tab': 'vibe_check',
-    },
-    {
-      'title': 'Reply to a one-word "k." text',
-      'subtitle': 'Turn a dry one-word text into a confident, funny, or playful reply.',
-      'prompt': "Replying to 'k' after 6 hours of silence",
-      'buttonText': 'See Reply Ideas',
-      'option': 'Savage',
-      'tab': 'reply',
-    },
-    {
-      'title': 'Handle a late-night "wyd?" text',
-      'subtitle': 'Choose between smooth charm or setting a clear, relaxed boundary.',
-      'prompt': "Replying to 'wyd' at 1:47 AM",
-      'buttonText': 'See Reply Ideas',
-      'option': 'Rizz',
-      'tab': 'reply',
-    },
-    {
-      'title': 'Reply calmly to "we need to talk"',
-      'subtitle': 'Keep your cool with calm, direct responses that stay composed.',
-      'prompt': "Responding calmly to 'we need to talk'",
-      'buttonText': 'See Calm Replies',
-      'option': 'Confident',
-      'tab': 'reply',
-    },
-    {
-      'title': 'Restart a quiet conversation',
-      'subtitle': 'Reach back out naturally after weeks of silence with zero awkwardness.',
-      'prompt': "Re-ignite a conversation that went cold 3 weeks ago",
-      'buttonText': 'Get Icebreakers',
-      'option': 'revival',
-      'tab': 'vibe_check',
-    },
-    {
-      'title': 'Shorten an overthought draft',
-      'subtitle': 'Trim a nervous long paragraph into a clear, confident message.',
-      'prompt': "Overthinking what to text without sounding desperate or anxious",
-      'buttonText': 'Polish This Draft',
-      'option': 'overthinking',
-      'tab': 'vibe_check',
-    },
-    {
-      'title': 'Write a sincere apology text',
-      'subtitle': 'Say sorry thoughtfully and calm an argument without making excuses.',
-      'prompt': "Sincere apology after losing my temper and sending a harsh text",
-      'buttonText': 'Write Apology',
-      'option': 'apology',
-      'tab': 'vibe_check',
-    },
-    {
-      'title': 'Send a better dating app opener',
-      'subtitle': 'Skip boring "hey" messages with playful openers based on their profile.',
-      'prompt': "Creative icebreaker opening line for dating app match who loves hiking and dogs",
-      'buttonText': 'Get Openers',
-      'option': 'Opener',
-      'tab': 'reply',
-    },
-    {
-      'title': 'Respond when left on delivered',
-      'subtitle': 'Reply casually without sounding annoyed or overly eager.',
-      'prompt': "Replying to someone who left me on delivered for 18 hours",
-      'buttonText': 'See Chill Replies',
-      'option': 'Unbothered',
-      'tab': 'reply',
-    },
-    {
-      'title': 'Cancel plans politely',
-      'subtitle': 'Turn down plans kindly when you need rest without feeling guilty.',
-      'prompt': "Polite excuse to cancel plans tonight because social battery is zero",
-      'buttonText': 'Get Polite Excuses',
-      'option': 'excuse',
-      'tab': 'vibe_check',
-    },
+  final Set<String> _favoritedTexts = {};
+  bool _showSaved = false;
+  bool _challengeAwarded = false;
+  bool _isWatchingAd = false;
+
+  // Per-mode options
+  String _replyTone = 'Witty';
+  bool _showWritingOptions = false;
+  String _replyLength = 'medium';
+  String _replyContext = '';
+  late List<String> _savedPrompts;
+  String _vibeMode = 'flags';
+  String _captionVibe = 'Aesthetic';
+  String _captionPlatform = 'Instagram';
+  String _bioVibe = 'Minimalist';
+  String _bioPlatform = 'Instagram';
+  String _selectedLanguage = 'English';
+
+  static const _languages = ['English', 'Hindi', 'Hinglish', 'Gujarati'];
+
+  static const _replyTones = [
+    'Witty',
+    'Funny',
+    'Friendly',
+    'Flirty',
+    'Confident',
+    'Savage',
+    'Unbothered',
+    'Chill',
+    'Professional',
+    'Polite',
+    'Supportive',
+    'Rizz',
+    'Opener',
   ];
+
+  static const _vibeModes = [
+    _VibeModeOption('flags', 'Flag Scanner'),
+    _VibeModeOption('decoder', 'Text Decrypter'),
+    _VibeModeOption('roast', 'Roast Me'),
+    _VibeModeOption('polish', 'Vibe Polish'),
+    _VibeModeOption('dating', 'Date Doctor'),
+    _VibeModeOption('chemistry', 'Chemistry Match'),
+    _VibeModeOption('work', 'Boss Mode'),
+    _VibeModeOption('overthinking', 'Overthinking Fix'),
+  ];
+
+  static const _captionVibes = [
+    'Aesthetic',
+    'Minimalist',
+    'Witty',
+    'Trendy',
+    'Confident',
+    'Humorous',
+    'Savage',
+    'Poetic',
+  ];
+
+  static const _bioVibes = [
+    'Minimalist',
+    'Aesthetic',
+    'Witty',
+    'Professional',
+    'Creative',
+    'Bold',
+  ];
+
+  static const Map<StudioTab, List<_QuickStarter>> _startersByTab = {
+    StudioTab.reply: [
+      _QuickStarter(
+        tab: StudioTab.reply,
+        title: 'Reply to "k." with effortless wit',
+        subtitle: 'Turn a dry one-word text into a sharp comeback.',
+        prompt: 'k.',
+        option: 'Unbothered',
+        topIcon: Icons.chat_bubble_rounded,
+      ),
+      _QuickStarter(
+        tab: StudioTab.reply,
+        title: 'Follow up at work with calm confidence',
+        subtitle: 'Check in on scope, timeline, or next steps politely.',
+        prompt:
+            'Following up on our discussion regarding scope expansion and timeline.',
+        option: 'Professional',
+        topIcon: Icons.work_rounded,
+      ),
+    ],
+    StudioTab.vibeCheck: [
+      _QuickStarter(
+        tab: StudioTab.vibeCheck,
+        title: 'Scan texts for red flags & mixed signals',
+        subtitle: 'Get an honest vibe score, decode, and 3 rewrites.',
+        prompt:
+            'Texts me all night, but takes 8 hours to reply during the day and never makes plans.',
+        option: 'flags',
+        topIcon: Icons.flag_rounded,
+      ),
+      _QuickStarter(
+        tab: StudioTab.vibeCheck,
+        title: 'Decrypt "It\'s totally fine."',
+        subtitle: 'Uncover subtext and craft a calm, mature reply.',
+        prompt: 'It\'s totally fine. Do whatever you want.',
+        option: 'decoder',
+        topIcon: Icons.psychology_rounded,
+      ),
+    ],
+    StudioTab.caption: [
+      _QuickStarter(
+        tab: StudioTab.caption,
+        title: 'Cozy Sunday coffee post caption',
+        subtitle: 'Clean aesthetic caption, hook, and hashtags.',
+        prompt:
+            'Slow Sunday morning with an oat flat white, warm rain, and chapter four.',
+        option: 'Aesthetic',
+        topIcon: Icons.coffee_rounded,
+      ),
+      _QuickStarter(
+        tab: StudioTab.caption,
+        title: 'Golden hour photo dump',
+        subtitle: 'Short minimal lines ready for Instagram or Reels.',
+        prompt: 'Sunsets are proof that endings can often be beautiful too.',
+        option: 'Minimalist',
+        topIcon: Icons.wb_twilight_rounded,
+      ),
+    ],
+    StudioTab.bio: [
+      _QuickStarter(
+        tab: StudioTab.bio,
+        title: 'Minimalist creator or founder bio',
+        subtitle: 'Crisp one-liner plus matching handle ideas.',
+        prompt:
+            'Building thoughtful AI tools for creators. Obsessed with clean typography & coffee.',
+        option: 'Minimalist',
+        topIcon: Icons.person_rounded,
+      ),
+      _QuickStarter(
+        tab: StudioTab.bio,
+        title: 'Witty everyday profile bio',
+        subtitle: 'Playful and self-aware without trying too hard.',
+        prompt:
+            'Professional overthinker, playlist curator, full-time matcha enthusiast.',
+        option: 'Witty',
+        topIcon: Icons.auto_awesome_rounded,
+      ),
+    ],
+  };
+
+  int get _maxChars => switch (_activeTab) {
+        StudioTab.reply => 500,
+        StudioTab.vibeCheck => 600,
+        StudioTab.caption => 400,
+        StudioTab.bio => 300,
+      };
+
+  String get _placeholder => switch (_activeTab) {
+        StudioTab.reply => 'Paste a message to reply to...',
+        StudioTab.vibeCheck => 'Paste a chat or draft to analyze...',
+        StudioTab.caption => 'Describe your photo or reel...',
+        StudioTab.bio => 'Share your vibe, role, or interests...',
+      };
+
+  Color _pastelForTab(BuildContext context, StudioTab tab) => switch (tab) {
+        StudioTab.reply => context.lavenderCard,
+        StudioTab.vibeCheck => context.blushCard,
+        StudioTab.caption => context.mistCard,
+        StudioTab.bio => context.lavenderCard,
+      };
 
   @override
   void initState() {
     super.initState();
-    _loadDashboardData();
-  }
+    _activeTab = StudioTab.fromId(widget.initialTabId);
+    _savedPrompts = ref.read(preferencesServiceProvider).getSavedPresets();
+    final lang = (widget.initialLanguage != null &&
+            _languages.contains(widget.initialLanguage))
+        ? widget.initialLanguage!
+        : ref.read(languageProvider);
+    if (_languages.contains(lang)) _selectedLanguage = lang;
 
-  Future<void> _loadDashboardData() async {
-    try {
-      // 1. Load bundled daily challenge
-      final jsonString =
-          await rootBundle.loadString('assets/data/challenges.json');
-      final list = jsonDecode(jsonString) as List<dynamic>;
-      ChallengeModel? challenge;
-      if (list.isNotEmpty) {
-        // Pick challenge based on day of year
-        final dayOfYear = DateTime.now()
-            .difference(DateTime(DateTime.now().year, 1, 1))
-            .inDays;
-        final index = dayOfYear % list.length;
-        challenge =
-            ChallengeModel.fromJson(list[index] as Map<String, dynamic>);
-      }
-
-      // 2. Load recent items & favorited Playbook entries from LocalDatabase
-      final db = ref.read(localDatabaseProvider);
-      final recent = await db.getItems(limit: 5);
-      final favorites = await db.getItems(onlyFavorites: true, limit: 8);
-
-      if (mounted) {
-        setState(() {
-          _todaysChallenge = challenge;
-          _recentCreations = recent;
-          _savedFavorites = favorites;
-        });
-        ref.read(achievementServiceProvider).checkAndUnlockAchievements(context: context);
-      }
-    } catch (e) {
-      debugPrint('HomeScreen: Error loading data: $e');
+    if (widget.initialPrompt != null && widget.initialPrompt!.isNotEmpty) {
+      final p = widget.initialPrompt!;
+      _textController.text =
+          p.length > _maxChars ? p.substring(0, _maxChars) : p;
     }
+    if (widget.initialOption != null) {
+      _applyOption(widget.initialOption!);
+    }
+    _syncFavorites();
   }
 
-  Future<void> _reloadRecentCreations() async {
+  void _applyOption(String option) {
+    if (_replyTones.contains(option)) _replyTone = option;
+    if (_vibeModes.any((m) => m.id == option)) _vibeMode = option;
+    if (_captionVibes.contains(option)) _captionVibe = option;
+    if (_bioVibes.contains(option)) _bioVibe = option;
+  }
+
+  Future<void> _syncFavorites() async {
     try {
       final db = ref.read(localDatabaseProvider);
-      final recent = await db.getItems(limit: 5);
-      final favorites = await db.getItems(onlyFavorites: true, limit: 8);
-      if (mounted) {
-        setState(() {
-          _recentCreations = recent;
-          _savedFavorites = favorites;
-        });
-      }
+      final favs = await db.getItems(onlyFavorites: true, limit: 150);
+      if (!mounted) return;
+      setState(() {
+        _favoritedTexts
+          ..clear()
+          ..addAll(favs.map((i) => i.content));
+      });
     } catch (_) {}
   }
 
-  String _getGreeting() {
-    final hour = DateTime.now().hour;
-    if (hour < 12) return 'Good morning';
-    if (hour < 17) return 'Good afternoon';
-    return 'Good evening';
-  }
-
-  Future<void> _watchRewardedAd() async {
-    if (_isStartingRewardedAd) return;
-    if (!ref.read(quotaProvider).canWatchRewardedAd) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Daily rewarded ads limit reached.'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
-      return;
+  @override
+  void didUpdateWidget(covariant HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialTabId != null &&
+        widget.initialTabId != oldWidget.initialTabId) {
+      _activeTab = StudioTab.fromId(widget.initialTabId);
     }
-    _isStartingRewardedAd = true;
-    try {
-      final adMob = ref.read(adMobServiceProvider);
-      final quotaNotifier = ref.read(quotaProvider.notifier);
-      final apiClient = ref.read(apiClientProvider);
-      final instId = ref.read(preferencesServiceProvider).getAppInstanceId();
-
-      final nonce = await apiClient.requestAdNonce();
-      final rewardId = 'rew_${DateTime.now().millisecondsSinceEpoch}';
-      final customData = jsonEncode({
-        'userId': instId,
-        if (nonce != null) 'nonce': nonce,
-        'rewardId': rewardId,
-        'timestamp': DateTime.now().millisecondsSinceEpoch,
-      });
-
-      bool failureNotified = false;
-      final showed = await adMob.showRewardedAd(
-        userId: instId,
-        customData: customData,
-        onRewardEarned: (reward) async {
-          final verified = await quotaNotifier.grantRewardCredit(
-            nonce: nonce,
-            rewardId: rewardId,
-          );
-          if (mounted) {
-            if (verified) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('+3 Bonus AI Credits unlocked!'),
-                  backgroundColor: AppColors.success,
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
-            } else {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Could not verify reward. Please try again.'),
-                  backgroundColor: AppColors.error,
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
-            }
-          }
-        },
-        onAdFailed: () {
-          failureNotified = true;
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Ad is loading. Please try again in a moment.'),
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
-          }
-        },
-      );
-
-      if (!showed && !failureNotified && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Ad is loading. Please try again in a moment.'),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
-    } finally {
-      _isStartingRewardedAd = false;
+    if (widget.initialPrompt != null &&
+        widget.initialPrompt != oldWidget.initialPrompt) {
+      final p = widget.initialPrompt!;
+      _textController.text =
+          p.length > _maxChars ? p.substring(0, _maxChars) : p;
+    }
+    if (widget.initialOption != null &&
+        widget.initialOption != oldWidget.initialOption) {
+      _applyOption(widget.initialOption!);
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    ref.listen<int>(historyRevisionProvider, (_, __) => _reloadRecentCreations());
-    final quota = ref.watch(quotaProvider);
-    final streak = ref.watch(streakProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+  void dispose() {
+    _inputFocusNode.dispose();
+    _textController.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
 
-    return Scaffold(
+  void _useStarter(_QuickStarter starter) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _activeTab = starter.tab;
+      _applyOption(starter.option);
+      _textController.text = starter.prompt;
+      _textController.selection =
+          TextSelection.collapsed(offset: starter.prompt.length);
+    });
+    _inputFocusNode.requestFocus();
+  }
+
+  Future<void> _savePrompt() async {
+    final prompt = _textController.text.trim();
+    final prompts = [prompt, ..._savedPrompts.where((item) => item != prompt)]
+        .take(8)
+        .toList();
+    await ref.read(preferencesServiceProvider).setSavedPresets(prompts);
+    if (mounted) setState(() => _savedPrompts = prompts);
+  }
+
+  void _resetDraft() {
+    HapticFeedback.selectionClick();
+    _textController.clear();
+    ref.invalidate(replyGenerationProvider);
+    ref.invalidate(vibeCheckGenerationProvider);
+    ref.invalidate(captionGenerationProvider);
+    ref.invalidate(bioGenerationProvider);
+    setState(() {});
+    _inputFocusNode.requestFocus();
+  }
+
+  Future<void> _pasteFromClipboard() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final raw = data?.text ?? '';
+    if (!mounted) return;
+    if (raw.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Clipboard is empty')),
+      );
+      return;
+    }
+    final cleaned = ClipboardParser.needsCleanup(raw)
+        ? ClipboardParser.cleanChatSnippet(raw)
+        : raw.trim();
+    final bounded =
+        cleaned.length > _maxChars ? cleaned.substring(0, _maxChars) : cleaned;
+    setState(() {
+      _textController.text = bounded;
+      _textController.selection =
+          TextSelection.collapsed(offset: bounded.length);
+    });
+    _inputFocusNode.requestFocus();
+  }
+
+  Future<void> _toggleFavorite(String text) async {
+    final db = ref.read(localDatabaseProvider);
+    final category = switch (_activeTab) {
+      StudioTab.reply => '$_replyTone • $_selectedLanguage',
+      StudioTab.vibeCheck => '$_vibeMode • $_selectedLanguage',
+      StudioTab.caption => '$_captionVibe • $_captionPlatform',
+      StudioTab.bio => '$_bioVibe • $_bioPlatform',
+    };
+    final newFav = await db.toggleFavoriteByContent(
+      content: text,
+      type: _activeTab.id,
+      category: category,
+      title: text.length > 40 ? '${text.substring(0, 40)}...' : text,
+    );
+    ref.read(historyRevisionProvider.notifier).state++;
+    if (!mounted) return;
+    setState(() {
+      if (newFav) {
+        _favoritedTexts.add(text);
+      } else {
+        _favoritedTexts.remove(text);
+      }
+    });
+  }
+
+  Future<void> _handleGenerate() async {
+    final text = _textController.text.trim();
+    if (text.isEmpty) {
+      _inputFocusNode.requestFocus();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Type a prompt or tap a starter below')),
+      );
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+    final voiceProfile = ref.read(voiceProfileProvider);
+    bool success = false;
+
+    switch (_activeTab) {
+      case StudioTab.reply:
+        final contextual = '[Context: $_replyContext] $text';
+        final req = ReplyRequest(
+          message: VoiceProfileService.applyToInputPrompt(
+            _replyContext.isNotEmpty && contextual.length <= _maxChars
+                ? contextual
+                : text,
+            profile: voiceProfile,
+            maxLength: _maxChars,
+          ),
+          tone: _replyTone,
+          language: _selectedLanguage,
+          length: _replyLength,
+          count: 3,
+        );
+        success = await ref.read(replyGenerationProvider.notifier).execute(
+              request: req,
+              caller: () async {
+                final res =
+                    await ref.read(apiClientProvider).generateReply(req);
+                return VoiceProfileService.formatReplyResponse(
+                  res,
+                  voiceProfile,
+                );
+              },
+              getCreditsRemaining: (res) => res.creditsRemaining,
+              isOfflineFallback: (res) => res.isOfflineFallback,
+              buildHistoryItems: (res) => res.suggestions
+                  .map(
+                    (s) => HistoryItem(
+                      id: const Uuid().v4(),
+                      title: text.length > 40
+                          ? '${text.substring(0, 40)}...'
+                          : text,
+                      content: s,
+                      type: 'reply',
+                      category: '$_replyTone • $_selectedLanguage',
+                      createdAt: DateTime.now(),
+                    ),
+                  )
+                  .toList(),
+              actionType: 'reply',
+            );
+        break;
+
+      case StudioTab.vibeCheck:
+        final req = VibeCheckRequest(
+          text: VoiceProfileService.applyToInputPrompt(
+            text,
+            profile: voiceProfile,
+            maxLength: _maxChars,
+          ),
+          mode: _vibeMode,
+          language: _selectedLanguage,
+        );
+        success = await ref.read(vibeCheckGenerationProvider.notifier).execute(
+              request: req,
+              caller: () async {
+                final res = await ref.read(apiClientProvider).checkVibe(req);
+                return VoiceProfileService.formatVibeCheckResponse(
+                  res,
+                  voiceProfile,
+                );
+              },
+              getCreditsRemaining: (res) => res.creditsRemaining,
+              isOfflineFallback: (res) => res.isOfflineFallback,
+              buildHistoryItems: (res) => [
+                HistoryItem(
+                  id: const Uuid().v4(),
+                  title: 'Vibe Check: ${res.score}/100 (${res.title})',
+                  content:
+                      '${res.verdict}\n\nTop Rewrite:\n${res.rewrites.isNotEmpty ? res.rewrites.first : ''}',
+                  type: 'vibe_check',
+                  category: '$_vibeMode • $_selectedLanguage',
+                  createdAt: DateTime.now(),
+                ),
+              ],
+              actionType: 'vibe_check',
+            );
+        break;
+
+      case StudioTab.caption:
+        final req = CaptionRequest(
+          topic: VoiceProfileService.applyToInputPrompt(
+            text,
+            profile: voiceProfile,
+            maxLength: _maxChars,
+          ),
+          tone: _captionVibe,
+          language: _selectedLanguage,
+          platform: _captionPlatform,
+          includeHooks: true,
+          includeHashtags: true,
+        );
+        success = await ref.read(captionGenerationProvider.notifier).execute(
+              request: req,
+              caller: () async {
+                final res =
+                    await ref.read(apiClientProvider).generateCaption(req);
+                return VoiceProfileService.formatCaptionResponse(
+                  res,
+                  voiceProfile,
+                );
+              },
+              getCreditsRemaining: (res) => res.creditsRemaining,
+              isOfflineFallback: (res) => res.isOfflineFallback,
+              buildHistoryItems: (res) => res.captions
+                  .map(
+                    (c) => HistoryItem(
+                      id: const Uuid().v4(),
+                      title: text.length > 40
+                          ? '${text.substring(0, 40)}...'
+                          : text,
+                      content: res.hashtags.isEmpty
+                          ? c
+                          : '$c\n\n${res.hashtags.join(' ')}',
+                      type: 'caption',
+                      category: '$_captionVibe • $_captionPlatform',
+                      createdAt: DateTime.now(),
+                    ),
+                  )
+                  .toList(),
+              actionType: 'caption',
+            );
+        break;
+
+      case StudioTab.bio:
+        final req = BioRequest(
+          interests: VoiceProfileService.applyToInputPrompt(
+            text,
+            profile: voiceProfile,
+            maxLength: _maxChars,
+          ),
+          platform: _bioPlatform,
+          vibe: _bioVibe,
+          language: _selectedLanguage,
+          includeUsernames: true,
+        );
+        success = await ref.read(bioGenerationProvider.notifier).execute(
+              request: req,
+              caller: () async {
+                final res = await ref.read(apiClientProvider).generateBio(req);
+                return VoiceProfileService.formatBioResponse(res, voiceProfile);
+              },
+              getCreditsRemaining: (res) => res.creditsRemaining,
+              isOfflineFallback: (res) => res.isOfflineFallback,
+              buildHistoryItems: (res) => res.bios
+                  .map(
+                    (b) => HistoryItem(
+                      id: const Uuid().v4(),
+                      title: 'Bio for $_bioPlatform',
+                      content: b,
+                      type: 'bio',
+                      category: '$_bioVibe • $_bioPlatform',
+                      createdAt: DateTime.now(),
+                    ),
+                  )
+                  .toList(),
+              actionType: 'bio',
+            );
+        break;
+    }
+
+    if (!mounted) return;
+    final quotaExceeded = switch (_activeTab) {
+      StudioTab.reply => ref.read(replyGenerationProvider).isQuotaExceeded,
+      StudioTab.vibeCheck =>
+        ref.read(vibeCheckGenerationProvider).isQuotaExceeded,
+      StudioTab.caption => ref.read(captionGenerationProvider).isQuotaExceeded,
+      StudioTab.bio => ref.read(bioGenerationProvider).isQuotaExceeded,
+    };
+    if (quotaExceeded) {
+      _showOutOfCreditsSheet();
+      return;
+    }
+
+    if (success) {
+      HapticFeedback.lightImpact();
+      ref.read(streakProvider.notifier).recordAction('generate');
+      if (widget.fromChallenge && !_challengeAwarded) {
+        _challengeAwarded = true;
+        await ref.read(preferencesServiceProvider).incrementChallengesSolved();
+        ref.read(streakProvider.notifier).recordAction('challenge');
+      }
+      if (mounted) {
+        ref.read(reviewServiceProvider).checkAndPromptReview(context);
+        await ref
+            .read(achievementServiceProvider)
+            .checkAndUnlockAchievements(context: context);
+      }
+    }
+  }
+
+  void _handleRemix(String preset) {
+    setState(() {
+      if (preset == 'shorter' && _activeTab == StudioTab.reply) {
+        _replyLength = 'short';
+      } else if (preset == 'bolder') {
+        if (_activeTab == StudioTab.reply) _replyTone = 'Savage';
+        if (_activeTab == StudioTab.caption) _captionVibe = 'Confident';
+        if (_activeTab == StudioTab.bio) _bioVibe = 'Bold';
+        if (_activeTab == StudioTab.vibeCheck) _vibeMode = 'roast';
+      }
+    });
+    _handleGenerate();
+  }
+
+  Future<void> _showOutOfCreditsSheet() async {
+    final quota = ref.read(quotaProvider);
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const MixedWeightHeadline(
+                segments: [
+                  ('Out of ', false),
+                  ('credits', true),
+                  (' today', false),
+                ],
+                fontSize: 24,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Upgrade to Pro for 200 monthly generations, or watch an ad when available.',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 13.5,
+                  color: context.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(sheetCtx);
+                    context.push('/paywall');
+                  },
+                  child: const Text('Upgrade to Pro'),
+                ),
+              ),
+              if (quota.canWatchRewardedAd) ...[
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: _isWatchingAd
+                        ? null
+                        : () async {
+                            Navigator.pop(sheetCtx);
+                            setState(() => _isWatchingAd = true);
+                            final granted = await ref
+                                .read(quotaProvider.notifier)
+                                .grantRewardCredit();
+                            if (mounted) {
+                              setState(() => _isWatchingAd = false);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    granted
+                                        ? '+3 credits added'
+                                        : 'Rewarded ads are only available on mobile.',
+                                  ),
+                                ),
+                              );
+                            }
+                          },
+                    child: const Text('Watch ad for +3 credits'),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  bool get _hasActiveResult => switch (_activeTab) {
+        StudioTab.reply => ref.read(replyGenerationProvider).result != null ||
+            ref.read(replyGenerationProvider).isGenerating ||
+            ref.read(replyGenerationProvider).errorMessage != null,
+        StudioTab.vibeCheck =>
+          ref.read(vibeCheckGenerationProvider).result != null ||
+              ref.read(vibeCheckGenerationProvider).isGenerating ||
+              ref.read(vibeCheckGenerationProvider).errorMessage != null,
+        StudioTab.caption =>
+          ref.read(captionGenerationProvider).result != null ||
+              ref.read(captionGenerationProvider).isGenerating ||
+              ref.read(captionGenerationProvider).errorMessage != null,
+        StudioTab.bio => ref.read(bioGenerationProvider).result != null ||
+            ref.read(bioGenerationProvider).isGenerating ||
+            ref.read(bioGenerationProvider).errorMessage != null,
+      };
+
+  bool get _isGenerating => switch (_activeTab) {
+        StudioTab.reply => ref.watch(replyGenerationProvider).isGenerating,
+        StudioTab.vibeCheck =>
+          ref.watch(vibeCheckGenerationProvider).isGenerating,
+        StudioTab.caption => ref.watch(captionGenerationProvider).isGenerating,
+        StudioTab.bio => ref.watch(bioGenerationProvider).isGenerating,
+      };
+
+  String? get _activeError => switch (_activeTab) {
+        StudioTab.reply => ref.watch(replyGenerationProvider).errorMessage,
+        StudioTab.vibeCheck =>
+          ref.watch(vibeCheckGenerationProvider).errorMessage,
+        StudioTab.caption => ref.watch(captionGenerationProvider).errorMessage,
+        StudioTab.bio => ref.watch(bioGenerationProvider).errorMessage,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final isWide = AppNavigationScaffold.showsSidebar(context);
+    final hasResults = _hasActiveResult;
+    final isGenerating = _isGenerating;
+    final errorMsg = _activeError;
+    final starters = _startersByTab[_activeTab] ?? const [];
+
+    return AppNavigationScaffold(
+      currentIndex: 0,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: () async {
-            await ref.read(quotaProvider.notifier).refresh();
-            await ref.read(streakProvider.notifier).fetchStreak();
-            await _loadDashboardData();
+        child: CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.enter, meta: true):
+                _handleGenerate,
+            const SingleActivator(LogicalKeyboardKey.enter, control: true):
+                _handleGenerate,
           },
           child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Top Header: Clean greeting, App Title, Responsive Actions (Zero Overflow)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
+            controller: _scrollController,
+            physics: const BouncingScrollPhysics(),
+            padding: EdgeInsets.symmetric(horizontal: isWide ? 28 : 0),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1050),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            _getGreeting(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: 0.2,
-                              color: isDark
-                                  ? AppColors.textSecondaryDark
-                                  : AppColors.textSecondaryLight,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  AppConfig.appName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.outfit(
-                                    fontSize: 26,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: -0.6,
-                                    color: isDark
-                                        ? AppColors.textPrimaryDark
-                                        : AppColors.textPrimaryLight,
-                                  ),
-                                ),
-                              ),
-                              if (quota.isPro) ...[
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    gradient: AppColors.accentGradient,
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: const Text(
-                                    'PRO',
-                                    style: TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.white),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerRight,
+                    // Minimal Top Bar
+                    if (!isWide)
+                      DribbbleTopBar(
+                        primaryLabel: hasResults ? 'New' : 'Settings',
+                        primaryIcon: hasResults
+                            ? Icons.add_rounded
+                            : Icons.settings_outlined,
+                        onPrimaryTap: hasResults
+                            ? _resetDraft
+                            : () => context.go('/settings'),
+                      )
+                    else
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
                         child: Row(
-                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            // Vibe Insights Shortcut
-                            TactileScale(
-                              child: IconButton(
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                                onPressed: () {
-                                  HapticFeedback.selectionClick();
-                                  context.push('/insights');
-                                },
-                                icon: Icon(
-                                  Icons.insights_rounded,
-                                  color: isDark ? AppColors.accentWarm : AppColors.primary,
-                                  size: 20,
-                                ),
-                                tooltip: 'Your Vibe Insights',
+                            const Spacer(),
+                            if (hasResults)
+                              SoftPillActionButton(
+                                label: 'New draft',
+                                onTap: _resetDraft,
                               ),
-                            ),
-                            // Quick Light / Dark Theme Switcher
-                            TactileScale(
-                              child: IconButton(
-                                padding: EdgeInsets.zero,
-                                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                                onPressed: () {
-                                  HapticFeedback.lightImpact();
-                                  ref.read(themeModeProvider.notifier).toggleTheme();
-                                },
-                                icon: AnimatedSwitcher(
-                                  duration: AppDurations.fast,
-                                  switchInCurve: AppCurves.cremaSpring,
-                                  transitionBuilder: (child, animation) =>
-                                      ScaleTransition(scale: animation, child: child),
-                                  child: Icon(
-                                    isDark
-                                        ? Icons.wb_sunny_rounded
-                                        : Icons.nightlight_round,
-                                    key: ValueKey<bool>(isDark),
-                                    color: AppColors.accent,
-                                    size: 20,
-                                  ),
-                                ),
-                                tooltip: 'Toggle Theme',
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            TactileScale(
-                              child: InkWell(
-                                onTap: () => context.push('/streaks'),
-                                borderRadius: BorderRadius.circular(20),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 9, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.warning.withValues(alpha: 0.14),
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(
-                                        color: AppColors.warning.withValues(alpha: 0.38)),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const EspressoFlameBadge(size: 14),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        '${streak.currentStreak}',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 12,
-                                          fontFeatures: AppTypography.tabularFigures,
-                                          color: isDark
-                                              ? AppColors.amberGold
-                                              : const Color(0xFFB45309),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
                           ],
                         ),
                       ),
-                    ),
-                  ],
-                ),
 
-                const SizedBox(height: 18),
+                    Padding(
+                      padding:
+                          EdgeInsets.symmetric(horizontal: isWide ? 4 : 18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SizedBox(height: 8),
 
-                // 1. Hero Daily Vibe Spark Card (Swipeable, Clean, Engaging)
-                Builder(
-                  builder: (context) {
-                    final currentSpark = _viralSparks[_sparkIndex % _viralSparks.length];
-                    void stepSpark(int delta) {
-                      HapticFeedback.selectionClick();
-                      setState(() {
-                        _sparkDirection = delta >= 0 ? 1 : -1;
-                        _sparkIndex =
-                            (_sparkIndex + delta) % _viralSparks.length;
-                      });
-                    }
-
-                    return GestureDetector(
-                      onHorizontalDragEnd: (details) {
-                        final vx = details.primaryVelocity ?? 0;
-                        if (vx < -220) {
-                          stepSpark(1);
-                        } else if (vx > 220) {
-                          stepSpark(-1);
-                        }
-                      },
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-                        decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF221710) : Colors.white,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(
-                            color: isDark ? AppColors.borderDark : const Color(0xFFEDE4D8),
-                            width: 1.2,
+                          StudioBanner(
+                            title: switch (_activeTab) {
+                              StudioTab.reply => 'What are we replying to?',
+                              StudioTab.caption => 'Give your post a caption.',
+                              StudioTab.vibeCheck => 'How does it sound?',
+                              StudioTab.bio => 'Introduce yourself.',
+                            },
+                            description: switch (_activeTab) {
+                              StudioTab.reply =>
+                                'Paste a message and pick a reply that sounds like you.',
+                              StudioTab.caption =>
+                                'Describe your photo, video or idea.',
+                              StudioTab.vibeCheck =>
+                                'Explore how someone might read a message.',
+                              StudioTab.bio =>
+                                'Turn a few of your interests into a short profile.',
+                            },
+                            icon: _activeTab == StudioTab.reply
+                                ? null
+                                : _activeTab.icon,
                           ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: (isDark ? Colors.black : const Color(0xFF6B4226))
-                                  .withOpacity(isDark ? 0.35 : 0.05),
-                              blurRadius: 18,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Clean Top Row: Clear Demo Badge & Next Button
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: isDark ? const Color(0xFF382315) : const Color(0xFFFFF3E8),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.auto_awesome_rounded,
-                                        size: 13,
-                                        color: isDark ? AppColors.accent : AppColors.primary,
-                                      ),
-                                      const SizedBox(width: 5),
-                                      Text(
-                                        'EXAMPLE TO TRY',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w800,
-                                          letterSpacing: 0.7,
-                                          color: isDark
-                                              ? AppColors.accentWarm
-                                              : AppColors.primary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                TactileScale(
-                                  child: InkWell(
-                                    onTap: () => stepSpark(1),
-                                    borderRadius: BorderRadius.circular(20),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                      decoration: BoxDecoration(
-                                        color: isDark ? AppColors.surfaceElevatedDark : const Color(0xFFF7F1E8),
-                                        borderRadius: BorderRadius.circular(20),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            Icons.refresh_rounded,
-                                            size: 13,
-                                            color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            'Next',
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w600,
-                                              color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 14),
-
-                            // Clear Example Content with Directional Pour Transition
-                            AnimatedSwitcher(
-                              duration: AppDurations.normal,
-                              switchInCurve: AppCurves.espressoPour,
-                              switchOutCurve: Curves.easeInQuad,
-                              transitionBuilder: (child, animation) => FadeTransition(
-                                opacity: animation,
-                                child: SlideTransition(
-                                  position: Tween<Offset>(
-                                    begin: Offset(0.03 * _sparkDirection, 0),
-                                    end: Offset.zero,
-                                  ).animate(animation),
-                                  child: child,
-                                ),
+                          const SizedBox(height: 16),
+                          Wrap(spacing: 8, runSpacing: 4, children: [
+                            for (final tab in StudioTab.values)
+                              ChoiceChip(
+                                label: Text(tab.label),
+                                avatar: isWide
+                                    ? Icon(tab.icon,
+                                        size: 17,
+                                        color: _activeTab == tab
+                                            ? context.activeOnInk
+                                            : context.textSecondary)
+                                    : null,
+                                labelPadding:
+                                    const EdgeInsets.symmetric(horizontal: 5),
+                                showCheckmark: false,
+                                selected: tab == _activeTab,
+                                selectedColor: context.activeInk,
+                                labelStyle: TextStyle(
+                                    color: tab == _activeTab
+                                        ? context.activeOnInk
+                                        : context.textPrimary),
+                                onSelected: (_) {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _activeTab = tab);
+                                },
                               ),
-                              child: Column(
-                                key: ValueKey<int>(_sparkIndex),
+                          ]),
+                          const SizedBox(height: 12),
+                          LayoutBuilder(builder: (context, constraints) {
+                            final composer = _buildComposerCard(context,
+                                isGenerating: isGenerating);
+                            if (hasResults || starters.isEmpty) return composer;
+                            final examples = _exampleList(starters);
+                            if (constraints.maxWidth < 720) {
+                              return Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    composer,
+                                    const SizedBox(height: 18),
+                                    examples,
+                                  ]);
+                            }
+                            return Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  // Plain-English Title
-                                  Text(
-                                    currentSpark['title']!,
-                                    style: GoogleFonts.outfit(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: -0.3,
-                                      height: 1.25,
-                                      color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    currentSpark['subtitle']!,
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      height: 1.4,
-                                      color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 12),
-
-                                  // Clear Sample Quote Box
-                                  Container(
-                                    width: double.infinity,
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                                    decoration: BoxDecoration(
-                                      color: isDark ? const Color(0xFF1B110A) : const Color(0xFFFBF6EF),
-                                      borderRadius: BorderRadius.circular(14),
-                                      border: Border.all(
-                                        color: isDark ? AppColors.borderDark : const Color(0xFFE5DDD0),
-                                        width: 1,
-                                      ),
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          'Sample text',
-                                          style: TextStyle(
-                                            fontSize: 10.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: isDark
-                                                ? AppColors.textSecondaryDark
-                                                : AppColors.textSecondaryLight,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 3),
-                                        Text(
-                                          '"${currentSpark['prompt']!}"',
-                                          maxLines: 3,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: GoogleFonts.plusJakartaSans(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w500,
-                                            color: isDark
-                                                ? const Color(0xFFFFD199)
-                                                : const Color(0xFF4A2A14),
-                                            height: 1.4,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
+                                  Expanded(flex: 5, child: composer),
+                                  const SizedBox(width: 18),
+                                  Expanded(flex: 3, child: examples),
+                                ]);
+                          }),
+                          // 4. Live Results / Loading / Error OR 2 Mode Starters
+                          if (isGenerating) ...[
+                            const SizedBox(height: 18),
+                            Container(
+                              padding: const EdgeInsets.all(20),
+                              decoration: BoxDecoration(
+                                color: context.surfaceBg,
+                                borderRadius: BorderRadius.circular(24),
+                                border: Border.all(color: context.borderCol),
                               ),
-                            ),
-                            const SizedBox(height: 10),
-
-                            // Subtle Swipeable Deck Progress Dots
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: List.generate(_viralSparks.length, (i) {
-                                final active = i == _sparkIndex % _viralSparks.length;
-                                return AnimatedContainer(
-                                  duration: AppDurations.normal,
-                                  curve: AppCurves.espressoPour,
-                                  margin: const EdgeInsets.symmetric(horizontal: 2.5),
-                                  height: 4,
-                                  width: active ? 16 : 4,
-                                  decoration: BoxDecoration(
-                                    color: active
-                                        ? (isDark ? AppColors.accent : AppColors.primary)
-                                        : (isDark ? AppColors.borderDark : AppColors.borderLight),
-                                    borderRadius: BorderRadius.circular(3),
-                                  ),
-                                );
-                              }),
-                            ),
-                            const SizedBox(height: 12),
-
-                            // Primary CTA Button: Try This Example
-                            TactileScale(
-                              child: InkWell(
-                                onTap: () {
-                                  HapticFeedback.mediumImpact();
-                                  final targetTab = currentSpark['tab'] ?? 'reply';
-                                  context.push(
-                                    '/studio?tab=$targetTab&prompt=${Uri.encodeComponent(currentSpark['prompt']!)}&option=${currentSpark['option']!}',
-                                  );
-                                },
-                                borderRadius: BorderRadius.circular(16),
-                                child: Container(
-                                  width: double.infinity,
-                                  padding: const EdgeInsets.symmetric(vertical: 13),
-                                  decoration: BoxDecoration(
-                                    gradient: isDark
-                                        ? const LinearGradient(
-                                            colors: [Color(0xFFD07A39), Color(0xFF9C4D1E)],
-                                            begin: Alignment.topLeft,
-                                            end: Alignment.bottomRight,
-                                          )
-                                        : AppColors.primaryGradient,
-                                    borderRadius: BorderRadius.circular(16),
-                                    border: isDark
-                                        ? Border.all(
-                                            color: AppColors.accent.withValues(alpha: 0.45),
-                                          )
-                                        : null,
-                                    boxShadow: !kIsWeb
-                                        ? [
-                                            BoxShadow(
-                                              color: AppColors.primary.withValues(alpha: 0.22),
-                                              blurRadius: 12,
-                                              offset: const Offset(0, 3),
-                                            ),
-                                          ]
-                                        : null,
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      const Icon(
-                                        Icons.bolt_rounded,
-                                        size: 18,
-                                        color: Color(0xFFFFD199),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Flexible(
-                                        child: Text(
-                                          '${currentSpark['buttonText']!} →',
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.bold,
-                                            letterSpacing: 0.1,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-
-                            // Clear Secondary Link: Write/Paste Your Own Message
-                            Center(
-                              child: TactileScale(
-                                child: TextButton.icon(
-                                  onPressed: () {
-                                    HapticFeedback.selectionClick();
-                                    final targetTab = currentSpark['tab'] ?? 'reply';
-                                    context.push('/studio?tab=$targetTab&prompt=');
-                                  },
-                                  icon: Icon(
-                                    Icons.edit_outlined,
-                                    size: 14,
-                                    color: isDark ? AppColors.accentWarm : AppColors.primary,
-                                  ),
-                                  label: Text(
-                                    'Or paste your own message instead',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: isDark ? AppColors.accentWarm : AppColors.primary,
-                                    ),
-                                  ),
-                                  style: TextButton.styleFrom(
-                                    visualDensity: VisualDensity.compact,
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-
-                const SizedBox(height: 22),
-
-                // Core Studio Action Cards Grid (Front & Center)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Creative Studios',
-                      style: GoogleFonts.outfit(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                      ),
-                    ),
-                    InkWell(
-                      onTap: () => context.push('/paywall'),
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceElevatedLight,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: isDark ? AppColors.borderDark : AppColors.borderLight,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.bolt_rounded, size: 14, color: AppColors.accent),
-                            const SizedBox(width: 4),
-                            Text(
-                              quota.isPro ? 'Pro Active' : '${quota.totalCreditsRemaining} Credits',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: isDark ? AppColors.accentWarm : AppColors.primary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildStudioCard(
-                        context,
-                        title: 'Reply Studio',
-                        subtitle: 'Smart responses',
-                        icon: Icons.chat_bubble_outline_rounded,
-                        color: AppColors.primary,
-                        badgeIcon: Icons.local_fire_department_rounded,
-                        badgeText: 'HOT',
-                        route: '/studio?tab=reply',
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _buildStudioCard(
-                        context,
-                        title: 'Vibe Check',
-                        subtitle: 'Roast & rating',
-                        icon: Icons.local_fire_department_outlined,
-                        color: AppColors.emberOrange,
-                        badgeIcon: Icons.bolt_rounded,
-                        badgeText: 'VIRAL',
-                        route: '/studio?tab=vibe_check',
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildStudioCard(
-                        context,
-                        title: 'Caption Lab',
-                        subtitle: 'Reels & Hashtags',
-                        icon: Icons.auto_awesome_rounded,
-                        color: AppColors.accent,
-                        badgeIcon: Icons.trending_up_rounded,
-                        badgeText: 'TREND',
-                        route: '/studio?tab=caption',
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _buildStudioCard(
-                        context,
-                        title: 'Bio Lab',
-                        subtitle: 'Bios & handles',
-                        icon: Icons.badge_outlined,
-                        color: AppColors.sageGreen,
-                        badgeIcon: Icons.eco_outlined,
-                        badgeText: 'FRESH',
-                        route: '/studio?tab=bio',
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                _buildStudioCard(
-                  context,
-                  title: 'Meme & Card Maker',
-                  subtitle:
-                      'Design high-res quote & meme cards locally without cloud API',
-                  icon: Icons.brush_outlined,
-                  color: AppColors.accentPink,
-                  badgeIcon: Icons.offline_bolt_outlined,
-                  badgeText: '100% OFFLINE',
-                  route: '/card-maker',
-                  isWide: true,
-                ),
-                const SizedBox(height: 12),
-                _buildStudioCard(
-                  context,
-                  title: 'Vibe Radar & Aura Quiz',
-                  subtitle:
-                      'Take the 60s quiz, discover your texting archetype & get your custom Aura card',
-                  icon: Icons.radar_rounded,
-                  color: const Color(0xFFE28743),
-                  badgeIcon: Icons.radar_rounded,
-                  badgeText: 'NEW VIRAL',
-                  route: '/aura-radar',
-                  isWide: true,
-                ),
-
-                const SizedBox(height: 24),
-
-                // Quick Vibe Shortcuts (Curated top 6 + expandable toggle)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Quick Vibe Shortcuts',
-                      style: GoogleFonts.outfit(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        HapticFeedback.selectionClick();
-                        setState(() => _showAllShortcuts = !_showAllShortcuts);
-                      },
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      ),
-                      child: Text(
-                        _showAllShortcuts ? 'Show top 6' : 'All 18',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: isDark ? AppColors.accentWarm : AppColors.primary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Builder(
-                  builder: (context) {
-                    final allShortcuts = [
-                      _buildQuickShortcut(
-                        icon: Icons.flag_outlined,
-                        label: 'Flag Scanner',
-                        onTap: () => _openStudioShortcut(
-                          tab: 'vibe_check',
-                          option: 'flags',
-                          prompt: "My ex was totally crazy, you are the only one who gets me so don't let me down.",
-                        ),
-                      ),
-                      _buildQuickShortcut(
-                        icon: Icons.photo_camera_outlined,
-                        label: 'Story Reply',
-                        onTap: () => _openStudioShortcut(
-                          tab: 'vibe_check',
-                          option: 'story',
-                          prompt: "They posted a late-night rooftop cocktail story with no caption.",
-                        ),
-                      ),
-                      _buildQuickShortcut(
-                        icon: Icons.auto_awesome_outlined,
-                        label: 'Chemistry Match',
-                        onTap: () => _openStudioShortcut(
-                          tab: 'vibe_check',
-                          option: 'chemistry',
-                          prompt: "Him: you have surprisingly good music taste. Her: only took you 3 months to notice.",
-                        ),
-                      ),
-                      _buildQuickShortcut(
-                        icon: Icons.forum_outlined,
-                        label: 'Ghosting Revival',
-                        onTap: () => _openStudioShortcut(
-                          tab: 'vibe_check',
-                          option: 'revival',
-                          prompt: "Conversation died 3 weeks ago after great chemistry. Want a witty, zero-pressure text to reignite.",
-                        ),
-                      ),
-                      _buildQuickShortcut(
-                        icon: Icons.psychology_outlined,
-                        label: 'Overthinking Fix',
-                        onTap: () => _openStudioShortcut(
-                          tab: 'vibe_check',
-                          option: 'overthinking',
-                          prompt: "Hey sorry to bother you I know you are super busy and probably do not want to talk but if you have five minutes maybe we could call? If not totally fine no pressure!",
-                        ),
-                      ),
-                      _buildQuickShortcut(
-                        icon: Icons.track_changes_rounded,
-                        label: 'Dating Opener',
-                        onTap: () => _openStudioShortcut(
-                          tab: 'reply',
-                          option: 'Witty',
-                          prompt: "Matched on Hinge: loves iced matcha, indie vinyl, and golden retrievers",
-                        ),
-                      ),
-                      _buildQuickShortcut(
-                        icon: Icons.spa_outlined,
-                        label: 'Unbothered',
-                        onTap: () => _openStudioShortcut(
-                          tab: 'reply',
-                          option: 'Unbothered',
-                          prompt: "Leaving me on delivered all day? I respect the mystery.",
-                        ),
-                      ),
-                      _buildQuickShortcut(
-                        icon: Icons.handshake_outlined,
-                        label: 'Conflict Defuser',
-                        onTap: () => _openStudioShortcut(
-                          tab: 'vibe_check',
-                          option: 'apology',
-                          prompt: "I lost my temper and snapped during our argument yesterday. Want a sincere, mature apology.",
-                        ),
-                      ),
-                      _buildQuickShortcut(
-                        icon: Icons.bolt_rounded,
-                        label: 'Magnetic Rizz',
-                        onTap: () => _openStudioShortcut(
-                          tab: 'reply',
-                          option: 'Rizz',
-                          prompt: "How do you manage to look this effortlessly stunning on a random Tuesday?",
-                        ),
-                      ),
-                      _buildQuickShortcut(
-                        icon: Icons.manage_search_rounded,
-                        label: 'Text Decrypter',
-                        onTap: () => _openStudioShortcut(
-                          tab: 'vibe_check',
-                          option: 'decoder',
-                          prompt: "It's totally fine. Do whatever you want.",
-                        ),
-                      ),
-                      _buildQuickShortcut(
-                        icon: Icons.event_busy_outlined,
-                        label: 'Cancel Plans',
-                        onTap: () => _openStudioShortcut(
-                          tab: 'vibe_check',
-                          option: 'excuse',
-                          prompt: "Hey sorry I really cannot make it tonight my social battery is at zero. Can we do Sunday instead?",
-                        ),
-                      ),
-                      _buildQuickShortcut(
-                        icon: Icons.local_fire_department_rounded,
-                        label: 'Savage Roast',
-                        onTap: () => _openStudioShortcut(
-                          tab: 'vibe_check',
-                          option: 'roast',
-                          prompt: "You took 6 hours to reply with 'cool'.",
-                        ),
-                      ),
-                      _buildQuickShortcut(
-                        icon: Icons.chat_bubble_outline_rounded,
-                        label: 'Funny Reply',
-                        onTap: () => _openStudioShortcut(
-                          tab: 'reply',
-                          option: 'Funny',
-                          prompt: "Are you free this weekend or should I book an appointment with your secretary?",
-                        ),
-                      ),
-                      _buildQuickShortcut(
-                        icon: Icons.favorite_border_rounded,
-                        label: 'Flirty Text',
-                        onTap: () => _openStudioShortcut(
-                          tab: 'reply',
-                          option: 'Flirty',
-                          prompt: "Stop looking at my story and just text me already.",
-                        ),
-                      ),
-                      _buildQuickShortcut(
-                        icon: Icons.movie_creation_outlined,
-                        label: 'Reel Hook',
-                        onTap: () => _openStudioShortcut(
-                          tab: 'caption',
-                          option: 'Trendy',
-                          prompt: "3 harsh truths nobody tells you about moving to a new city alone.",
-                        ),
-                      ),
-                      _buildQuickShortcut(
-                        icon: Icons.palette_outlined,
-                        label: 'Meme Card',
-                        onTap: () => context.push('/card-maker'),
-                      ),
-                      _buildQuickShortcut(
-                        icon: Icons.person_outline_rounded,
-                        label: 'Aesthetic Bio',
-                        onTap: () => _openStudioShortcut(
-                          tab: 'bio',
-                          option: 'Aesthetic',
-                          prompt: "Living simply, reading deeply, chasing golden hour light. Based in SF / NYC.",
-                        ),
-                      ),
-                      _buildQuickShortcut(
-                        icon: Icons.work_outline_rounded,
-                        label: 'Boss Mode',
-                        onTap: () => _openStudioShortcut(
-                          tab: 'vibe_check',
-                          option: 'work',
-                          prompt: "Following up on my scope expansion and compensation review from last quarter.",
-                        ),
-                      ),
-                    ];
-                    final visibleShortcuts = _showAllShortcuts
-                        ? allShortcuts
-                        : allShortcuts.take(6).toList();
-                    return AnimatedSize(
-                      duration: AppDurations.normal,
-                      curve: AppCurves.espressoPour,
-                      alignment: Alignment.topLeft,
-                      child: _showAllShortcuts
-                          ? Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: visibleShortcuts,
-                            )
-                          : SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              physics: const BouncingScrollPhysics(),
                               child: Row(
                                 children: [
-                                  for (int i = 0; i < visibleShortcuts.length; i++) ...[
-                                    visibleShortcuts[i],
-                                    if (i < visibleShortcuts.length - 1)
-                                      const SizedBox(width: 8),
-                                  ],
-                                ],
-                              ),
-                            ),
-                    );
-                  },
-                ),
-
-                const SizedBox(height: 24),
-
-                // Daily Creator Perks & Credit Balance
-                Text(
-                  'Daily Creator Perks',
-                  style: GoogleFonts.outfit(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                  ),
-                ),
-                const SizedBox(height: 10),
-
-                // Credit Balance & Status Card
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: isDark ? AppColors.borderDark : AppColors.borderLight,
-                      width: 1.2,
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primary.withOpacity(0.18),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(Icons.bolt_rounded,
-                                      color: AppColors.accent, size: 22),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        quota.isPro
-                                            ? 'Pro Active'
-                                            : 'Daily AI Credits',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 15,
-                                          color: isDark
-                                              ? AppColors.textPrimaryDark
-                                              : AppColors.textPrimaryLight,
-                                        ),
-                                      ),
-                                      Text(
-                                        quota.isPro
-                                            ? (quota.proCreditsRemaining > 0
-                                                ? '${quota.proCreditsRemaining} monthly credits available'
-                                                : '${quota.rewardedCreditsRemaining} bonus credits available')
-                                            : '${quota.totalCreditsRemaining} remaining today',
-                                        style: TextStyle(
-                                          color: isDark
-                                              ? AppColors.textSecondaryDark
-                                              : AppColors.textSecondaryLight,
-                                          fontSize: 13,
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          if (!quota.isPro)
-                            TactileScale(
-                              child: OutlinedButton(
-                                onPressed: () => context.push('/paywall'),
-                                style: OutlinedButton.styleFrom(
-                                  side: BorderSide(
-                                      color: isDark ? AppColors.accent : AppColors.primary),
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 14, vertical: 8),
-                                ),
-                                child: Text('Get Pro',
-                                    style: TextStyle(
-                                        color: isDark ? AppColors.accent : AppColors.primary,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold)),
-                              ),
-                            ),
-                        ],
-                      ),
-                      if (!quota.isPro && quota.canWatchRewardedAd && (!kIsWeb || AppConfig.isDev)) ...[
-                        Divider(
-                          height: 24,
-                          color: isDark ? AppColors.borderDark : AppColors.borderLight,
-                        ),
-                        TactileScale(
-                          child: InkWell(
-                            onTap: _watchRewardedAd,
-                            borderRadius: BorderRadius.circular(12),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: isDark
-                                  ? AppColors.surfaceElevatedDark
-                                  : AppColors.surfaceElevatedLight,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: isDark ? AppColors.borderDark : AppColors.borderLight,
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.play_circle_fill_rounded,
-                                    color: AppColors.accent, size: 20),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    'Watch video ad to get +3 free AI credits',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: isDark
-                                          ? AppColors.textPrimaryDark
-                                          : AppColors.textPrimaryLight,
+                                  SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: context.activeInk,
                                     ),
                                   ),
-                                ),
-                                Text(
-                                  '${quota.rewardedAdsWatchedToday}/${quota.maxRewardedAdsPerDay}',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: isDark
-                                        ? AppColors.textMutedDark
-                                        : AppColors.textMutedLight,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 12),
-
-                const AdaptiveBannerWidget(),
-
-                const SizedBox(height: 14),
-
-                // Refer & Earn Promo Banner
-                TactileScale(
-                  child: InkWell(
-                    onTap: () => ReferralModal.show(context),
-                    borderRadius: BorderRadius.circular(16),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    decoration: BoxDecoration(
-                      color: isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: isDark ? AppColors.borderDark : AppColors.borderLight,
-                        width: 1.2,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: AppColors.primary.withValues(alpha: 0.28),
-                            ),
-                          ),
-                          child: Icon(
-                            Icons.card_giftcard_rounded,
-                            size: 20,
-                            color: isDark ? AppColors.accentWarm : AppColors.primary,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Invite a friend, get +2 credits',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
-                                  color: isDark
-                                      ? AppColors.textPrimaryDark
-                                      : AppColors.textPrimaryLight,
-                                ),
-                              ),
-                              Text(
-                                'Both of you get bonus credits instantly',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: isDark
-                                      ? AppColors.textSecondaryDark
-                                      : AppColors.textSecondaryLight,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary,
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: const Text(
-                            'Invite',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                ),
-
-                const SizedBox(height: 14),
-
-                // Creator Level & Daily Streak Pulse (Gamified Retention Card)
-                TactileScale(
-                  child: InkWell(
-                    onTap: () => context.push('/streaks'),
-                    borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceCardLight,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: isDark
-                            ? AppColors.accent.withOpacity(0.3)
-                            : AppColors.accent.withOpacity(0.2),
-                        width: 1.2,
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: AppColors.warning.withValues(alpha: 0.16),
-                                shape: BoxShape.circle,
-                              ),
-                              child: EspressoRankEmblem(
-                                level: streak.level,
-                                size: 22,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        'Level ${streak.level} Creator',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 14,
-                                          color: isDark
-                                              ? AppColors.textPrimaryDark
-                                              : AppColors.textPrimaryLight,
-                                        ),
-                                      ),
-                                      Text(
-                                        '${streak.totalXp % 100} / 100 XP',
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          color: AppColors.accent,
-                                          fontWeight: FontWeight.bold,
-                                          fontFeatures: AppTypography.tabularFigures,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 6),
-                                  AnimatedProgressBar(
-                                    value: (streak.totalXp % 100) / 100.0,
-                                    minHeight: 6,
-                                    backgroundColor: isDark
-                                        ? Colors.white.withOpacity(0.08)
-                                        : AppColors.borderLight,
-                                    color: AppColors.accent,
+                                  const SizedBox(width: 12),
+                                  Text(
+                                    'Drafting your ${_activeTab.label.toLowerCase()}…',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w500,
+                                      color: context.textSecondary,
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
-                            const SizedBox(width: 8),
-                            Icon(
-                              Icons.arrow_forward_ios_rounded,
-                              size: 13,
-                              color: isDark ? Colors.white38 : AppColors.textSecondaryLight,
+                          ] else if (errorMsg != null) ...[
+                            const SizedBox(height: 18),
+                            ErrorView(
+                              message: errorMsg,
+                              onRetry: _handleGenerate,
                             ),
+                          ] else if (hasResults) ...[
+                            const SizedBox(height: 22),
+                            _buildResultsStream(context),
                           ],
-                        ),
-                        const SizedBox(height: 14),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Row(
-                              children: [
-                                const EspressoFlameBadge(size: 16),
-                                const SizedBox(width: 6),
-                                Text(
-                                  '${streak.currentStreak}-Day Active Streak',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    fontFeatures: AppTypography.tabularFigures,
-                                    color: isDark
-                                        ? AppColors.amberGold
-                                        : const Color(0xFFB45309),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            if (!streak.checkedInToday)
-                              InkWell(
-                                onTap: () async {
-                                  HapticFeedback.mediumImpact();
-                                  final awardedXp = await ref.read(streakProvider.notifier).recordAction('checkin');
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          awardedXp > 0
-                                              ? 'Daily Streak checked in! +$awardedXp XP awarded.'
-                                              : awardedXp == 0
-                                                  ? 'Already checked in today.'
-                                                  : 'Could not sync check-in right now. Please try again.',
-                                        ),
-                                        backgroundColor: awardedXp >= 0 ? AppColors.success : AppColors.error,
-                                        behavior: SnackBarBehavior.floating,
-                                      ),
-                                    );
-                                  }
-                                },
-                                borderRadius: BorderRadius.circular(12),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                  decoration: BoxDecoration(
-                                    gradient: AppColors.accentGradient,
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: const Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(Icons.bolt_rounded, size: 14, color: Colors.white),
-                                      SizedBox(width: 3),
-                                      Text(
-                                        'Check In (+10 XP)',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.bold,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              )
-                            else
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: AppColors.success.withOpacity(0.12),
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: AppColors.success.withOpacity(0.3)),
-                                ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Icons.check_circle_rounded, size: 13, color: AppColors.success),
-                                    SizedBox(width: 4),
-                                    Text(
-                                      'Checked in today',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        color: AppColors.success,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                ),
-
-                const SizedBox(height: 24),
-
-                // Rotating Daily Creative Challenge
-                if (_todaysChallenge != null) ...[
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Daily Creative Challenge',
-                        style: GoogleFonts.outfit(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => context.push('/challenge'),
-                        child: Text(
-                          'All Challenges',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: isDark ? AppColors.accentWarm : AppColors.primary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  TactileScale(
-                    child: InkWell(
-                      onTap: () {
-                        final c = _todaysChallenge!;
-                        if (c.targetFeature == 'reply') {
-                          context.push(
-                              '/studio?tab=reply&prompt=${Uri.encodeComponent(c.prompt)}&option=${Uri.encodeComponent(c.tone)}&challenge=1');
-                        } else if (c.targetFeature == 'caption') {
-                          context.push(
-                              '/studio?tab=caption&prompt=${Uri.encodeComponent(c.prompt)}&option=${Uri.encodeComponent(c.tone)}&challenge=1');
-                        } else {
-                          context.push(
-                              '/card-maker?initialPrompt=${Uri.encodeComponent(c.prompt)}&challenge=1');
-                        }
-                      },
-                      borderRadius: BorderRadius.circular(20),
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: isDark ? AppColors.primary.withOpacity(0.35) : AppColors.borderLight,
-                          width: 1.2,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withOpacity(0.18),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(Icons.star_rounded,
-                                color: AppColors.accent, size: 24),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Flexible(
-                                      child: Text(
-                                        _todaysChallenge!.title,
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 14,
-                                          color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.accent.withOpacity(0.18),
-                                        borderRadius: BorderRadius.circular(6),
-                                        border: Border.all(color: AppColors.accent.withOpacity(0.3)),
-                                      ),
-                                      child: const Text(
-                                        '+25 XP BONUS',
-                                        style: TextStyle(
-                                            color: AppColors.accent,
-                                            fontSize: 9.5,
-                                            fontWeight: FontWeight.w800),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 5),
-                                Text(
-                                  _todaysChallenge!.prompt,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                      color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                                      fontSize: 12),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Icon(Icons.arrow_forward_ios_rounded,
-                              size: 13, color: isDark ? AppColors.textMutedDark : AppColors.textSecondaryLight),
+                          const SizedBox(height: 36),
                         ],
                       ),
                     ),
-                  ),
-                  ),
-                  const SizedBox(height: 24),
-                ],
-
-                // Recent Creations & Saved Playbook Quick-Copy Section
-                if (_recentCreations.isNotEmpty || _savedFavorites.isNotEmpty) ...[
-                  Builder(
-                    builder: (context) {
-                      final activeTabIsPlaybook =
-                          _showSavedPlaybook && _savedFavorites.isNotEmpty;
-                      final displayList = activeTabIsPlaybook
-                          ? _savedFavorites
-                          : _recentCreations;
-
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: SingleChildScrollView(
-                                  scrollDirection: Axis.horizontal,
-                                  child: Row(
-                                    children: [
-                                      InkWell(
-                                        onTap: () => setState(() => _showSavedPlaybook = false),
-                                        borderRadius: BorderRadius.circular(10),
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 10, vertical: 5),
-                                          decoration: BoxDecoration(
-                                            color: !activeTabIsPlaybook
-                                                ? (isDark
-                                                    ? AppColors.accentWarm.withValues(alpha: 0.16)
-                                                    : AppColors.primary.withValues(alpha: 0.1))
-                                                : Colors.transparent,
-                                            borderRadius: BorderRadius.circular(10),
-                                          ),
-                                          child: Text(
-                                            'Recent Creations',
-                                            style: GoogleFonts.outfit(
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.bold,
-                                              color: !activeTabIsPlaybook
-                                                  ? (isDark ? AppColors.accentWarm : AppColors.primary)
-                                                  : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      if (_savedFavorites.isNotEmpty) ...[
-                                        const SizedBox(width: 6),
-                                        InkWell(
-                                          onTap: () => setState(() => _showSavedPlaybook = true),
-                                          borderRadius: BorderRadius.circular(10),
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 10, vertical: 5),
-                                            decoration: BoxDecoration(
-                                              color: activeTabIsPlaybook
-                                                  ? AppColors.accentPink.withValues(alpha: 0.14)
-                                                  : Colors.transparent,
-                                              borderRadius: BorderRadius.circular(10),
-                                            ),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Icon(
-                                                  Icons.bookmark_rounded,
-                                                  size: 13,
-                                                  color: activeTabIsPlaybook
-                                                      ? AppColors.accentPink
-                                                      : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
-                                                ),
-                                                const SizedBox(width: 4),
-                                                Text(
-                                                  'Playbook (${_savedFavorites.length})',
-                                                  style: GoogleFonts.outfit(
-                                                    fontSize: 14,
-                                                    fontWeight: FontWeight.bold,
-                                                    color: activeTabIsPlaybook
-                                                        ? AppColors.accentPink
-                                                        : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              TextButton(
-                                onPressed: () => context.push('/history'),
-                                child: Text(
-                                  'View All',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: isDark ? AppColors.accentWarm : AppColors.primary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          SizedBox(
-                            height: 132,
-                            child: ListView.separated(
-                              scrollDirection: Axis.horizontal,
-                              physics: const BouncingScrollPhysics(),
-                              itemCount: displayList.length,
-                              separatorBuilder: (_, __) => const SizedBox(width: 12),
-                              itemBuilder: (context, index) {
-                                final item = displayList[index];
-                                void openItemForRemix() {
-                                  HapticFeedback.selectionClick();
-                                  if (item.type == 'card') {
-                                    context.push('/card-maker?initialPrompt=${Uri.encodeComponent(item.content)}');
-                                  } else {
-                                    context.push('/studio?tab=${Uri.encodeQueryComponent(item.type)}&prompt=${Uri.encodeComponent(item.content)}');
-                                  }
-                                }
-
-                                return TactileScale(
-                                  child: InkWell(
-                                    onTap: activeTabIsPlaybook
-                                        ? () async {
-                                            await Clipboard.setData(
-                                              ClipboardData(text: item.content),
-                                            );
-                                            HapticFeedback.lightImpact();
-                                            if (context.mounted) {
-                                              ScaffoldMessenger.of(context).showSnackBar(
-                                                const SnackBar(
-                                                  content: Text('Copied from Saved Playbook!'),
-                                                  backgroundColor: AppColors.success,
-                                                  duration: Duration(seconds: 2),
-                                                  behavior: SnackBarBehavior.floating,
-                                                ),
-                                              );
-                                            }
-                                          }
-                                        : openItemForRemix,
-                                    borderRadius: BorderRadius.circular(14),
-                                    child: Container(
-                                      width: 205,
-                                      padding: const EdgeInsets.all(12),
-                                      decoration: BoxDecoration(
-                                        color: isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight,
-                                        borderRadius: BorderRadius.circular(14),
-                                        border: Border.all(
-                                          color: activeTabIsPlaybook
-                                              ? AppColors.accentPink.withValues(alpha: 0.35)
-                                              : (isDark ? AppColors.borderDark : AppColors.borderLight),
-                                        ),
-                                      ),
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
-                                            children: [
-                                              Icon(
-                                                item.type == 'reply'
-                                                    ? Icons.chat_bubble_outline_rounded
-                                                    : item.type == 'caption'
-                                                        ? Icons.auto_awesome_rounded
-                                                        : item.type == 'bio'
-                                                            ? Icons.badge_outlined
-                                                            : item.type == 'vibe_check'
-                                                                ? Icons.local_fire_department_rounded
-                                                                : Icons.brush_outlined,
-                                                size: 14,
-                                                color: item.type == 'bio'
-                                                    ? AppColors.sageGreen
-                                                    : item.type == 'vibe_check'
-                                                        ? AppColors.emberOrange
-                                                        : AppColors.primaryLight,
-                                              ),
-                                              const SizedBox(width: 6),
-                                              Expanded(
-                                                child: Text(
-                                                  item.category.toUpperCase(),
-                                                  style: TextStyle(
-                                                      fontSize: 10,
-                                                      fontWeight: FontWeight.bold,
-                                                      color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight),
-                                                  overflow: TextOverflow.ellipsis,
-                                                ),
-                                              ),
-                                              if (activeTabIsPlaybook)
-                                                InkWell(
-                                                  onTap: openItemForRemix,
-                                                  borderRadius: BorderRadius.circular(8),
-                                                  child: Padding(
-                                                    padding: const EdgeInsets.all(2),
-                                                    child: Icon(
-                                                      Icons.auto_fix_high_rounded,
-                                                      size: 14,
-                                                      color: isDark ? AppColors.accentWarm : AppColors.primary,
-                                                    ),
-                                                  ),
-                                                )
-                                              else if (item.isFavorite)
-                                                const Icon(Icons.favorite,
-                                                    size: 12,
-                                                    color: AppColors.accentPink)
-                                              else
-                                                Icon(
-                                                  Icons.auto_fix_high_rounded,
-                                                  size: 12,
-                                                  color: isDark ? AppColors.accentWarm : AppColors.primary,
-                                                ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 8),
-                                          Expanded(
-                                            child: Text(
-                                              item.content,
-                                              maxLines: activeTabIsPlaybook ? 2 : 3,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                                              ),
-                                            ),
-                                          ),
-                                          if (activeTabIsPlaybook)
-                                            const Text(
-                                              'Tap to copy',
-                                              style: TextStyle(
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.w600,
-                                                color: AppColors.accentPink,
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                        ],
-                      );
-                    },
-                  ),
-                ],
-              ],
+                  ],
+                ),
+              ),
             ),
           ),
         ),
       ),
-      bottomNavigationBar: const AppBottomNav(currentIndex: 0),
     );
   }
 
-  Widget _buildStudioCard(
-    BuildContext context, {
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required Color color,
-    required String route,
-    IconData? badgeIcon,
-    String? badgeText,
-    Color? badgeColor,
-    bool isWide = false,
-  }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardBg = isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight;
-    final cardBorder = isDark ? color.withOpacity(0.35) : color.withOpacity(0.25);
-    final badgeCol = badgeColor ?? color;
-
-    return TactileScale(
-      child: InkWell(
-        onTap: () {
-          HapticFeedback.lightImpact();
-          context.push(route);
-        },
-        borderRadius: BorderRadius.circular(22),
-        child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: cardBg,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(
-            color: cardBorder,
-            width: 1.2,
-          ),
-          gradient: LinearGradient(
-            colors: [
-              color.withOpacity(isDark ? 0.14 : 0.08),
-              cardBg,
+  Widget _exampleList(List<_QuickStarter> starters) {
+    return Material(
+      color: context.blushCard,
+      borderRadius: BorderRadius.circular(18),
+      child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                        _showSaved && _favoritedTexts.isNotEmpty
+                            ? 'Saved creations'
+                            : 'Try an example',
+                        style: Theme.of(context).textTheme.titleMedium),
+                    if (_favoritedTexts.isNotEmpty)
+                      FilterChip(
+                          label: const Text('Saved only'),
+                          selected: _showSaved,
+                          onSelected: (value) =>
+                              setState(() => _showSaved = value)),
+                  ]),
+              if (_showSaved && _favoritedTexts.isNotEmpty)
+                for (final prompt in _favoritedTexts.take(8))
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(prompt,
+                        maxLines: 2, overflow: TextOverflow.ellipsis),
+                    trailing: const Icon(Icons.north_west_rounded, size: 16),
+                    onTap: () {
+                      final text = prompt.length > _maxChars
+                          ? prompt.substring(0, _maxChars)
+                          : prompt;
+                      setState(() => _textController.value = TextEditingValue(
+                          text: text,
+                          selection:
+                              TextSelection.collapsed(offset: text.length)));
+                      _inputFocusNode.requestFocus();
+                    },
+                  )
+              else
+                for (final starter in starters) ...[
+                  const Divider(height: 20),
+                  InkWell(
+                      onTap: () => _useStarter(starter),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Row(children: [
+                          Icon(starter.topIcon,
+                              size: 19, color: context.textPrimary),
+                          const SizedBox(width: 10),
+                          Expanded(
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                Text(starter.title,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w700)),
+                                Text(starter.subtitle,
+                                    style: TextStyle(
+                                        color: context.textSecondary)),
+                              ])),
+                          const Icon(Icons.north_west_rounded, size: 16),
+                        ]),
+                      )),
+                ],
             ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: color.withOpacity(0.18),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: color.withOpacity(0.3)),
-                  ),
-                  child: Icon(icon, color: color, size: 22),
+          )),
+    );
+  }
+
+  Widget _buildComposerCard(
+    BuildContext context, {
+    required bool isGenerating,
+  }) {
+    final bg = _pastelForTab(context, _activeTab);
+    final needsClean = ClipboardParser.needsCleanup(_textController.text);
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Clean rounded white input box
+          Container(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
+            decoration: BoxDecoration(
+              color: context.surfaceBg,
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: TextField(
+              controller: _textController,
+              focusNode: _inputFocusNode,
+              maxLength: _maxChars,
+              minLines: 3,
+              maxLines: 7,
+              onChanged: (_) => setState(() {}),
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 15,
+                height: 1.5,
+                color: context.textPrimary,
+              ),
+              decoration: InputDecoration(
+                hintText: _placeholder,
+                hintStyle: GoogleFonts.plusJakartaSans(
+                  fontSize: 14.5,
+                  color: context.textMuted,
                 ),
-                if (badgeText != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: badgeCol.withOpacity(isDark ? 0.2 : 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: badgeCol.withOpacity(isDark ? 0.4 : 0.3),
-                        width: 1,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
+                contentPadding: EdgeInsets.zero,
+                counterText: '',
+              ),
+            ),
+          ),
+
+          if (needsClean) ...[
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ActionChip(
+                label: const Text('Clean chat timestamps'),
+                avatar: const Icon(Icons.cleaning_services_outlined, size: 14),
+                backgroundColor: context.surfaceBg,
+                onPressed: () {
+                  final cleaned =
+                      ClipboardParser.cleanChatSnippet(_textController.text);
+                  setState(() => _textController.text = cleaned);
+                },
+              ),
+            ),
+          ],
+
+          const SizedBox(height: 14),
+
+          Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _buildPrimaryModePicker(),
+                _PillDropdown<String>(
+                  value: _selectedLanguage,
+                  options: _languages,
+                  labelBuilder: (l) => l,
+                  onSelected: (l) {
+                    setState(() => _selectedLanguage = l);
+                    ref.read(languageProvider.notifier).setLanguage(l);
+                  },
+                ),
+                TextButton.icon(
+                  onPressed: _pasteFromClipboard,
+                  icon: const Icon(Icons.content_paste_rounded, size: 16),
+                  label: const Text('Paste text'),
+                ),
+              ]),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: isGenerating ? null : _handleGenerate,
+            style: FilledButton.styleFrom(
+                backgroundColor: context.activeInk,
+                foregroundColor: context.activeOnInk,
+                minimumSize: const Size(0, 48)),
+            icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+            label: Text(isGenerating
+                ? 'Writing…'
+                : switch (_activeTab) {
+                    StudioTab.reply => 'Suggest replies',
+                    StudioTab.caption => 'Write captions',
+                    StudioTab.vibeCheck => 'Check the tone',
+                    StudioTab.bio => 'Write a bio',
+                  }),
+          ),
+          const SizedBox(height: 4),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              icon: Icon(
+                  _showWritingOptions ? Icons.expand_less : Icons.expand_more),
+              label: const Text('Writing options'),
+              onPressed: () =>
+                  setState(() => _showWritingOptions = !_showWritingOptions),
+            ),
+          ),
+          if (_showWritingOptions)
+            Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (_activeTab == StudioTab.reply)
+                    _PillDropdown<String>(
+                      value: _replyLength,
+                      options: const ['short', 'medium', 'detailed'],
+                      labelBuilder: (v) => v[0].toUpperCase() + v.substring(1),
+                      onSelected: (v) => setState(() => _replyLength = v),
+                    ),
+                  if (_activeTab == StudioTab.reply)
+                    _PillDropdown<String>(
+                      value: _replyContext,
+                      options: const [
+                        '',
+                        'Friend',
+                        'Crush / Dating',
+                        'Work / Client',
+                        'Acquaintance'
+                      ],
+                      labelBuilder: (v) => v.isEmpty ? 'Context' : v,
+                      onSelected: (v) => setState(() => _replyContext = v),
+                    ),
+                  if (_textController.text.trim().isNotEmpty)
+                    ActionChip(
+                        label: Text(
+                            _savedPrompts.contains(_textController.text.trim())
+                                ? 'Prompt saved'
+                                : 'Save prompt'),
+                        onPressed:
+                            _savedPrompts.contains(_textController.text.trim())
+                                ? null
+                                : _savePrompt),
+                  if (_savedPrompts.isNotEmpty)
+                    PopupMenuButton<String>(
+                      tooltip: 'Use a saved prompt',
+                      onSelected: (prompt) {
+                        final text = prompt.length > _maxChars
+                            ? prompt.substring(0, _maxChars)
+                            : prompt;
+                        setState(() => _textController.value = TextEditingValue(
+                            text: text,
+                            selection:
+                                TextSelection.collapsed(offset: text.length)));
+                      },
+                      itemBuilder: (_) => [
+                        for (final prompt in _savedPrompts)
+                          PopupMenuItem(
+                              value: prompt,
+                              child: Text(prompt,
+                                  maxLines: 2, overflow: TextOverflow.ellipsis))
+                      ],
+                      icon: const Icon(Icons.bookmarks_outlined),
+                    ),
+                  if (_activeTab == StudioTab.caption ||
+                      _activeTab == StudioTab.bio)
+                    _PillDropdown<String>(
+                      value: _activeTab == StudioTab.caption
+                          ? _captionPlatform
+                          : _bioPlatform,
+                      options: _activeTab == StudioTab.caption
+                          ? const [
+                              'Instagram',
+                              'TikTok',
+                              'WhatsApp Status',
+                              'YouTube Shorts'
+                            ]
+                          : const [
+                              'Instagram',
+                              'LinkedIn',
+                              'Twitter/X',
+                              'WhatsApp',
+                              'Dating App',
+                              'General Profile'
+                            ],
+                      labelBuilder: (v) => v,
+                      onSelected: (v) => setState(() {
+                        if (_activeTab == StudioTab.caption) {
+                          _captionPlatform = v;
+                        } else {
+                          _bioPlatform = v;
+                        }
+                      }),
+                    ),
+                  ActionChip(
+                    avatar:
+                        const Icon(Icons.record_voice_over_outlined, size: 16),
+                    label: Text(ref.watch(voiceProfileProvider).enabled
+                        ? 'Texting voice on'
+                        : 'Texting voice'),
+                    onPressed: () => VoiceProfileSheet.show(context),
+                  ),
+                ]),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPrimaryModePicker() {
+    return switch (_activeTab) {
+      StudioTab.reply => _PillDropdown<String>(
+          value: _replyTone,
+          options: _replyTones,
+          labelBuilder: (t) => t,
+          onSelected: (t) => setState(() => _replyTone = t),
+        ),
+      StudioTab.vibeCheck => _PillDropdown<String>(
+          value: _vibeMode,
+          options: _vibeModes.map((m) => m.id).toList(),
+          labelBuilder: (id) => _vibeModes.firstWhere((m) => m.id == id).label,
+          onSelected: (id) => setState(() => _vibeMode = id),
+        ),
+      StudioTab.caption => _PillDropdown<String>(
+          value: _captionVibe,
+          options: _captionVibes,
+          labelBuilder: (v) => v,
+          onSelected: (v) => setState(() => _captionVibe = v),
+        ),
+      StudioTab.bio => _PillDropdown<String>(
+          value: _bioVibe,
+          options: _bioVibes,
+          labelBuilder: (v) => v,
+          onSelected: (v) => setState(() => _bioVibe = v),
+        ),
+    };
+  }
+
+  Widget _buildResultsStream(BuildContext context) {
+    final remixRow = Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text('Results', style: Theme.of(context).textTheme.titleMedium),
+        for (final (id, label) in [
+          if (_activeTab == StudioTab.reply) ('shorter', 'Shorter'),
+          ('bolder', 'Bolder'),
+          ('retry', 'Retry'),
+        ])
+          ActionChip(label: Text(label), onPressed: () => _handleRemix(id)),
+      ],
+    );
+
+    switch (_activeTab) {
+      case StudioTab.reply:
+        final res = ref.watch(replyGenerationProvider).result;
+        if (res == null) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            remixRow,
+            const SizedBox(height: 12),
+            for (int i = 0; i < res.suggestions.length; i++)
+              ResultCard(
+                content: res.suggestions[i],
+                subtitle: 'Option 0${i + 1}',
+                category: 'reply',
+                isFavorite: _favoritedTexts.contains(res.suggestions[i]),
+                onFavoriteToggle: () => _toggleFavorite(res.suggestions[i]),
+              ),
+          ],
+        );
+
+      case StudioTab.vibeCheck:
+        final res = ref.watch(vibeCheckGenerationProvider).result;
+        if (res == null) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            StatMetricCard(
+              backgroundColor: context.blushCard,
+              icon: Icons.radar_rounded,
+              title: res.title,
+              badgeLabel: '${res.score}% Vibe',
+              value: '${res.score}',
+              totalLabel: '/ 100',
+              progress: res.score / 100,
+              meterColor: AppColors.blushPink,
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: context.surfaceBg,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: context.borderCol),
+              ),
+              child: Text(
+                res.verdict,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 14,
+                  height: 1.55,
+                  color: context.textSecondary,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            for (int i = 0; i < res.rewrites.length; i++)
+              ResultCard(
+                content: res.rewrites[i],
+                subtitle: 'Rewrite 0${i + 1}',
+                category: 'vibe_check',
+                isFavorite: _favoritedTexts.contains(res.rewrites[i]),
+                onFavoriteToggle: () => _toggleFavorite(res.rewrites[i]),
+              ),
+          ],
+        );
+
+      case StudioTab.caption:
+        final res = ref.watch(captionGenerationProvider).result;
+        if (res == null) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            remixRow,
+            const SizedBox(height: 12),
+            for (int i = 0; i < res.captions.length; i++)
+              ResultCard(
+                content: res.captions[i],
+                subtitle: 'Caption 0${i + 1}',
+                category: 'caption',
+                isFavorite: _favoritedTexts.contains(res.captions[i]),
+                onFavoriteToggle: () => _toggleFavorite(res.captions[i]),
+              ),
+          ],
+        );
+
+      case StudioTab.bio:
+        final res = ref.watch(bioGenerationProvider).result;
+        if (res == null) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            remixRow,
+            const SizedBox(height: 12),
+            for (int i = 0; i < res.bios.length; i++)
+              ResultCard(
+                content: res.bios[i],
+                subtitle: 'Bio 0${i + 1}',
+                category: 'bio',
+                isFavorite: _favoritedTexts.contains(res.bios[i]),
+                onFavoriteToggle: () => _toggleFavorite(res.bios[i]),
+              ),
+          ],
+        );
+    }
+  }
+}
+
+class _PillDropdown<T> extends StatelessWidget {
+  const _PillDropdown({
+    required this.value,
+    required this.options,
+    required this.labelBuilder,
+    required this.onSelected,
+  });
+
+  final T value;
+  final List<T> options;
+  final String Function(T) labelBuilder;
+  final ValueChanged<T> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<T>(
+      onSelected: onSelected,
+      color: context.surfaceBg,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      itemBuilder: (ctx) => options
+          .map(
+            (opt) => PopupMenuItem<T>(
+              value: opt,
+              height: 38,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      labelBuilder(opt),
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 13,
+                        fontWeight:
+                            opt == value ? FontWeight.w700 : FontWeight.w400,
                       ),
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (badgeIcon != null) ...[
-                          Icon(
-                            badgeIcon,
-                            size: 11,
-                            color: isDark ? AppColors.accentWarm : AppColors.primary,
-                          ),
-                          const SizedBox(width: 4),
-                        ],
-                        Text(
-                          badgeText,
-                          style: TextStyle(
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.3,
-                            color: isDark ? AppColors.accentWarm : AppColors.primary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  Icon(
-                    Icons.arrow_forward_rounded,
-                    size: 16,
-                    color: isDark ? Colors.white38 : AppColors.textSecondaryLight,
                   ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                letterSpacing: -0.2,
+                  if (opt == value)
+                    Icon(
+                      Icons.check_rounded,
+                      size: 15,
+                      color: context.editorialAccent,
+                    ),
+                ],
               ),
             ),
-            const SizedBox(height: 4),
+          )
+          .toList(),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+        decoration: BoxDecoration(
+          color: context.surfaceBg.withValues(alpha: 0.9),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
             Text(
-              subtitle,
-              maxLines: isWide ? 2 : 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                height: 1.3,
+              labelBuilder(value),
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: context.textPrimary,
               ),
+            ),
+            const SizedBox(width: 2),
+            Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 15,
+              color: context.textMuted,
             ),
           ],
         ),
       ),
-    ),
-    );
-  }
-
-  void _openStudioShortcut({
-    required String tab,
-    required String option,
-    required String prompt,
-  }) {
-    final encodedPrompt = Uri.encodeComponent(prompt);
-    final encodedOption = Uri.encodeComponent(option);
-    context.push('/studio?tab=$tab&option=$encodedOption&prompt=$encodedPrompt');
-  }
-
-  Widget _buildQuickShortcut({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    return Builder(
-      builder: (context) {
-        final isDark = Theme.of(context).brightness == Brightness.dark;
-        final iconColor = isDark ? AppColors.accentWarm : AppColors.primary;
-        return TactileScale(
-          child: InkWell(
-            onTap: () {
-              HapticFeedback.selectionClick();
-              onTap();
-            },
-            borderRadius: BorderRadius.circular(14),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: isDark ? AppColors.borderDark : AppColors.borderLight),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: iconColor.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(7),
-                    ),
-                    child: Icon(icon, size: 13, color: iconColor),
-                  ),
-                  const SizedBox(width: 7),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 }

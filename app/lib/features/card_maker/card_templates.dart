@@ -1,10 +1,22 @@
 import 'package:flutter/material.dart';
 
 enum CardStyle {
-  quote(label: 'Quote', icon: Icons.format_quote_rounded, description: 'Classic aesthetic quote card'),
-  socialPost(label: 'Post', icon: Icons.alternate_email_rounded, description: 'Viral social media post style'),
-  memeImpact(label: 'Meme', icon: Icons.flash_on_rounded, description: 'High-impact bold meme layout'),
-  minimalNote(label: 'Note', icon: Icons.sticky_note_2_rounded, description: 'Minimalist aesthetic thought card');
+  quote(
+      label: 'Quote',
+      icon: Icons.format_quote_rounded,
+      description: 'Classic aesthetic quote card'),
+  socialPost(
+      label: 'Post',
+      icon: Icons.alternate_email_rounded,
+      description: 'Viral social media post style'),
+  memeImpact(
+      label: 'Meme',
+      icon: Icons.flash_on_rounded,
+      description: 'High-impact bold meme layout'),
+  minimalNote(
+      label: 'Note',
+      icon: Icons.sticky_note_2_rounded,
+      description: 'Minimalist aesthetic thought card');
 
   final String label;
   final IconData icon;
@@ -52,20 +64,59 @@ class CardTemplates {
   CardTemplates._();
 
   static const List<CardTemplate> all = [
-    // 1. Signature Brand Espresso
+    // 1. Signature Pastel Lavender (Default — matches Soft Pastel Dot-Grid UI)
     CardTemplate(
-      id: 'velvet_mocha',
-      name: 'Velvet Espresso',
+      id: 'pastel_lavender',
+      name: 'Lavender Cloud',
       backgroundGradient: LinearGradient(
-        colors: [Color(0xFF2B1D15), Color(0xFF140E0A)],
+        colors: [Color(0xFFF3F4FD), Color(0xFFE5E8FC)],
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
       ),
-      textColor: Color(0xFFFFFBF7),
-      accentColor: Color(0xFFC89058),
+      textColor: Color(0xFF111214),
+      accentColor: Color(0xFF6B78E8),
+      isDark: false,
+    ),
+    // 2. Signature Blush Pink
+    CardTemplate(
+      id: 'pastel_blush',
+      name: 'Blush Rose',
+      backgroundGradient: LinearGradient(
+        colors: [Color(0xFFFDF2F5), Color(0xFFF8DCE6)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      textColor: Color(0xFF111214),
+      accentColor: Color(0xFFD96996),
+      isDark: false,
+    ),
+    // 3. Signature Mist Blue
+    CardTemplate(
+      id: 'pastel_mist',
+      name: 'Mist Sky',
+      backgroundGradient: LinearGradient(
+        colors: [Color(0xFFF0F5FB), Color(0xFFDCE8F3)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      textColor: Color(0xFF111214),
+      accentColor: Color(0xFF5D7A8F),
+      isDark: false,
+    ),
+    // 4. Crisp Ink Charcoal
+    CardTemplate(
+      id: 'ink_minimal',
+      name: 'Ink Minimal',
+      backgroundGradient: LinearGradient(
+        colors: [Color(0xFF1B1D24), Color(0xFF111214)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      textColor: Color(0xFFF5F6FA),
+      accentColor: Color(0xFF9FA9FA),
       isDark: true,
     ),
-    // 2. Deep Indigo (Required by existing test)
+    // 5. Deep Indigo (Required by existing test)
     CardTemplate(
       id: 'deep_indigo',
       name: 'Deep Indigo',

@@ -52,8 +52,7 @@ class AppConfig {
 
   /// Logs test-ads-only mode status and warns if any custom --dart-define ad IDs are ignored.
   static void validateAdEnvironment() {
-    const hasCustomDefine =
-        String.fromEnvironment('ADMOB_BANNER_ID') != '' ||
+    const hasCustomDefine = String.fromEnvironment('ADMOB_BANNER_ID') != '' ||
         String.fromEnvironment('ADMOB_REWARDED_ID') != '' ||
         String.fromEnvironment('ADMOB_INTERSTITIAL_ID') != '';
 

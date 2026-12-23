@@ -12,7 +12,6 @@ import 'core/storage/local_database.dart';
 import 'core/storage/preferences_service.dart';
 import 'core/services/crash_reporting_service.dart';
 import 'core/theme/app_theme.dart';
-import 'core/widgets/responsive_app_shell.dart';
 import 'features/streaks/providers/streak_provider.dart';
 
 void main() async {
@@ -143,7 +142,8 @@ class _VibeKitAppState extends ConsumerState<VibeKitApp>
       }
     });
     try {
-      final initialText = await _shareChannel.invokeMethod<String>('getInitialSharedText');
+      final initialText =
+          await _shareChannel.invokeMethod<String>('getInitialSharedText');
       if (initialText != null && initialText.trim().isNotEmpty) {
         _openSharedTextInStudio(initialText);
       }
@@ -171,9 +171,6 @@ class _VibeKitAppState extends ConsumerState<VibeKitApp>
       darkTheme: AppTheme.darkTheme,
       themeMode: themeMode,
       routerConfig: _router,
-      builder: (context, child) {
-        return ResponsiveAppShell(child: child ?? const SizedBox.shrink());
-      },
     );
   }
 }

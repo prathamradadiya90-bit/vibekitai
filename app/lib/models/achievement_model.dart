@@ -84,4 +84,3 @@ class AchievementModel {
         progressText: (map['progress_text'] as String?) ?? '',
       );
 }
-

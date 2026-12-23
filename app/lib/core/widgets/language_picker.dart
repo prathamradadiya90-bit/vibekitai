@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_colors.dart';
-import '../constants/app_spacing.dart';
 
-/// Reusable dropdown / selector for languages.
+/// Clean hairline dropdown selector for languages.
 class LanguagePicker extends StatelessWidget {
   final List<String> languages;
   final String selectedLanguage;
@@ -17,34 +17,35 @@ class LanguagePicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight;
-    final borderCol = isDark ? AppColors.borderDark : AppColors.borderLight;
-    final textCol = isDark ? Colors.white : AppColors.textPrimaryLight;
-    final iconCol = isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
-    final dropdownBg = isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceCardLight;
-
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 1),
       decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: AppSpacing.roundedMd,
-        border: Border.all(color: borderCol),
+        color: context.surfaceBg,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: context.borderCol),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
           value: selectedLanguage,
           isExpanded: true,
-          dropdownColor: dropdownBg,
-          icon: Icon(Icons.arrow_drop_down, color: iconCol),
+          dropdownColor: context.surfaceBg,
+          borderRadius: BorderRadius.circular(10),
+          icon: Icon(
+            Icons.keyboard_arrow_down_rounded,
+            color: context.textMuted,
+            size: 18,
+          ),
           items: languages.map((lang) {
             return DropdownMenuItem<String>(
               value: lang,
               child: Text(
                 lang,
-                style: TextStyle(
-                  color: textCol,
-                  fontSize: 14,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.inter(
+                  color: context.textPrimary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             );

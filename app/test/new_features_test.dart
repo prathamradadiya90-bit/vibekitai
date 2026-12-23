@@ -19,7 +19,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Smart Clipboard Parser Tests', () {
-    test('cleanChatSnippet strips WhatsApp timestamps and messenger noise while keeping dialogue', () {
+    test(
+        'cleanChatSnippet strips WhatsApp timestamps and messenger noise while keeping dialogue',
+        () {
       const raw = '''
 [12/05, 9:41 PM] Alex: Hey are we still meeting tonight?
 9:42 PM
@@ -38,12 +40,16 @@ Delivered
     });
 
     test('needsCleanup returns false for plain messages', () {
-      expect(ClipboardParser.needsCleanup('Want to grab coffee after work today?'), isFalse);
+      expect(
+          ClipboardParser.needsCleanup('Want to grab coffee after work today?'),
+          isFalse);
     });
   });
 
   group('My Texting Voice Engine Tests', () {
-    test('VoiceProfile serializes and restores cleanly and VoiceProfileNotifier persists changes', () async {
+    test(
+        'VoiceProfile serializes and restores cleanly and VoiceProfileNotifier persists changes',
+        () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await PreferencesService.create();
       final notifier = VoiceProfileNotifier(prefs);
@@ -66,7 +72,9 @@ Delivered
       expect(notifier.state.personaNote, isEmpty);
     });
 
-    test('VoiceProfileService applies lowercase while preserving acronyms, hashtags, handles, and Indic scripts', () {
+    test(
+        'VoiceProfileService applies lowercase while preserving acronyms, hashtags, handles, and Indic scripts',
+        () {
       const lowercaseProfile = VoiceProfile(
         enabled: true,
         casing: VoiceCasing.lowercase,
@@ -78,7 +86,8 @@ Delivered
         'Hey @alex_vibe, DM me on AI updates #DailyVibes \u{1F525}\u{2728}',
         profile: lowercaseProfile,
       );
-      expect(formatted, equals('hey @alex_vibe, DM me on AI updates #DailyVibes'));
+      expect(
+          formatted, equals('hey @alex_vibe, DM me on AI updates #DailyVibes'));
 
       const indicText = 'કેમ છો? ખૂબ મસ્ત वाइब \u{1F600}';
       final indicFormatted = VoiceProfileService.formatText(
@@ -90,7 +99,9 @@ Delivered
       expect(indicFormatted.contains('\u{1F600}'), isFalse);
     });
 
-    test('VoiceProfileService applies Crisp formatting and respects applyToInputPrompt maxLength', () {
+    test(
+        'VoiceProfileService applies Crisp formatting and respects applyToInputPrompt maxLength',
+        () {
       const crispProfile = VoiceProfile(
         enabled: true,
         casing: VoiceCasing.crisp,
@@ -115,7 +126,9 @@ Delivered
   });
 
   group('New Features Widget Integration Tests', () {
-    testWidgets('StudioScreen opens My Texting Voice sheet and updates active Voice chip', (tester) async {
+    testWidgets(
+        'StudioScreen opens My Texting Voice sheet and updates active Voice chip',
+        (tester) async {
       SharedPreferences.setMockInitialValues({'cached_credits': 3});
       final prefs = await PreferencesService.create();
       final db = LocalDatabase(prefs: prefs);
@@ -131,12 +144,15 @@ Delivered
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Paste'), findsOneWidget);
-      expect(find.text('Voice: Off'), findsOneWidget);
-
-      await tester.ensureVisible(find.text('Voice: Off'));
+      expect(find.text('Paste text'), findsOneWidget);
+      await tester.ensureVisible(find.text('Writing options'));
+      await tester.tap(find.text('Writing options'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Voice: Off'));
+      expect(find.text('Texting voice'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Texting voice'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Texting voice'));
       await tester.pumpAndSettle();
 
       expect(find.text('My Texting Voice'), findsOneWidget);
@@ -150,11 +166,13 @@ Delivered
       await tester.tap(find.text('Apply Texting Voice'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Voice: Lowercase'), findsOneWidget);
+      expect(find.text('Texting voice on'), findsOneWidget);
       expect(prefs.getVoiceProfileJson(), contains('lowercase'));
     });
 
-    testWidgets('VibeInsightsScreen aggregates real LocalDatabase history across light and dark modes', (tester) async {
+    testWidgets(
+        'VibeInsightsScreen aggregates real LocalDatabase history across light and dark modes',
+        (tester) async {
       SharedPreferences.setMockInitialValues({
         'cached_credits': 3,
         'cards_exported_count': 4,
@@ -221,8 +239,11 @@ Delivered
       }
     });
 
-    testWidgets('HomeScreen displays Saved Playbook toggle when favorites exist', (tester) async {
-      SharedPreferences.setMockInitialValues({'cached_credits': 3, 'onboarding_done': true});
+    testWidgets(
+        'HomeScreen displays Saved Playbook toggle when favorites exist',
+        (tester) async {
+      SharedPreferences.setMockInitialValues(
+          {'cached_credits': 3, 'onboarding_done': true});
       final prefs = await PreferencesService.create();
       final db = LocalDatabase(prefs: prefs);
 
@@ -249,18 +270,20 @@ Delivered
       );
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Playbook (1)'));
+      await tester.ensureVisible(find.text('Saved only'));
       await tester.pumpAndSettle();
-      expect(find.text('Playbook (1)'), findsOneWidget);
-      await tester.tap(find.text('Playbook (1)'));
+      expect(find.text('Saved only'), findsOneWidget);
+      await tester.tap(find.text('Saved only'));
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Tap to copy'));
+      await tester.ensureVisible(find.text('Swamped this week, catch up Sunday instead?'));
       await tester.pumpAndSettle();
-      expect(find.text('Tap to copy'), findsOneWidget);
+      expect(find.text('Swamped this week, catch up Sunday instead?'), findsOneWidget);
     });
 
-    testWidgets('StudioScreen reveals Clean Chat button for WhatsApp timestamps and tidies text in place', (tester) async {
+    testWidgets(
+        'StudioScreen reveals Clean Chat button for WhatsApp timestamps and tidies text in place',
+        (tester) async {
       SharedPreferences.setMockInitialValues({'cached_credits': 3});
       final prefs = await PreferencesService.create();
       final db = LocalDatabase(prefs: prefs);
@@ -276,21 +299,27 @@ Delivered
       );
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextField).first, '[12/05, 9:41 PM] Alex: wyd later?');
+      await tester.enterText(
+          find.byType(TextField).first, '[12/05, 9:41 PM] Alex: wyd later?');
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Clean Chat'));
+      await tester.ensureVisible(find.text('Clean chat timestamps'));
       await tester.pumpAndSettle();
-      expect(find.text('Clean Chat'), findsOneWidget);
+      expect(find.text('Clean chat timestamps'), findsOneWidget);
 
-      await tester.tap(find.text('Clean Chat'));
+      await tester.tap(find.text('Clean chat timestamps'));
       await tester.pumpAndSettle();
 
-      final controllerText = tester.widget<TextField>(find.byType(TextField).first).controller!.text;
+      final controllerText = tester
+          .widget<TextField>(find.byType(TextField).first)
+          .controller!
+          .text;
       expect(controllerText, equals('Alex: wyd later?'));
     });
 
-    testWidgets('SettingsScreen and HistoryScreen expose Voice Profile, Insights, and Playbook Export actions', (tester) async {
+    testWidgets(
+        'SettingsScreen and HistoryScreen expose Voice Profile, Insights, and Playbook Export actions',
+        (tester) async {
       SharedPreferences.setMockInitialValues({'cached_credits': 3});
       final prefs = await PreferencesService.create();
       final db = LocalDatabase(prefs: prefs);

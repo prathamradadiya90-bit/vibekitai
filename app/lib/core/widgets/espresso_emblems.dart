@@ -465,9 +465,8 @@ class EspressoAchievementEmblem extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final meta = _resolve(badgeKey);
-    final activeColor = unlocked
-        ? meta.tint
-        : (isDark ? Colors.white30 : Colors.black26);
+    final activeColor =
+        unlocked ? meta.tint : (isDark ? Colors.white30 : Colors.black26);
 
     return SizedBox(
       width: size,
@@ -687,7 +686,8 @@ class StudioPillBadge extends StatelessWidget {
     final fg = color ?? (isDark ? AppColors.accentWarm : AppColors.primary);
     final bg = backgroundColor ??
         (isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceCardLight);
-    final border = borderColor ?? (isDark ? AppColors.borderDark : AppColors.borderLight);
+    final border =
+        borderColor ?? (isDark ? AppColors.borderDark : AppColors.borderLight);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),

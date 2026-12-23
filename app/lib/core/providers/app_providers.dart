@@ -68,7 +68,8 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
     // Check and perform daily local reset immediately on initialization
     final didReset = _prefs.checkAndPerformDailyLocalReset();
     final cachedCredits = _prefs.getCachedCredits();
-    final cachedRewarded = _prefs.getCachedRewardedCredits().clamp(0, cachedCredits);
+    final cachedRewarded =
+        _prefs.getCachedRewardedCredits().clamp(0, cachedCredits);
     final cachedFree = didReset
         ? AppConfig.defaultDailyCredits
         : (cachedCredits - cachedRewarded).clamp(0, 999);
@@ -79,7 +80,8 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
       rewardedCreditsRemaining: cachedRewarded,
       isPro: _prefs.getCachedIsPro(),
       proCreditsRemaining: _prefs.getCachedProCredits(),
-      rewardedAdsWatchedToday: didReset ? 0 : _prefs.getCachedRewardedAdsWatchedToday(),
+      rewardedAdsWatchedToday:
+          didReset ? 0 : _prefs.getCachedRewardedAdsWatchedToday(),
     );
     refresh();
   }
@@ -103,7 +105,8 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
       await _prefs.setCachedRewardedCredits(quota.rewardedCreditsRemaining);
       await _prefs.setCachedIsPro(quota.isPro);
       await _prefs.setCachedProCredits(quota.proCreditsRemaining);
-      await _prefs.setCachedRewardedAdsWatchedToday(quota.rewardedAdsWatchedToday);
+      await _prefs
+          .setCachedRewardedAdsWatchedToday(quota.rewardedAdsWatchedToday);
     } catch (_) {
       // Retain cached state on network failure
     }
@@ -128,7 +131,8 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
     } else {
       final delta = state.totalCreditsRemaining - clamped;
       final newFree = delta > 0
-          ? (state.freeCreditsRemaining - delta).clamp(0, state.freeCreditsRemaining)
+          ? (state.freeCreditsRemaining - delta)
+              .clamp(0, state.freeCreditsRemaining)
           : state.freeCreditsRemaining.clamp(0, clamped);
       final newRewarded = (clamped - newFree).clamp(0, 9999);
       state = state.copyWith(
@@ -188,9 +192,11 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
     _prefs.setCachedProCredits(updated.proCreditsRemaining);
   }
 
-  Future<bool> grantRewardCredit({String? nonce, String? transactionId, String? rewardId}) async {
+  Future<bool> grantRewardCredit(
+      {String? nonce, String? transactionId, String? rewardId}) async {
     if (!state.canWatchRewardedAd) return false;
-    final effectiveRewardId = rewardId ?? 'rew_${DateTime.now().millisecondsSinceEpoch}';
+    final effectiveRewardId =
+        rewardId ?? 'rew_${DateTime.now().millisecondsSinceEpoch}';
 
     // Poll up to 4 times with progressive backoff to allow Google AdMob SSV webhook to arrive
     for (int attempt = 0; attempt < 4; attempt++) {
@@ -210,9 +216,11 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
           final creditsAdded = (res['credits_added'] as num?)?.toInt() ?? 3;
           final remaining = (res['credits_remaining'] as num?)?.toInt() ??
               (state.totalCreditsRemaining + creditsAdded);
-          final watched = (res['rewarded_ads_watched_today'] as num?)?.toInt() ??
-              (state.rewardedAdsWatchedToday + 1);
-          final computedRewarded = (remaining - state.freeCreditsRemaining).clamp(0, 9999);
+          final watched =
+              (res['rewarded_ads_watched_today'] as num?)?.toInt() ??
+                  (state.rewardedAdsWatchedToday + 1);
+          final computedRewarded =
+              (remaining - state.freeCreditsRemaining).clamp(0, 9999);
           final updated = state.copyWith(
             totalCreditsRemaining: remaining,
             rewardedCreditsRemaining: computedRewarded,
@@ -220,7 +228,8 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
           );
           state = updated;
           await _prefs.setCachedCredits(remaining);
-          await _prefs.setCachedRewardedCredits(updated.rewardedCreditsRemaining);
+          await _prefs
+              .setCachedRewardedCredits(updated.rewardedCreditsRemaining);
           await _prefs.setCachedRewardedAdsWatchedToday(watched);
           return true;
         }
@@ -244,7 +253,8 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
       state = updated;
       await _prefs.setCachedCredits(updated.totalCreditsRemaining);
       await _prefs.setCachedRewardedCredits(updated.rewardedCreditsRemaining);
-      await _prefs.setCachedRewardedAdsWatchedToday(updated.rewardedAdsWatchedToday);
+      await _prefs
+          .setCachedRewardedAdsWatchedToday(updated.rewardedAdsWatchedToday);
       return true;
     }
     return false;
@@ -375,4 +385,3 @@ final vibeCheckGenerationProvider = StateNotifierProvider.autoDispose<
     GenerationState<VibeCheckResponse>>((ref) {
   return GenerationNotifier<VibeCheckRequest, VibeCheckResponse>(ref);
 });
-

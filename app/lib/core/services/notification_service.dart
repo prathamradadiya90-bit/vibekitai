@@ -2,7 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 class NotificationService {
-  final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
+  final FlutterLocalNotificationsPlugin _plugin =
+      FlutterLocalNotificationsPlugin();
   bool _isInitialized = false;
 
   bool get isInitialized => _isInitialized;
@@ -10,7 +11,8 @@ class NotificationService {
   Future<void> init() async {
     if (kIsWeb) return;
     try {
-      const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const androidSettings =
+          AndroidInitializationSettings('@mipmap/ic_launcher');
       const darwinSettings = DarwinInitializationSettings(
         requestAlertPermission: false,
         requestBadgePermission: false,
@@ -31,7 +33,8 @@ class NotificationService {
 
       _isInitialized = true;
     } catch (e) {
-      debugPrint('NotificationService init error ($e). Notifications disabled.');
+      debugPrint(
+          'NotificationService init error ($e). Notifications disabled.');
       _isInitialized = false;
     }
   }
@@ -69,7 +72,8 @@ class NotificationService {
     const androidDetails = AndroidNotificationDetails(
       'streak_reminders',
       'Streak & Daily Reminders',
-      channelDescription: 'Notifications to remind you to keep your creative streak alive.',
+      channelDescription:
+          'Notifications to remind you to keep your creative streak alive.',
       importance: Importance.defaultImportance,
       priority: Priority.defaultPriority,
     );
@@ -105,7 +109,8 @@ class NotificationService {
     const androidDetails = AndroidNotificationDetails(
       'streak_reminders',
       'Streak & Daily Reminders',
-      channelDescription: 'Notifications to remind you to keep your creative streak alive.',
+      channelDescription:
+          'Notifications to remind you to keep your creative streak alive.',
       importance: Importance.high,
       priority: Priority.high,
       showWhen: true,

@@ -1,3 +1,4 @@
+import '../../../core/widgets/workspace_title.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +13,7 @@ import '../../../core/widgets/language_picker.dart';
 import '../../../core/widgets/loading_shimmer.dart';
 import '../../../core/widgets/motion_widgets.dart';
 import '../../../core/widgets/primary_button.dart';
+import '../../../core/widgets/prompt_panel.dart';
 import '../../../core/widgets/quota_badge.dart';
 import '../../../core/widgets/report_ai_dialog.dart';
 import '../../../core/widgets/result_card.dart';
@@ -101,27 +103,27 @@ class _BioLabScreenState extends ConsumerState<BioLabScreen> {
     );
 
     final success = await ref.read(bioGenerationProvider.notifier).execute(
-      request: req,
-      caller: () => ref.read(apiClientProvider).generateBio(req),
-      getCreditsRemaining: (res) => res.creditsRemaining,
-      buildHistoryItems: (res) {
-        final items = <HistoryItem>[];
-        for (final bio in res.bios) {
-          items.add(
-            HistoryItem(
-              id: const Uuid().v4(),
-              title: 'Bio: $_selectedPlatform • $_selectedVibe',
-              content: bio,
-              type: 'bio',
-              category: _selectedPlatform,
-              createdAt: DateTime.now(),
-            ),
-          );
-        }
-        return items;
-      },
-      actionType: 'bio',
-    );
+          request: req,
+          caller: () => ref.read(apiClientProvider).generateBio(req),
+          getCreditsRemaining: (res) => res.creditsRemaining,
+          buildHistoryItems: (res) {
+            final items = <HistoryItem>[];
+            for (final bio in res.bios) {
+              items.add(
+                HistoryItem(
+                  id: const Uuid().v4(),
+                  title: 'Bio: $_selectedPlatform • $_selectedVibe',
+                  content: bio,
+                  type: 'bio',
+                  category: _selectedPlatform,
+                  createdAt: DateTime.now(),
+                ),
+              );
+            }
+            return items;
+          },
+          actionType: 'bio',
+        );
 
     if (mounted) {
       final genState = ref.read(bioGenerationProvider);
@@ -135,7 +137,9 @@ class _BioLabScreenState extends ConsumerState<BioLabScreen> {
         await prefs.recordLanguageUsed(_selectedLanguage);
         if (mounted) {
           ref.read(reviewServiceProvider).checkAndPromptReview(context);
-          await ref.read(achievementServiceProvider).checkAndUnlockAchievements(context: context);
+          await ref
+              .read(achievementServiceProvider)
+              .checkAndUnlockAchievements(context: context);
         }
       }
     }
@@ -162,8 +166,10 @@ class _BioLabScreenState extends ConsumerState<BioLabScreen> {
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(isFav ? 'Saved to Favorites!' : 'Removed from Favorites'),
-          backgroundColor: isFav ? AppColors.success : AppColors.surfaceElevatedDark,
+          content:
+              Text(isFav ? 'Saved to Favorites!' : 'Removed from Favorites'),
+          backgroundColor:
+              isFav ? AppColors.success : AppColors.surfaceElevatedDark,
           duration: const Duration(seconds: 2),
           behavior: SnackBarBehavior.floating,
         ),
@@ -175,18 +181,20 @@ class _BioLabScreenState extends ConsumerState<BioLabScreen> {
   Widget build(BuildContext context) {
     final genState = ref.watch(bioGenerationProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardBg = isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight;
+    final cardBg =
+        isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight;
     final borderCol = isDark ? AppColors.borderDark : AppColors.borderLight;
-    final textCol = isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight;
-    final textSecCol = isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
-    final dropdownBg = isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceCardLight;
+    final textCol =
+        isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight;
+    final textSecCol =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
+    final dropdownBg =
+        isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceCardLight;
 
-    return Scaffold(
+    return AppNavigationScaffold(
+      currentIndex: 1,
       appBar: AppBar(
-        title: const Text(
-          'Bio & Username Lab',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
+        title: const WorkspaceTitle('Bio & Username Lab', Icons.alternate_email_rounded),
         actions: const [
           Padding(
             padding: EdgeInsets.only(right: AppSpacing.md),
@@ -194,7 +202,6 @@ class _BioLabScreenState extends ConsumerState<BioLabScreen> {
           ),
         ],
       ),
-      bottomNavigationBar: const AppBottomNav(currentIndex: 1),
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
         padding: AppSpacing.paddingScreen,
@@ -202,29 +209,31 @@ class _BioLabScreenState extends ConsumerState<BioLabScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // 1. Description Field
-            Container(
-              decoration: BoxDecoration(
-                color: cardBg,
-                borderRadius: AppSpacing.roundedMd,
-                border: Border.all(color: borderCol),
-              ),
-              padding: AppSpacing.paddingMd,
-              child: Column(
-                children: [
-                  TextField(
-                    controller: _interestsController,
-                    maxLines: 3,
-                    maxLength: _maxChars,
-                    style: TextStyle(color: textCol, fontSize: 15),
-                    decoration: InputDecoration(
-                      filled: false,
-                      hintText: 'Describe yourself, interests, role (e.g. Flutter dev, coffee enthusiast, traveler)...',
-                      hintStyle: TextStyle(color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight),
-                      border: InputBorder.none,
-                      counterStyle: TextStyle(color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight),
-                    ),
-                  ),
-                ],
+            PromptPanel(
+              label: 'About you',
+              icon: Icons.person_outline_rounded,
+              tint: AppColors.mint,
+              child: TextField(
+                controller: _interestsController,
+                maxLines: 3,
+                maxLength: _maxChars,
+                style: TextStyle(color: textCol, fontSize: 15),
+                decoration: InputDecoration(
+                  filled: false,
+                  hintText:
+                      'Describe yourself, interests, role (e.g. Flutter dev, coffee enthusiast, traveler)...',
+                  hintStyle: TextStyle(
+                      color: isDark
+                          ? AppColors.textMutedDark
+                          : AppColors.textMutedLight),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  counterStyle: TextStyle(
+                      color: isDark
+                          ? AppColors.textMutedDark
+                          : AppColors.textMutedLight),
+                ),
               ),
             ),
             const SizedBox(height: AppSpacing.md),
@@ -240,7 +249,8 @@ class _BioLabScreenState extends ConsumerState<BioLabScreen> {
             ),
             const SizedBox(height: AppSpacing.sm),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 2),
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md, vertical: 2),
               decoration: BoxDecoration(
                 color: cardBg,
                 borderRadius: AppSpacing.roundedMd,
@@ -305,14 +315,16 @@ class _BioLabScreenState extends ConsumerState<BioLabScreen> {
 
             // 5. Usernames Checkbox
             InkWell(
-              onTap: () => setState(() => _includeUsernames = !_includeUsernames),
+              onTap: () =>
+                  setState(() => _includeUsernames = !_includeUsernames),
               borderRadius: BorderRadius.circular(8),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Checkbox(
                     value: _includeUsernames,
-                    onChanged: (val) => setState(() => _includeUsernames = val ?? true),
+                    onChanged: (val) =>
+                        setState(() => _includeUsernames = val ?? true),
                     activeColor: AppColors.primary,
                   ),
                   Flexible(
@@ -362,18 +374,17 @@ class _BioLabScreenState extends ConsumerState<BioLabScreen> {
               ),
               const SizedBox(height: AppSpacing.sm),
               ...genState.result!.bios.asMap().entries.map(
-                (entry) => StaggeredEntrance(
-                  key: ValueKey('bio_${entry.key}_${entry.value.hashCode}'),
-                  index: entry.key,
-                  child: ResultCard(
-                    content: entry.value,
-                    category: '$_selectedPlatform Bio',
-                    isFavorite: _favoritedTexts.contains(entry.value),
-                    onFavoriteToggle: () => _toggleFavorite(entry.value),
+                    (entry) => StaggeredEntrance(
+                      key: ValueKey('bio_${entry.key}_${entry.value.hashCode}'),
+                      index: entry.key,
+                      child: ResultCard(
+                        content: entry.value,
+                        category: '$_selectedPlatform Bio',
+                        isFavorite: _favoritedTexts.contains(entry.value),
+                        onFavoriteToggle: () => _toggleFavorite(entry.value),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-
               if (genState.result!.usernames.isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.md),
                 Row(
@@ -404,9 +415,13 @@ class _BioLabScreenState extends ConsumerState<BioLabScreen> {
                               }
                             },
                       icon: Icon(
-                        _handlesReported ? Icons.flag_rounded : Icons.flag_outlined,
+                        _handlesReported
+                            ? Icons.flag_rounded
+                            : Icons.flag_outlined,
                         size: 18,
-                        color: _handlesReported ? AppColors.accentPink : textSecCol,
+                        color: _handlesReported
+                            ? AppColors.accentPink
+                            : textSecCol,
                       ),
                     ),
                   ],
@@ -415,30 +430,36 @@ class _BioLabScreenState extends ConsumerState<BioLabScreen> {
                 Wrap(
                   spacing: AppSpacing.sm,
                   runSpacing: AppSpacing.sm,
-                  children: genState.result!.usernames.map(
-                    (username) => ActionChip(
-                      avatar: Icon(
-                        Icons.copy_rounded,
-                        size: 14,
-                        color: isDark ? AppColors.accentWarm : AppColors.primary,
-                      ),
-                      label: Text(username),
-                      backgroundColor: cardBg,
-                      side: BorderSide(color: borderCol),
-                      labelStyle: TextStyle(
-                        color: isDark ? AppColors.accentWarm : AppColors.primary,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      onPressed: () {
-                        HapticFeedback.selectionClick();
-                        ShareService.copyToClipboard(
-                          context,
-                          username,
-                          message: 'Copied handle $username!',
-                        );
-                      },
-                    ),
-                  ).toList(),
+                  children: genState.result!.usernames
+                      .map(
+                        (username) => ActionChip(
+                          avatar: Icon(
+                            Icons.copy_rounded,
+                            size: 14,
+                            color: isDark
+                                ? AppColors.accentWarm
+                                : AppColors.primary,
+                          ),
+                          label: Text(username),
+                          backgroundColor: cardBg,
+                          side: BorderSide(color: borderCol),
+                          labelStyle: TextStyle(
+                            color: isDark
+                                ? AppColors.accentWarm
+                                : AppColors.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          onPressed: () {
+                            HapticFeedback.selectionClick();
+                            ShareService.copyToClipboard(
+                              context,
+                              username,
+                              message: 'Copied handle $username!',
+                            );
+                          },
+                        ),
+                      )
+                      .toList(),
                 ),
               ],
             ],

@@ -1,3 +1,5 @@
+import '../../core/widgets/workspace_title.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,6 +32,41 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   int _versionTapCount = 0;
   bool _developerModeUnlocked = false;
+
+  Future<void> _showKeyboardSetup() async {
+    final openSettings = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Use ReplyVibe in a chat'),
+        content: const SingleChildScrollView(
+            child: Text(
+          '1. Open Android keyboard settings and enable “ReplyVibe shortcut”.\n\n'
+          '2. In a chat, tap the message box and use Android’s keyboard switcher to choose “ReplyVibe shortcut”.\n\n'
+          '3. Tap the app icon to open ReplyVibe. Paste a message, copy a reply, then return to your chat.\n\n'
+          'The shortcut does not read your chat. Use “Switch keyboard” to choose your typing keyboard.',
+        )),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Close')),
+          FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Open keyboard settings')),
+        ],
+      ),
+    );
+    if (openSettings != true || !mounted) return;
+    try {
+      await const MethodChannel('com.vibekit.vibekit_ai/keyboard')
+          .invokeMethod<void>('openKeyboardSettings');
+    } on PlatformException {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Open your device settings and search for “keyboard”.'),
+        ));
+      }
+    }
+  }
 
   void _onVersionTapped() {
     setState(() {
@@ -120,7 +157,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           title: const Text('Send Feedback'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -136,14 +174,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 maxLines: 4,
                 maxLength: 500,
                 decoration: const InputDecoration(
-                  hintText: 'What can we improve or add next? (Min 3 characters)',
+                  hintText:
+                      'What can we improve or add next? (Min 3 characters)',
                 ),
               ),
             ],
           ),
           actions: [
             TextButton(
-              onPressed: isSubmitting ? null : () => Navigator.pop(dialogContext),
+              onPressed:
+                  isSubmitting ? null : () => Navigator.pop(dialogContext),
               child: const Text('Cancel'),
             ),
             ElevatedButton(
@@ -154,7 +194,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       if (message.length < 3) {
                         ScaffoldMessenger.of(this.context).showSnackBar(
                           const SnackBar(
-                            content: Text('Feedback must be at least 3 characters long.'),
+                            content: Text(
+                                'Feedback must be at least 3 characters long.'),
                             backgroundColor: AppColors.error,
                           ),
                         );
@@ -171,7 +212,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         navigator.pop();
                         messenger.showSnackBar(
                           const SnackBar(
-                            content: Text('Thank you! Your feedback has been received.'),
+                            content: Text(
+                                'Thank you! Your feedback has been received.'),
                             backgroundColor: AppColors.success,
                           ),
                         );
@@ -195,7 +237,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ? const SizedBox(
                       width: 16,
                       height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white),
                     )
                   : const Text('Submit'),
             ),
@@ -227,7 +270,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                    color: isDark
+                        ? AppColors.textPrimaryDark
+                        : AppColors.textPrimaryLight,
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -238,7 +283,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   isSelected: currentTheme == ThemeMode.dark,
                   onTap: () {
                     HapticFeedback.selectionClick();
-                    ref.read(themeModeProvider.notifier).setTheme(ThemeMode.dark);
+                    ref
+                        .read(themeModeProvider.notifier)
+                        .setTheme(ThemeMode.dark);
                     Navigator.pop(context);
                   },
                 ),
@@ -249,7 +296,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   isSelected: currentTheme == ThemeMode.light,
                   onTap: () {
                     HapticFeedback.selectionClick();
-                    ref.read(themeModeProvider.notifier).setTheme(ThemeMode.light);
+                    ref
+                        .read(themeModeProvider.notifier)
+                        .setTheme(ThemeMode.light);
                     Navigator.pop(context);
                   },
                 ),
@@ -260,7 +309,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   isSelected: currentTheme == ThemeMode.system,
                   onTap: () {
                     HapticFeedback.selectionClick();
-                    ref.read(themeModeProvider.notifier).setTheme(ThemeMode.system);
+                    ref
+                        .read(themeModeProvider.notifier)
+                        .setTheme(ThemeMode.system);
                     Navigator.pop(context);
                   },
                 ),
@@ -291,7 +342,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: isSelected ? activeAccent : activeAccent.withValues(alpha: 0.12),
+                color: isSelected
+                    ? activeAccent
+                    : activeAccent.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
               child: Icon(
@@ -309,7 +362,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w600, fontSize: 14),
                   ),
                   Text(
                     subtitle,
@@ -346,7 +400,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
-                    color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
+                    color: isDark
+                        ? AppColors.textPrimaryDark
+                        : AppColors.textPrimaryLight,
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -360,7 +416,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     },
                     borderRadius: BorderRadius.circular(14),
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                      padding: const EdgeInsets.symmetric(
+                          vertical: 12, horizontal: 8),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -368,16 +425,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             lang,
                             style: TextStyle(
                               fontSize: 15,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                              fontWeight: isSelected
+                                  ? FontWeight.bold
+                                  : FontWeight.w500,
                               color: isSelected
-                                  ? (isDark ? AppColors.accentWarm : AppColors.primary)
+                                  ? (isDark
+                                      ? AppColors.accentWarm
+                                      : AppColors.primary)
                                   : null,
                             ),
                           ),
                           if (isSelected)
                             Icon(
                               Icons.check_circle_rounded,
-                              color: isDark ? AppColors.accentWarm : AppColors.primary,
+                              color: isDark
+                                  ? AppColors.accentWarm
+                                  : AppColors.primary,
                               size: 20,
                             ),
                         ],
@@ -395,7 +458,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   void _showServerEndpointDialog() {
     final prefs = ref.read(preferencesServiceProvider);
-    final current = prefs.getCustomApiUrl() ?? ref.read(apiClientProvider).baseUrl;
+    final current =
+        prefs.getCustomApiUrl() ?? ref.read(apiClientProvider).baseUrl;
     final controller = TextEditingController(text: current);
 
     showDialog(
@@ -480,13 +544,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final streak = ref.watch(streakProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final borderCol = isDark ? AppColors.borderDark : AppColors.borderLight;
-    final mutedTextCol = isDark ? AppColors.textMutedDark : AppColors.textMutedLight;
+    final mutedTextCol =
+        isDark ? AppColors.textMutedDark : AppColors.textMutedLight;
 
-    return Scaffold(
+    return AppNavigationScaffold(
+      currentIndex: 3,
       backgroundColor: context.scaffoldBg,
       appBar: AppBar(
-        title: const Text('Account & Settings'),
-        centerTitle: true,
+        title: const WorkspaceTitle('Account & Settings', Icons.tune_rounded),
       ),
       body: SafeArea(
         child: ListView(
@@ -497,31 +562,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                gradient: quota.isPro
-                    ? const LinearGradient(
-                        colors: [Color(0xFF8B5A36), Color(0xFF472814)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      )
-                    : LinearGradient(
-                        colors: isDark
-                            ? [const Color(0xFF2B1D15), const Color(0xFF19110B)]
-                            : [const Color(0xFFFFFFFF), const Color(0xFFF7F2EB)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(
-                  color: quota.isPro ? AppColors.accent : borderCol,
-                  width: quota.isPro ? 1.5 : 1.0,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
+                gradient: quota.isPro ? AppColors.cardGlowGradient : null,
+                color: quota.isPro ? null : context.editorialAccentSoft,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: borderCol),
               ),
               child: Column(
                 children: [
@@ -532,7 +576,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         width: 48,
                         height: 48,
                         decoration: BoxDecoration(
-                          shape: BoxShape.circle,
+                          borderRadius: BorderRadius.circular(16),
                           gradient: LinearGradient(
                             colors: quota.isPro
                                 ? [AppColors.accent, AppColors.primary]
@@ -541,7 +585,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ),
                         child: Center(
                           child: Icon(
-                            quota.isPro ? Icons.star_rounded : Icons.person_rounded,
+                            quota.isPro
+                                ? Icons.star_rounded
+                                : Icons.person_rounded,
                             color: Colors.white,
                             size: 26,
                           ),
@@ -559,13 +605,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
                                     fontSize: 16,
-                                    color: quota.isPro ? Colors.white : (isDark ? Colors.white : AppColors.textPrimaryLight),
+                                    color: quota.isPro
+                                        ? Colors.white
+                                        : (isDark
+                                            ? Colors.white
+                                            : AppColors.textPrimaryLight),
                                   ),
                                 ),
                                 if (quota.isPro) ...[
                                   const SizedBox(width: 6),
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 6, vertical: 2),
                                     decoration: BoxDecoration(
                                       color: AppColors.accent,
                                       borderRadius: BorderRadius.circular(8),
@@ -589,7 +640,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                   : 'Standard Member • Free Tier',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: quota.isPro ? Colors.white70 : mutedTextCol,
+                                color:
+                                    quota.isPro ? Colors.white70 : mutedTextCol,
                               ),
                             ),
                           ],
@@ -601,15 +653,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           context.push('/paywall');
                         },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: quota.isPro ? Colors.white : AppColors.primary,
-                          foregroundColor: quota.isPro ? AppColors.primary : Colors.white,
+                          backgroundColor:
+                              quota.isPro ? Colors.white : AppColors.primary,
+                          foregroundColor:
+                              quota.isPro ? AppColors.primary : Colors.white,
                           elevation: 0,
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 8),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
                         ),
                         child: Text(
                           quota.isPro ? 'Plan' : 'Upgrade',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 12),
                         ),
                       ),
                     ],
@@ -635,7 +692,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
-                                color: quota.isPro ? Colors.white : (isDark ? Colors.white : AppColors.textPrimaryLight),
+                                color: quota.isPro
+                                    ? Colors.white
+                                    : (isDark
+                                        ? Colors.white
+                                        : AppColors.textPrimaryLight),
                               ),
                             ),
                           ],
@@ -650,14 +711,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         onTap: () => context.push('/achievements'),
                         child: Row(
                           children: [
-                            const Icon(Icons.emoji_events_rounded, color: AppColors.amberGold, size: 16),
+                            const Icon(Icons.emoji_events_rounded,
+                                color: AppColors.amberGold, size: 16),
                             const SizedBox(width: 6),
                             Text(
                               'Badges & XP',
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
-                                color: quota.isPro ? Colors.white : (isDark ? Colors.white : AppColors.textPrimaryLight),
+                                color: quota.isPro
+                                    ? Colors.white
+                                    : (isDark
+                                        ? Colors.white
+                                        : AppColors.textPrimaryLight),
                               ),
                             ),
                           ],
@@ -672,14 +738,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             const SizedBox(height: 22),
 
             // 2. Preferences Group Card
-            _buildSectionLabel('Preferences', isDark),
+            _buildSectionLabel('Preferences'),
             _buildSettingsGroup(
               isDark: isDark,
               borderCol: borderCol,
               children: [
+                if (!kIsWeb &&
+                    defaultTargetPlatform == TargetPlatform.android) ...[
+                  _buildSettingTile(
+                    icon: Icons.keyboard_alt_outlined,
+                    iconColor: AppColors.primary,
+                    title: 'Chat keyboard shortcut',
+                    subtitle: 'Open ReplyVibe while messaging',
+                    trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                    onTap: _showKeyboardSetup,
+                  ),
+                  _buildDivider(borderCol),
+                ],
                 _buildSettingTile(
                   icon: Icons.palette_outlined,
-                  iconColor: const Color(0xFF8B5A36),
+                  iconColor: AppColors.primary,
                   title: 'App Theme',
                   subtitle: themeMode == ThemeMode.dark
                       ? 'Dark Theme'
@@ -696,7 +774,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   title: 'Primary Language',
                   subtitle: selectedLanguage,
                   trailing: const Icon(Icons.chevron_right_rounded, size: 20),
-                  onTap: () => _showLanguagePickerModal(selectedLanguage, isDark),
+                  onTap: () =>
+                      _showLanguagePickerModal(selectedLanguage, isDark),
                 ),
                 _buildDivider(borderCol),
                 _buildSettingTile(
@@ -723,15 +802,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   icon: Icons.notifications_active_outlined,
                   iconColor: const Color(0xFFE11D48),
                   title: 'Daily Streak Reminders',
-                  subtitle: ref.watch(preferencesServiceProvider).getNotificationsEnabled()
+                  subtitle: ref
+                          .watch(preferencesServiceProvider)
+                          .getNotificationsEnabled()
                       ? 'Scheduled daily to protect your streak'
                       : 'Paused',
                   trailing: Switch.adaptive(
-                    value: ref.watch(preferencesServiceProvider).getNotificationsEnabled(),
+                    value: ref
+                        .watch(preferencesServiceProvider)
+                        .getNotificationsEnabled(),
                     onChanged: (enabled) async {
                       HapticFeedback.selectionClick();
                       final prefs = ref.read(preferencesServiceProvider);
-                      final notifications = ref.read(notificationServiceProvider);
+                      final notifications =
+                          ref.read(notificationServiceProvider);
                       await prefs.setNotificationsEnabled(enabled);
                       if (enabled) {
                         await notifications.requestPermission();
@@ -767,7 +851,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     HapticFeedback.lightImpact();
                     final billing = ref.read(billingServiceProvider);
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Checking Google Play for active subscriptions...')),
+                      const SnackBar(
+                          content: Text(
+                              'Checking Google Play for active subscriptions...')),
                     );
                     await billing.restorePurchases();
                   },
@@ -778,7 +864,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             const SizedBox(height: 20),
 
             // 3. Support & Community Group Card
-            _buildSectionLabel('Support & Community', isDark),
+            _buildSectionLabel('Support & Community'),
             _buildSettingsGroup(
               isDark: isDark,
               borderCol: borderCol,
@@ -791,7 +877,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   trailing: const Icon(Icons.chevron_right_rounded, size: 20),
                   onTap: () {
                     HapticFeedback.selectionClick();
-                    final referralCode = ref.read(preferencesServiceProvider).getReferralCode();
+                    final referralCode =
+                        ref.read(preferencesServiceProvider).getReferralCode();
                     final link = ShareService.buildReferralLink(referralCode);
                     AnalyticsService.instance.logEvent('referral_shared');
                     ShareService.shareText(
@@ -823,7 +910,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             const SizedBox(height: 20),
 
             // 4. Privacy & Data Controls Group Card
-            _buildSectionLabel('Privacy & Legal', isDark),
+            _buildSectionLabel('Privacy & Legal'),
             _buildSettingsGroup(
               isDark: isDark,
               borderCol: borderCol,
@@ -869,7 +956,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   iconColor: AppColors.error,
                   title: 'Delete My Data',
                   titleColor: AppColors.error,
-                  subtitle: 'Clear all local history and erase server install key',
+                  subtitle:
+                      'Clear all local history and erase server install key',
                   onTap: _handleDeleteAllData,
                 ),
               ],
@@ -878,7 +966,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             // 5. Developer Options (Hidden Easter Egg, unlocked with 7 taps)
             if (_developerModeUnlocked) ...[
               const SizedBox(height: 20),
-              _buildSectionLabel('Developer Options (Debug)', isDark),
+              _buildSectionLabel('Developer Options (Debug)'),
               _buildSettingsGroup(
                 isDark: isDark,
                 borderCol: borderCol,
@@ -930,21 +1018,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: const AppBottomNav(currentIndex: 3),
     );
   }
 
-  Widget _buildSectionLabel(String title, bool isDark) {
+  Widget _buildSectionLabel(String title) {
     return Padding(
       padding: const EdgeInsets.only(left: 4, bottom: 8),
       child: Text(
         title.toUpperCase(),
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.8,
-          color: isDark ? AppColors.textMutedDark : AppColors.textMutedLight,
-        ),
+        style: Theme.of(context).textTheme.titleMedium,
       ),
     );
   }
@@ -956,16 +1038,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }) {
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceCardDark : Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        color: context.surfaceBg,
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(color: borderCol),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       child: Column(
         children: children,

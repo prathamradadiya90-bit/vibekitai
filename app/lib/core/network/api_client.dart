@@ -25,8 +25,9 @@ class ApiClient {
     String? baseUrl,
   })  : _client = client ?? http.Client(),
         _prefs = prefs,
-        _baseUrl = (baseUrl ?? prefs.getCustomApiUrl() ?? AppConfig.defaultApiUrl)
-            .replaceFirst(RegExp(r'/+$'), '');
+        _baseUrl =
+            (baseUrl ?? prefs.getCustomApiUrl() ?? AppConfig.defaultApiUrl)
+                .replaceFirst(RegExp(r'/+$'), '');
 
   String get baseUrl => _baseUrl;
 
@@ -126,9 +127,10 @@ class ApiClient {
     String? idempotencyKey,
     Duration timeout = const Duration(seconds: 25),
   }) async {
-    final isIdempotent = idempotencyKey != null ||
-        endpoint.contains('/generations/');
-    final finalIdempotencyKey = idempotencyKey ?? (isIdempotent ? const Uuid().v4() : null);
+    final isIdempotent =
+        idempotencyKey != null || endpoint.contains('/generations/');
+    final finalIdempotencyKey =
+        idempotencyKey ?? (isIdempotent ? const Uuid().v4() : null);
     final url = Uri.parse('$_baseUrl$endpoint');
 
     return _executeWithRetry(
@@ -201,12 +203,14 @@ class ApiClient {
       await _prefs.setCachedRewardedCredits(quota.rewardedCreditsRemaining);
       await _prefs.setCachedIsPro(quota.isPro);
       await _prefs.setCachedProCredits(quota.proCreditsRemaining);
-      await _prefs.setCachedRewardedAdsWatchedToday(quota.rewardedAdsWatchedToday);
+      await _prefs
+          .setCachedRewardedAdsWatchedToday(quota.rewardedAdsWatchedToday);
       return quota;
     } catch (e) {
       debugPrint('ApiClient.getUsage error ($e). Returning cached quota.');
       final totalCached = _prefs.getCachedCredits();
-      final rewardedCached = _prefs.getCachedRewardedCredits().clamp(0, totalCached);
+      final rewardedCached =
+          _prefs.getCachedRewardedCredits().clamp(0, totalCached);
       final freeCached = (totalCached - rewardedCached).clamp(0, 999);
       final isProCached = _prefs.getCachedIsPro();
       return QuotaModel(
@@ -262,10 +266,12 @@ class ApiClient {
           e.code == 'VALIDATION_ERROR' ||
           e.message.toUpperCase().contains('SAFETY');
       if (isClientOrPolicyError) rethrow;
-      debugPrint('ApiClient.$logTag server/network error ($e). Using offline fallback without deducting credits.');
+      debugPrint(
+          'ApiClient.$logTag server/network error ($e). Using offline fallback without deducting credits.');
       return fallbackBuilder(_effectiveCachedCredits());
     } catch (e) {
-      debugPrint('ApiClient.$logTag unexpected error ($e). Using offline fallback without deducting credits.');
+      debugPrint(
+          'ApiClient.$logTag unexpected error ($e). Using offline fallback without deducting credits.');
       return fallbackBuilder(_effectiveCachedCredits());
     }
   }
@@ -310,7 +316,8 @@ class ApiClient {
         body: request.toJson(),
         fromJson: VibeCheckResponse.fromJson,
         getCreditsRemaining: (r) => r.creditsRemaining,
-        fallbackBuilder: (c) => OfflineFallback.getFallbackVibeCheck(request, c),
+        fallbackBuilder: (c) =>
+            OfflineFallback.getFallbackVibeCheck(request, c),
         logTag: 'checkVibe',
       );
 
@@ -425,7 +432,8 @@ class ApiClient {
   }
 
   /// Claims referral bonus (+2 credits)
-  Future<Map<String, dynamic>> claimReferral(String referrerCode, {String? integrityToken}) async {
+  Future<Map<String, dynamic>> claimReferral(String referrerCode,
+      {String? integrityToken}) async {
     final res = await _post(ApiEndpoints.claimReferral, {
       'referrer_code': referrerCode,
       if (integrityToken != null) 'integrity_token': integrityToken,
@@ -499,7 +507,10 @@ class ApiClient {
   }
 
   Future<Result<QuotaModel>> getUsageSafe() => runCatching(getUsage);
-  Future<Result<ReplyResponse>> generateReplySafe(ReplyRequest req) => runCatching(() => generateReply(req));
-  Future<Result<CaptionResponse>> generateCaptionSafe(CaptionRequest req) => runCatching(() => generateCaption(req));
-  Future<Result<BioResponse>> generateBioSafe(BioRequest req) => runCatching(() => generateBio(req));
+  Future<Result<ReplyResponse>> generateReplySafe(ReplyRequest req) =>
+      runCatching(() => generateReply(req));
+  Future<Result<CaptionResponse>> generateCaptionSafe(CaptionRequest req) =>
+      runCatching(() => generateCaption(req));
+  Future<Result<BioResponse>> generateBioSafe(BioRequest req) =>
+      runCatching(() => generateBio(req));
 }

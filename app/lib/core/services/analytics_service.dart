@@ -8,11 +8,13 @@ class AnalyticsService {
 
   static final AnalyticsService instance = AnalyticsService._();
 
-  Future<void> Function(String eventName, Map<String, dynamic> params)? _remoteDispatcher;
+  Future<void> Function(String eventName, Map<String, dynamic> params)?
+      _remoteDispatcher;
 
   /// Attaches an authenticated network dispatcher (called at app startup).
   void configureDispatcher(
-    Future<void> Function(String eventName, Map<String, dynamic> params)? dispatcher,
+    Future<void> Function(String eventName, Map<String, dynamic> params)?
+        dispatcher,
   ) {
     _remoteDispatcher = dispatcher;
   }
@@ -112,7 +114,8 @@ class AnalyticsService {
       logEvent('ad_dismissed_early', parameters: {'ad_type': adType});
 
   void logPaywallView(String source, {String variant = 'default'}) =>
-      logEvent('paywall_view', parameters: {'source': source, 'variant': variant});
+      logEvent('paywall_view',
+          parameters: {'source': source, 'variant': variant});
 
   void logPaywallCtaTap(String planId) =>
       logEvent('paywall_cta_tap', parameters: {'plan_id': planId});

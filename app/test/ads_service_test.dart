@@ -49,7 +49,8 @@ void main() {
       expect(interstitialShown, isFalse);
     });
 
-    test('Interstitial enforces frequency capping and minimum 180s interval', () async {
+    test('Interstitial enforces frequency capping and minimum 180s interval',
+        () async {
       // Free user without ad loaded yet
       final shownWhenNotReady = await adMobService.showInterstitialIfEligible();
       expect(shownWhenNotReady, isFalse);
@@ -63,20 +64,30 @@ void main() {
       expect(firstCall, isFalse);
     });
 
-    test('Test-ads-only mode serves Google Official Test IDs with zero live publisher IDs', () {
+    test(
+        'Test-ads-only mode serves Google Official Test IDs with zero live publisher IDs',
+        () {
       expect(AppConfig.forceTestAdsOnly, isTrue);
       expect(AppConfig.bannerAdUnitId, equals(AppConfig.testBannerAdUnitId));
-      expect(AppConfig.rewardedAdUnitId, equals(AppConfig.testRewardedAdUnitId));
-      expect(AppConfig.interstitialAdUnitId, equals(AppConfig.testInterstitialAdUnitId));
-      expect(AppConfig.prodBannerAdUnitId, equals(AppConfig.testBannerAdUnitId));
-      expect(AppConfig.prodRewardedAdUnitId, equals(AppConfig.testRewardedAdUnitId));
-      expect(AppConfig.prodInterstitialAdUnitId, equals(AppConfig.testInterstitialAdUnitId));
+      expect(
+          AppConfig.rewardedAdUnitId, equals(AppConfig.testRewardedAdUnitId));
+      expect(AppConfig.interstitialAdUnitId,
+          equals(AppConfig.testInterstitialAdUnitId));
+      expect(
+          AppConfig.prodBannerAdUnitId, equals(AppConfig.testBannerAdUnitId));
+      expect(AppConfig.prodRewardedAdUnitId,
+          equals(AppConfig.testRewardedAdUnitId));
+      expect(AppConfig.prodInterstitialAdUnitId,
+          equals(AppConfig.testInterstitialAdUnitId));
       expect(AppConfig.bannerAdUnitId, isNot(contains('2168884661772447')));
       expect(AppConfig.rewardedAdUnitId, isNot(contains('2168884661772447')));
-      expect(AppConfig.interstitialAdUnitId, isNot(contains('2168884661772447')));
+      expect(
+          AppConfig.interstitialAdUnitId, isNot(contains('2168884661772447')));
     });
 
-    test('StreakNotifier.earnFreeze retries on AD_REQUIRED when awaiting SSV webhook', () async {
+    test(
+        'StreakNotifier.earnFreeze retries on AD_REQUIRED when awaiting SSV webhook',
+        () async {
       SharedPreferences.setMockInitialValues({'cached_credits': 3});
       final prefs = await PreferencesService.create();
       int freezePostCalls = 0;
@@ -95,12 +106,14 @@ void main() {
               400,
             );
           }
-          return http.Response(jsonEncode({'success': true, 'freeze_count': 1}), 200);
+          return http.Response(
+              jsonEncode({'success': true, 'freeze_count': 1}), 200);
         }
         return http.Response(jsonEncode({}), 200);
       });
 
-      final client = ApiClient(client: mockHttp, prefs: prefs, baseUrl: 'https://example.test');
+      final client = ApiClient(
+          client: mockHttp, prefs: prefs, baseUrl: 'https://example.test');
       final notifier = StreakNotifier(client);
       final granted = await notifier.earnFreeze(retryForSsv: true);
       expect(granted, isTrue);
@@ -108,8 +121,10 @@ void main() {
       expect(notifier.state.freezeCount, equals(1));
     });
 
-    testWidgets('AdaptiveBannerWidget collapses completely when user is Pro', (tester) async {
-      SharedPreferences.setMockInitialValues({'cached_credits': 3, 'cached_is_pro': true});
+    testWidgets('AdaptiveBannerWidget collapses completely when user is Pro',
+        (tester) async {
+      SharedPreferences.setMockInitialValues(
+          {'cached_credits': 3, 'cached_is_pro': true});
       final prefs = await PreferencesService.create();
       final client = ApiClient(
         client: MockClient((_) async => http.Response('{}', 500)),

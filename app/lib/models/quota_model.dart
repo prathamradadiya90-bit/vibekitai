@@ -69,10 +69,9 @@ class QuotaModel {
         'reset_at_utc': resetAtUtc,
       };
 
-  bool get canGenerate =>
-      isPro
-          ? (proCreditsRemaining > 0 || rewardedCreditsRemaining > 0)
-          : totalCreditsRemaining > 0;
+  bool get canGenerate => isPro
+      ? (proCreditsRemaining > 0 || rewardedCreditsRemaining > 0)
+      : totalCreditsRemaining > 0;
   bool get canWatchRewardedAd => rewardedAdsWatchedToday < maxRewardedAdsPerDay;
 
   QuotaModel copyWith({

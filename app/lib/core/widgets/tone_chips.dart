@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_colors.dart';
-import '../constants/app_spacing.dart';
-import 'motion_widgets.dart';
 
-/// Reusable horizontal or wrap selector for vibes and tones.
+/// Soft rounded pill selector chips matching the reference filter bar.
 class ToneChips extends StatelessWidget {
   final List<String> tones;
   final String selectedTone;
@@ -19,11 +18,6 @@ class ToneChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final unselectedBg = isDark ? AppColors.surfaceCardDark : AppColors.surfaceCardLight;
-    final unselectedBorder = isDark ? AppColors.borderDark : AppColors.borderLight;
-    final unselectedText = isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
-
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       physics: const BouncingScrollPhysics(),
@@ -31,31 +25,30 @@ class ToneChips extends StatelessWidget {
         children: tones.map((tone) {
           final isSelected = tone == selectedTone;
           return Padding(
-            padding: const EdgeInsets.only(right: AppSpacing.sm),
-            child: TactileScale(
-              pressedScale: 0.94,
-              child: ChoiceChip(
-                label: Text(tone),
-                selected: isSelected,
-                onSelected: (_) {
+            padding: const EdgeInsets.only(right: 8),
+            child: Material(
+              color: isSelected ? context.activeInk : context.neutralPill,
+              borderRadius: BorderRadius.circular(999),
+              child: InkWell(
+                onTap: () {
                   HapticFeedback.selectionClick();
                   onSelected(tone);
                 },
-                labelStyle: TextStyle(
-                  color: isSelected ? Colors.white : unselectedText,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                  fontSize: 13,
+                borderRadius: BorderRadius.circular(999),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
+                  child: Text(
+                    tone,
+                    style: GoogleFonts.plusJakartaSans(
+                      color: isSelected
+                          ? context.activeOnInk
+                          : context.textPrimary,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12.5,
+                    ),
+                  ),
                 ),
-                selectedColor: AppColors.primary,
-                backgroundColor: unselectedBg,
-                side: BorderSide(
-                  color: isSelected ? AppColors.primary : unselectedBorder,
-                  width: 1,
-                ),
-                shape: const RoundedRectangleBorder(
-                  borderRadius: AppSpacing.roundedFull,
-                ),
-                showCheckmark: false,
               ),
             ),
           );

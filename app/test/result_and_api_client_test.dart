@@ -33,7 +33,8 @@ void main() {
       expect(mapped.dataOrNull, equals('Value: 42'));
     });
 
-    test('Failure variant encapsulates ApiException and preserves error in map', () {
+    test('Failure variant encapsulates ApiException and preserves error in map',
+        () {
       const error = ApiException(
         code: 'QUOTA_EXCEEDED',
         message: 'Daily credits exhausted',
@@ -73,7 +74,8 @@ void main() {
   });
 
   group('ApiClient, OfflineFallback & AppConfig Safety Tests', () {
-    test('OfflineFallback.getFallbackBios handles emoji-only interests cleanly', () {
+    test('OfflineFallback.getFallbackBios handles emoji-only interests cleanly',
+        () {
       const req = BioRequest(
         interests: '✨🔥🎉',
         platform: 'Instagram',
@@ -83,10 +85,13 @@ void main() {
       final bio = OfflineFallback.getFallbackBios(req, 3);
       expect(bio.usernames.first, equals('@vibe_daily'));
       expect(bio.usernames[2], equals('@not_just_creator'));
-      expect(bio.usernames.every((u) => u.startsWith('@') && !u.endsWith('_')), isTrue);
+      expect(bio.usernames.every((u) => u.startsWith('@') && !u.endsWith('_')),
+          isTrue);
     });
 
-    test('ApiClient.generateReply rethrows 400 validation error instead of offline fallback', () async {
+    test(
+        'ApiClient.generateReply rethrows 400 validation error instead of offline fallback',
+        () async {
       SharedPreferences.setMockInitialValues({'cached_credits': 3});
       final prefs = await PreferencesService.create();
       final mockHttp = MockClient((request) async {
@@ -97,25 +102,29 @@ void main() {
           400,
         );
       });
-      final client = ApiClient(client: mockHttp, prefs: prefs, baseUrl: 'https://example.test');
+      final client = ApiClient(
+          client: mockHttp, prefs: prefs, baseUrl: 'https://example.test');
 
       await expectLater(
         client.generateReply(
           const ReplyRequest(message: 'hi', tone: 'Funny', language: 'English'),
         ),
-        throwsA(isA<ApiException>().having((e) => e.statusCode, 'statusCode', 400)),
+        throwsA(
+            isA<ApiException>().having((e) => e.statusCode, 'statusCode', 400)),
       );
       expect(prefs.getCachedCredits(), equals(3));
     });
 
-    test('ApiClient.getUsage preserves rewarded credits on offline fallback', () async {
+    test('ApiClient.getUsage preserves rewarded credits on offline fallback',
+        () async {
       SharedPreferences.setMockInitialValues({
         'cached_credits': 5,
         'cached_rewarded_credits': 2,
       });
       final prefs = await PreferencesService.create();
       final mockHttp = MockClient((_) async => throw Exception('offline'));
-      final client = ApiClient(client: mockHttp, prefs: prefs, baseUrl: 'https://example.test');
+      final client = ApiClient(
+          client: mockHttp, prefs: prefs, baseUrl: 'https://example.test');
 
       final usage = await client.getUsage();
       expect(usage.totalCreditsRemaining, equals(5));
@@ -123,14 +132,17 @@ void main() {
       expect(usage.freeCreditsRemaining, equals(3));
     });
 
-    test('AppConfig uses consistent Android package ID and safe ad validator', () {
+    test('AppConfig uses consistent Android package ID and safe ad validator',
+        () {
       expect(AppConfig.androidPackageId, equals('com.vibekit.vibekit_ai'));
       expect(AppConfig.validateAdEnvironment, returnsNormally);
     });
   });
 
   group('QuotaNotifier Rewarded Ad & NotificationService Guards', () {
-    test('QuotaNotifier.grantRewardCredit fails fast on HTTP 429 without dev fallback bypass', () async {
+    test(
+        'QuotaNotifier.grantRewardCredit fails fast on HTTP 429 without dev fallback bypass',
+        () async {
       SharedPreferences.setMockInitialValues({
         'cached_credits': 3,
         'cached_rewarded_credits': 0,
@@ -166,7 +178,8 @@ void main() {
         );
       });
 
-      final client = ApiClient(client: mockHttp, prefs: prefs, baseUrl: 'https://example.test');
+      final client = ApiClient(
+          client: mockHttp, prefs: prefs, baseUrl: 'https://example.test');
       final notifier = QuotaNotifier(client, prefs);
       await notifier.refresh();
 
@@ -176,7 +189,9 @@ void main() {
       expect(notifier.state.totalCreditsRemaining, equals(3));
     });
 
-    test('QuotaNotifier.grantRewardCredit short-circuits when daily ad cap is already reached', () async {
+    test(
+        'QuotaNotifier.grantRewardCredit short-circuits when daily ad cap is already reached',
+        () async {
       SharedPreferences.setMockInitialValues({'cached_credits': 3});
       final prefs = await PreferencesService.create();
       int postCalls = 0;
@@ -201,7 +216,8 @@ void main() {
         );
       });
 
-      final client = ApiClient(client: mockHttp, prefs: prefs, baseUrl: 'https://example.test');
+      final client = ApiClient(
+          client: mockHttp, prefs: prefs, baseUrl: 'https://example.test');
       final notifier = QuotaNotifier(client, prefs);
       await notifier.refresh();
 
@@ -210,7 +226,9 @@ void main() {
       expect(postCalls, equals(0));
     });
 
-    test('QuotaNotifier.grantRewardCredit computes rewardedCreditsRemaining from total minus free', () async {
+    test(
+        'QuotaNotifier.grantRewardCredit computes rewardedCreditsRemaining from total minus free',
+        () async {
       SharedPreferences.setMockInitialValues({'cached_credits': 2});
       final prefs = await PreferencesService.create();
 
@@ -241,7 +259,8 @@ void main() {
         );
       });
 
-      final client = ApiClient(client: mockHttp, prefs: prefs, baseUrl: 'https://example.test');
+      final client = ApiClient(
+          client: mockHttp, prefs: prefs, baseUrl: 'https://example.test');
       final notifier = QuotaNotifier(client, prefs);
       await notifier.refresh();
 
@@ -251,26 +270,36 @@ void main() {
       expect(notifier.state.rewardedAdsWatchedToday, equals(1));
     });
 
-    test('NotificationService methods safely no-op when uninitialized', () async {
+    test('NotificationService methods safely no-op when uninitialized',
+        () async {
       final service = NotificationService();
       expect(service.isInitialized, isFalse);
       expect(await service.requestPermission(), isFalse);
-      await service.showStreakNotification(title: 'Test', body: 'Streak reminder');
+      await service.showStreakNotification(
+          title: 'Test', body: 'Streak reminder');
       await service.cancelAll();
     });
 
-    test('Play Store Policy Compliance: accurate Pro quota strings, test-only AdMob IDs, and cooldown guard', () async {
-      expect(AppStrings.outOfCreditsMessage.toLowerCase(), isNot(contains('unlimited')));
+    test(
+        'Play Store Policy Compliance: accurate Pro quota strings, test-only AdMob IDs, and cooldown guard',
+        () async {
+      expect(AppStrings.outOfCreditsMessage.toLowerCase(),
+          isNot(contains('unlimited')));
       expect(AppStrings.outOfCreditsMessage, contains('200 monthly'));
       expect(AppConfig.forceTestAdsOnly, isTrue);
       expect(AppConfig.bannerAdUnitId, equals(AppConfig.testBannerAdUnitId));
-      expect(AppConfig.rewardedAdUnitId, equals(AppConfig.testRewardedAdUnitId));
-      expect(AppConfig.interstitialAdUnitId, equals(AppConfig.testInterstitialAdUnitId));
-      expect(AppConfig.prodBannerAdUnitId, equals(AppConfig.testBannerAdUnitId));
-      expect(AppConfig.prodRewardedAdUnitId, equals(AppConfig.testRewardedAdUnitId));
+      expect(
+          AppConfig.rewardedAdUnitId, equals(AppConfig.testRewardedAdUnitId));
+      expect(AppConfig.interstitialAdUnitId,
+          equals(AppConfig.testInterstitialAdUnitId));
+      expect(
+          AppConfig.prodBannerAdUnitId, equals(AppConfig.testBannerAdUnitId));
+      expect(AppConfig.prodRewardedAdUnitId,
+          equals(AppConfig.testRewardedAdUnitId));
 
       // ReviewService instance respects shared cooldown state without throwing
-      SharedPreferences.setMockInitialValues({'vibekit_review_interacted': true});
+      SharedPreferences.setMockInitialValues(
+          {'vibekit_review_interacted': true});
       final prefs = await PreferencesService.create();
       expect(ReviewService(prefs), isNotNull);
     });
@@ -280,37 +309,51 @@ void main() {
     final gujaratiRegex = RegExp(r'[\u0A80-\u0AFF]');
     final devanagariRegex = RegExp(r'[\u0900-\u097F]');
 
-    test('getFallbackReplies honors Gujarati, Hindi, Hinglish and differentiates tones', () {
+    test(
+        'getFallbackReplies honors Gujarati, Hindi, Hinglish and differentiates tones',
+        () {
       final gujFunny = OfflineFallback.getFallbackReplies(
-        const ReplyRequest(message: 'Kem cho?', tone: 'Funny', language: 'Gujarati'),
+        const ReplyRequest(
+            message: 'Kem cho?', tone: 'Funny', language: 'Gujarati'),
         9,
       );
       final gujSavage = OfflineFallback.getFallbackReplies(
-        const ReplyRequest(message: 'Kem cho?', tone: 'Savage', language: 'Gujarati'),
+        const ReplyRequest(
+            message: 'Kem cho?', tone: 'Savage', language: 'Gujarati'),
         9,
       );
       expect(gujFunny.language, equals('Gujarati'));
       expect(gujFunny.tone, equals('Funny'));
       expect(gujFunny.suggestions, isNotEmpty);
-      expect(gujFunny.suggestions.every((s) => gujaratiRegex.hasMatch(s)), isTrue);
-      expect(gujSavage.suggestions.every((s) => gujaratiRegex.hasMatch(s)), isTrue);
+      expect(
+          gujFunny.suggestions.every((s) => gujaratiRegex.hasMatch(s)), isTrue);
+      expect(gujSavage.suggestions.every((s) => gujaratiRegex.hasMatch(s)),
+          isTrue);
       expect(gujFunny.suggestions, isNot(equals(gujSavage.suggestions)));
 
       final hindi = OfflineFallback.getFallbackReplies(
-        const ReplyRequest(message: 'Kaise ho?', tone: 'Witty', language: 'Hindi'),
+        const ReplyRequest(
+            message: 'Kaise ho?', tone: 'Witty', language: 'Hindi'),
         9,
       );
-      expect(hindi.suggestions.every((s) => devanagariRegex.hasMatch(s)), isTrue);
+      expect(
+          hindi.suggestions.every((s) => devanagariRegex.hasMatch(s)), isTrue);
 
       final hinglish = OfflineFallback.getFallbackReplies(
-        const ReplyRequest(message: 'Scene kya hai?', tone: 'Rizz', language: 'Hinglish'),
+        const ReplyRequest(
+            message: 'Scene kya hai?', tone: 'Rizz', language: 'Hinglish'),
         9,
       );
       expect(hinglish.suggestions, isNotEmpty);
-      expect(hinglish.suggestions.any((s) => devanagariRegex.hasMatch(s) || gujaratiRegex.hasMatch(s)), isFalse);
+      expect(
+          hinglish.suggestions.any(
+              (s) => devanagariRegex.hasMatch(s) || gujaratiRegex.hasMatch(s)),
+          isFalse);
     });
 
-    test('getFallbackCaptions, getFallbackBios, and getFallbackVibeCheck honor Gujarati and options', () {
+    test(
+        'getFallbackCaptions, getFallbackBios, and getFallbackVibeCheck honor Gujarati and options',
+        () {
       final captions = OfflineFallback.getFallbackCaptions(
         const CaptionRequest(
           topic: 'coffee',
@@ -322,7 +365,8 @@ void main() {
       );
       expect(captions.captions.every((c) => gujaratiRegex.hasMatch(c)), isTrue);
       expect(captions.hooks.every((h) => gujaratiRegex.hasMatch(h)), isTrue);
-      expect(captions.callToActions.every((c) => gujaratiRegex.hasMatch(c)), isTrue);
+      expect(captions.callToActions.every((c) => gujaratiRegex.hasMatch(c)),
+          isTrue);
       expect(captions.hashtags, contains('#Witty'));
 
       final bios = OfflineFallback.getFallbackBios(
@@ -347,14 +391,17 @@ void main() {
       );
       expect(gujaratiRegex.hasMatch(flagsCheck.title), isTrue);
       expect(gujaratiRegex.hasMatch(flagsCheck.verdict), isTrue);
-      expect(flagsCheck.rewrites.every((r) => gujaratiRegex.hasMatch(r)), isTrue);
+      expect(
+          flagsCheck.rewrites.every((r) => gujaratiRegex.hasMatch(r)), isTrue);
       expect(flagsCheck.title, isNot(equals(roastCheck.title)));
       expect(flagsCheck.score, isNot(equals(roastCheck.score)));
     });
   });
 
   group('Bug Audit Regression Tests (CRIT & HIGH fixes)', () {
-    test('CRIT-03: QuotaModel.canGenerate enforces Pro cycle/rewarded buckets strictly', () {
+    test(
+        'CRIT-03: QuotaModel.canGenerate enforces Pro cycle/rewarded buckets strictly',
+        () {
       const exhaustedPro = QuotaModel(
         freeCreditsRemaining: 3,
         rewardedCreditsRemaining: 0,
@@ -374,11 +421,15 @@ void main() {
       expect(proWithRewardPack.canGenerate, isTrue);
     });
 
-    test('CRIT-04: QuotaNotifier.syncCredits trusts server increases and updates Pro credits cleanly', () async {
-      SharedPreferences.setMockInitialValues({'cached_credits': 1, 'cached_is_pro': false});
+    test(
+        'CRIT-04: QuotaNotifier.syncCredits trusts server increases and updates Pro credits cleanly',
+        () async {
+      SharedPreferences.setMockInitialValues(
+          {'cached_credits': 1, 'cached_is_pro': false});
       final prefs = await PreferencesService.create();
       final mockHttp = MockClient((_) async => throw Exception('offline'));
-      final client = ApiClient(client: mockHttp, prefs: prefs, baseUrl: 'https://example.test');
+      final client = ApiClient(
+          client: mockHttp, prefs: prefs, baseUrl: 'https://example.test');
       final notifier = QuotaNotifier(client, prefs);
 
       notifier.syncCredits(5);
@@ -386,13 +437,16 @@ void main() {
       expect(prefs.getCachedCredits(), equals(5));
 
       notifier.setPro(true);
-      notifier.updateLocally(notifier.state.copyWith(isPro: true, proCreditsRemaining: 190));
+      notifier.updateLocally(
+          notifier.state.copyWith(isPro: true, proCreditsRemaining: 190));
       notifier.syncCredits(189);
       expect(notifier.state.proCreditsRemaining, equals(189));
       expect(prefs.getCachedProCredits(), equals(189));
     });
 
-    test('HIGH-20: ApiException separates RATE_LIMIT_EXCEEDED from QUOTA_EXCEEDED', () {
+    test(
+        'HIGH-20: ApiException separates RATE_LIMIT_EXCEEDED from QUOTA_EXCEEDED',
+        () {
       const rateLimit = ApiException(
         code: 'RATE_LIMIT_EXCEEDED',
         message: 'Too many requests',
@@ -410,7 +464,9 @@ void main() {
       expect(quotaLimit.isRateLimited, isFalse);
     });
 
-    test('LOW-07 & HIGH-07: ApiClient normalizes baseUrl trailing slash, guards non-Map error, and restores real cached Pro usage', () async {
+    test(
+        'LOW-07 & HIGH-07: ApiClient normalizes baseUrl trailing slash, guards non-Map error, and restores real cached Pro usage',
+        () async {
       SharedPreferences.setMockInitialValues({
         'cached_credits': 4,
         'cached_rewarded_credits': 1,
@@ -421,9 +477,11 @@ void main() {
       final prefs = await PreferencesService.create();
       final mockHttp = MockClient((request) async {
         expect(request.url.path, isNot(startsWith('//')));
-        return http.Response(jsonEncode({'error': 'string_error_payload'}), 500);
+        return http.Response(
+            jsonEncode({'error': 'string_error_payload'}), 500);
       });
-      final client = ApiClient(client: mockHttp, prefs: prefs, baseUrl: 'https://example.test///');
+      final client = ApiClient(
+          client: mockHttp, prefs: prefs, baseUrl: 'https://example.test///');
       expect(client.baseUrl, equals('https://example.test'));
 
       final usage = await client.getUsage();
@@ -432,7 +490,9 @@ void main() {
       expect(usage.rewardedAdsWatchedToday, equals(1));
     });
 
-    test('MED-06 & MED-02: LocalDatabase persists fallback history via PreferencesService across instances', () async {
+    test(
+        'MED-06 & MED-02: LocalDatabase persists fallback history via PreferencesService across instances',
+        () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await PreferencesService.create();
 

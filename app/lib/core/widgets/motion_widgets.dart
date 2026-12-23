@@ -70,10 +70,12 @@ class SlidingSegmentedPill<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    assert(items.length >= 2, 'SlidingSegmentedPill requires at least 2 items.');
+    assert(
+        items.length >= 2, 'SlidingSegmentedPill requires at least 2 items.');
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final selectedIndex = items.indexOf(selectedItem).clamp(0, items.length - 1);
+    final selectedIndex =
+        items.indexOf(selectedItem).clamp(0, items.length - 1);
     final alignX = items.length <= 1
         ? 0.0
         : -1.0 + (2.0 * selectedIndex / (items.length - 1));
@@ -102,23 +104,9 @@ class SlidingSegmentedPill<T> extends StatelessWidget {
                   heightFactor: 1,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: isDark ? AppColors.surfaceElevatedDark : Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: isDark
-                            ? AppColors.accent.withValues(alpha: 0.25)
-                            : Colors.black.withValues(alpha: 0.04),
-                        width: 0.8,
-                      ),
-                      boxShadow: isDark
-                          ? null
-                          : [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.05),
-                                blurRadius: 6,
-                                offset: const Offset(0, 1),
-                              ),
-                            ],
+                      color: context.activeInk,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: context.borderCol),
                     ),
                   ),
                 ),
@@ -128,11 +116,8 @@ class SlidingSegmentedPill<T> extends StatelessWidget {
                 children: items.map((item) {
                   final isSelected = item == selectedItem;
                   final icon = iconBuilder?.call(item);
-                  final activeColor =
-                      isDark ? AppColors.accentWarm : AppColors.primary;
-                  final inactiveColor = isDark
-                      ? AppColors.textSecondaryDark
-                      : AppColors.textSecondaryLight;
+                  final activeColor = context.activeOnInk;
+                  final inactiveColor = context.textMuted;
 
                   return Expanded(
                     child: Semantics(
@@ -157,8 +142,9 @@ class SlidingSegmentedPill<T> extends StatelessWidget {
                                   Icon(
                                     icon,
                                     size: 15,
-                                    color:
-                                        isSelected ? activeColor : inactiveColor,
+                                    color: isSelected
+                                        ? activeColor
+                                        : inactiveColor,
                                   ),
                                   const SizedBox(width: 5),
                                 ],
