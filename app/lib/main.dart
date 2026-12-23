@@ -39,6 +39,18 @@ Future<void> quickReplyMain() async {
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Enable edge-to-edge system UI consistently across Android versions
+  if (!kIsWeb) {
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarDividerColor: Colors.transparent,
+      ),
+    );
+  }
+
   // Initialize privacy-preserving crash and error reporting
   CrashReportingService.instance.initialize();
 
@@ -193,7 +205,22 @@ class _VibeKitAppState extends ConsumerState<VibeKitApp>
       darkTheme: AppTheme.darkTheme,
       themeMode: themeMode,
       themeAnimationDuration: Duration.zero,
-      builder: (context, child) => LaunchSplash(child: child!),
+      builder: (context, child) {
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final overlayStyle = SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+          statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+          systemNavigationBarColor: Colors.transparent,
+          systemNavigationBarDividerColor: Colors.transparent,
+          systemNavigationBarIconBrightness:
+              isDark ? Brightness.light : Brightness.dark,
+        );
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: overlayStyle,
+          child: LaunchSplash(child: child!),
+        );
+      },
       routerConfig: _router,
     );
   }
