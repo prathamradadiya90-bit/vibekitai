@@ -3,25 +3,34 @@
 *.log
 *.pyc
 *.swp
+*.tmp
+*.bak
+*.hprof
+hs_err_pid*.log
+replay_pid*.log
 .DS_Store
+Thumbs.db
 .atom/
 .buildlog/
 .history
 .svn/
 migrate_working_dir/
 
-# IntelliJ related
+# IntelliJ / Android Studio related
 *.iml
 *.ipr
 *.iws
 .idea/
+.kotlin/
+**/.kotlin/
 
 # Visual Studio Code related
 .vscode/
 
-# Flutter/Dart/Pub related
+# Flutter / Dart / Pub related
 **/doc/api/
 .dart_tool/
+**/.dart_tool/
 .flutter-plugins
 .flutter-plugins-dependencies
 .packages
@@ -29,10 +38,20 @@ migrate_working_dir/
 .pub/
 build/
 **/build/
+coverage/
+**/coverage/
+.widget_preview/
+**/.widget_preview/
+**/.swiftpm/
+**/ios/Flutter/.last_build_id
+app.*.symbols
+app.*.map.json
+*.dSYM
+*.dSYM.zip
+
+# Gradle / Android related
 .gradle/
 **/.gradle/
-
-# Android related
 **/android/**/gradle-wrapper.jar
 **/android/.gradle
 **/android/captures/
@@ -40,30 +59,51 @@ build/
 **/android/gradlew.bat
 **/android/local.properties
 **/android/**/GeneratedPluginRegistrant.java
+**/android/app/debug/
+**/android/app/profile/
+**/android/app/release/
 
-# Release and Keystores (Strict Security)
+# Release artifacts & Signing / Secrets (Strict Security)
 *.keystore
 *.jks
-key.properties
-service-account*.json
+*.p12
+*.key
 *.pem
+key.properties
+**/key.properties
+service-account*.json
+google-services.json
+**/google-services.json
+GoogleService-Info.plist
 *.apk
+*.apks
 *.aab
+*.ipa
 old_releases/
 
-# Node / Cloudflare Workers
+# Node / Cloudflare Workers / Env
 **/node_modules/
 **/dist/
 .wrangler/
+**/.wrangler/
 .env
-.env.local
-.env.production
+**/.env
+.env.*
+**/.env.*
+!.env.example
+!**/.env.example
 .dev.vars
+.dev.vars.*
 **/.dev.vars
+**/.dev.vars.*
 .playwright-mcp/
 
-# Vercel deployment
+# Vercel / Firebase deployment
 .vercel/
+**/.vercel/
 **/backend/vercel.json
+.firebase/
+**/.firebase/
+firebase-debug.log*
 
 deploy_privacy/

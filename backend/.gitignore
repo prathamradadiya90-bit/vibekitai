@@ -1,2 +1,19 @@
-.vercel
-.env*
+# Dependencies & Build
+node_modules/
+dist/
+coverage/
+
+# Local / Deployment caches
+.vercel/
+.wrangler/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+vercel.json
+
+# OS
+.DS_Store
