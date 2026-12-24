@@ -35,7 +35,7 @@ Before publishing, complete the [Google Play foreground service declaration](htt
 - **Local Storage:** `sqflite: ^2.4.1`, `shared_preferences: ^2.3.5`
 - **Monetisation:** `google_mobile_ads: ^9.1.0`, `in_app_purchase: ^3.2.0`
 - **Native Sharing:** `share_plus: ^10.1.4`, `url_launcher: ^6.3.1`
-- **Typography:** `google_fonts: ^6.2.1`
+- The app bundles six [Google Fonts](https://github.com/google/fonts/tree/main/ofl) families for offline use. Their licenses are in `assets/fonts/licenses.txt`.
 
 ---
 
@@ -48,7 +48,7 @@ flutter pub get
 # Run static analysis (0 errors, 0 warnings)
 flutter analyze
 
-# Run unit and widget test suite (All 7 passed)
+# Run unit and widget tests
 flutter test
 
 # Run locally on connected device or emulator
@@ -62,8 +62,20 @@ flutter run --dart-define=API_URL=https://api.vibekit.ai
 
 ## 📦 Building Release Bundle
 
+Use the existing Play upload keystore and Android AdMob app ID in `android/key.properties` (see `android/key.properties.example`).
+
 ```bash
 # Generate signed Android App Bundle (AAB) for Google Play Console
-flutter build appbundle --release
+version=$(awk '/^version:/ {print $2}' pubspec.yaml)
+flutter build appbundle --release --split-debug-info="build/symbols/$version"
 ```
+
+Archive the versioned `build/symbols/` directory and `build/app/outputs/mapping/release/mapping.txt` before cleaning or rebuilding. To decode a Flutter trace, run `flutter symbolize -i trace.txt -d <matching-ABI.symbols>`.
+
 The output file is generated at `build/app/outputs/bundle/release/app-release.aab`.
+
+Before uploading, check that Android startup can still instantiate WorkManager’s database after shrinking. Run this on macOS or Linux with Android SDK build tools installed.
+
+```bash
+./tool/check_android_release.sh build/app/outputs/bundle/release/app-release.aab
+```

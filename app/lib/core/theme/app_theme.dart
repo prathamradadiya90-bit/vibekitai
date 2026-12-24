@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_colors.dart';
 
 /// Soft Pastel Automation Material 3 Theme (Light & Dark).
 class AppTheme {
   AppTheme._();
 
-  static ThemeData get darkTheme => _build(Brightness.dark);
-  static ThemeData get lightTheme => _build(Brightness.light);
+  static final ThemeData darkTheme = _build(Brightness.dark);
+  static final ThemeData lightTheme = _build(Brightness.light);
 
   static ThemeData _build(Brightness brightness) {
     final dark = brightness == Brightness.dark;
@@ -55,6 +54,7 @@ class AppTheme {
 
     final base = ThemeData(
       useMaterial3: true,
+      fontFamily: 'Plus Jakarta Sans',
       brightness: brightness,
       colorScheme: scheme,
       splashFactory: NoSplash.splashFactory,
@@ -62,30 +62,34 @@ class AppTheme {
       hoverColor: neutral.withValues(alpha: 0.45),
     );
 
-    final body = GoogleFonts.plusJakartaSansTextTheme(base.textTheme);
+    final body = base.textTheme;
     final text = body.copyWith(
-      displayLarge: GoogleFonts.plusJakartaSans(
+      displayLarge: TextStyle(
+        fontFamily: 'Plus Jakarta Sans',
         fontSize: 38,
         height: 1.12,
         fontWeight: FontWeight.w400,
         letterSpacing: -1.1,
         color: ink,
       ),
-      displayMedium: GoogleFonts.plusJakartaSans(
+      displayMedium: TextStyle(
+        fontFamily: 'Plus Jakarta Sans',
         fontSize: 30,
         height: 1.15,
         fontWeight: FontWeight.w400,
         letterSpacing: -0.8,
         color: ink,
       ),
-      headlineSmall: GoogleFonts.plusJakartaSans(
+      headlineSmall: TextStyle(
+        fontFamily: 'Plus Jakarta Sans',
         fontSize: 22,
         height: 1.2,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.5,
         color: ink,
       ),
-      titleLarge: GoogleFonts.plusJakartaSans(
+      titleLarge: TextStyle(
+        fontFamily: 'Plus Jakarta Sans',
         fontSize: 19,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.4,

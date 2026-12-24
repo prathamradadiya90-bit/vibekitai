@@ -146,6 +146,7 @@ class ApiClient {
 
   Future<Map<String, dynamic>> _get(
     String endpoint, {
+    bool utc = false,
     Duration timeout = const Duration(seconds: 15),
   }) async {
     final url = Uri.parse('$_baseUrl$endpoint');
@@ -153,7 +154,7 @@ class ApiClient {
     return _executeWithRetry(
       action: () => _client.get(
         url,
-        headers: _buildHeaders(),
+        headers: _buildHeaders()..addAll(utc ? {'X-Timezone-Offset': '0'} : {}),
       ),
       isIdempotent: true, // GET is naturally idempotent
       timeout: timeout,
@@ -409,20 +410,13 @@ class ApiClient {
 
   /// Fetches daily streak, XP level, and claimed milestones
   Future<StreakModel> getStreak() async {
-    try {
-      final res = await _get(ApiEndpoints.streak);
-      return StreakModel.fromJson(res);
-    } catch (e) {
-      debugPrint('ApiClient.getStreak error ($e). Returning initial streak.');
-      return StreakModel.initial();
-    }
+    return StreakModel.fromJson(await _get(ApiEndpoints.streak, utc: true));
   }
 
-  /// Records daily user activity checkin
-  Future<Map<String, dynamic>> checkinStreak(String action) async {
-    final offsetMinutes = DateTime.now().timeZoneOffset.inMinutes;
-    return await _post(ApiEndpoints.streakCheckin, {
-      'utc_offset_minutes': offsetMinutes,
+  /// Records daily user activity checkin.
+  Future<Map<String, dynamic>> checkinStreak(String action) {
+    return _post(ApiEndpoints.streakCheckin, {
+      'utc_offset_minutes': 0,
       'action': action,
     });
   }

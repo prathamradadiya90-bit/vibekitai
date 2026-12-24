@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/app_durations.dart';
 import 'card_templates.dart';
 
@@ -40,7 +39,8 @@ class CardCanvas extends StatelessWidget {
   }) {
     switch (fontFamily) {
       case CardFontFamily.modernSans:
-        return GoogleFonts.plusJakartaSans(
+        return TextStyle(
+          fontFamily: 'Plus Jakarta Sans',
           fontSize: size,
           fontWeight: weight,
           color: color,
@@ -48,7 +48,8 @@ class CardCanvas extends StatelessWidget {
           letterSpacing: letterSpacing ?? -0.45,
         );
       case CardFontFamily.editorialSerif:
-        return GoogleFonts.playfairDisplay(
+        return TextStyle(
+          fontFamily: 'Playfair Display',
           fontSize: size,
           fontWeight: weight,
           color: color,
@@ -56,7 +57,8 @@ class CardCanvas extends StatelessWidget {
           letterSpacing: letterSpacing,
         );
       case CardFontFamily.boldImpact:
-        return GoogleFonts.anton(
+        return TextStyle(
+          fontFamily: 'Anton',
           fontSize: size,
           fontWeight: weight,
           color: color,
@@ -64,7 +66,8 @@ class CardCanvas extends StatelessWidget {
           letterSpacing: letterSpacing ?? 0.5,
         );
       case CardFontFamily.techMono:
-        return GoogleFonts.spaceMono(
+        return TextStyle(
+          fontFamily: 'Space Mono',
           fontSize: size,
           fontWeight: weight,
           color: color,
@@ -193,7 +196,8 @@ class CardCanvas extends StatelessWidget {
                   const SizedBox(width: 4),
                   Text(
                     'Quote',
-                    style: GoogleFonts.plusJakartaSans(
+                    style: TextStyle(
+                      fontFamily: 'Plus Jakarta Sans',
                       fontSize: 10.5,
                       fontWeight: FontWeight.w600,
                       color: _pillText,
@@ -251,7 +255,8 @@ class CardCanvas extends StatelessWidget {
                   child: Text(
                     '— $cleanAuthor',
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.plusJakartaSans(
+                    style: TextStyle(
+                      fontFamily: 'Plus Jakarta Sans',
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                       color: template.textColor.withValues(alpha: 0.85),
@@ -299,7 +304,8 @@ class CardCanvas extends StatelessWidget {
               alignment: Alignment.center,
               child: Text(
                 initial,
-                style: GoogleFonts.plusJakartaSans(
+                style: TextStyle(
+                  fontFamily: 'Plus Jakarta Sans',
                   color: template.accentColor,
                   fontWeight: FontWeight.w800,
                   fontSize: 16,
@@ -314,7 +320,8 @@ class CardCanvas extends StatelessWidget {
                   Text(
                     displayAuthor,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.plusJakartaSans(
+                    style: TextStyle(
+                      fontFamily: 'Plus Jakarta Sans',
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
                       color: template.textColor,
@@ -322,7 +329,8 @@ class CardCanvas extends StatelessWidget {
                   ),
                   Text(
                     '@$handle',
-                    style: GoogleFonts.plusJakartaSans(
+                    style: TextStyle(
+                      fontFamily: 'Plus Jakarta Sans',
                       fontSize: 11,
                       color: template.textColor.withValues(alpha: 0.55),
                     ),
@@ -338,7 +346,8 @@ class CardCanvas extends StatelessWidget {
               ),
               child: Text(
                 'Now',
-                style: GoogleFonts.plusJakartaSans(
+                style: TextStyle(
+                  fontFamily: 'Plus Jakarta Sans',
                   fontSize: 10,
                   fontWeight: FontWeight.w600,
                   color: _pillText,
@@ -407,7 +416,8 @@ class CardCanvas extends StatelessWidget {
             child: Text(
               setup,
               textAlign: TextAlign.center,
-              style: GoogleFonts.plusJakartaSans(
+              style: TextStyle(
+                fontFamily: 'Plus Jakarta Sans',
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.7,
@@ -471,7 +481,8 @@ class CardCanvas extends StatelessWidget {
                   const SizedBox(width: 5),
                   Text(
                     'Memo',
-                    style: GoogleFonts.plusJakartaSans(
+                    style: TextStyle(
+                      fontFamily: 'Plus Jakarta Sans',
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                       color: template.textColor,
@@ -484,7 +495,8 @@ class CardCanvas extends StatelessWidget {
               child: Text(
                 authorClean,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.plusJakartaSans(
+                style: TextStyle(
+                  fontFamily: 'Plus Jakarta Sans',
                   fontSize: 11.5,
                   fontWeight: FontWeight.w500,
                   color: template.textColor.withValues(alpha: 0.6),
@@ -543,7 +555,8 @@ class CardCanvas extends StatelessWidget {
           const SizedBox(width: 4),
           Text(
             'Made with ReplyVibe AI',
-            style: GoogleFonts.plusJakartaSans(
+            style: TextStyle(
+              fontFamily: 'Plus Jakarta Sans',
               fontSize: 9.5,
               fontWeight: FontWeight.w600,
               color: template.textColor.withValues(alpha: 0.6),

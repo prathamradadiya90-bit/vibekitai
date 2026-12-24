@@ -193,6 +193,10 @@ class AdMobService {
       request: const AdRequest(),
       rewardedAdLoadCallback: RewardedAdLoadCallback(
         onAdLoaded: (ad) {
+          if (_isProUser) {
+            ad.dispose();
+            return;
+          }
           _rewardedAd = ad;
           _isRewardedAdLoading = false;
           _rewardedRetryCount = 0;
@@ -351,6 +355,10 @@ class AdMobService {
       request: const AdRequest(),
       adLoadCallback: InterstitialAdLoadCallback(
         onAdLoaded: (ad) {
+          if (_isProUser) {
+            ad.dispose();
+            return;
+          }
           _interstitialAd = ad;
           _isInterstitialLoading = false;
           _interstitialRetryCount = 0;

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
@@ -5,10 +7,23 @@ import '../../../core/providers/app_providers.dart';
 import '../../../core/services/analytics_service.dart';
 import '../../../models/streak_model.dart';
 
+class GenerationStreakReward {
+  const GenerationStreakReward(this.days, this.xp);
+
+  final int days;
+  final int xp;
+}
+
+final generationStreakRewardProvider =
+    StateProvider<GenerationStreakReward?>((ref) => null);
+
 class StreakNotifier extends StateNotifier<StreakModel> {
   final ApiClient _client;
   final Ref? _ref;
   String? _lastError;
+  Future<void> _pendingCheckin = Future.value();
+  Timer? _midnightTimer;
+  int _resetVersion = 0;
 
   String? get lastError => _lastError;
 
@@ -25,57 +40,98 @@ class StreakNotifier extends StateNotifier<StreakModel> {
     }
   }
 
-  Future<void> fetchStreak() async {
-    try {
-      final streak = await _client.getStreak();
-      if (!mounted) return;
-      final totalXp = streak.totalXp + _readBonusXp();
-      state = streak.copyWith(
-        totalXp: totalXp,
-        level: (totalXp / 100).floor() + 1,
-      );
-    } catch (_) {
-      // Retain optimistic local state on error
+  Future<T> _afterPendingCheckin<T>(Future<T> Function() operation) {
+    final next = _pendingCheckin.then((_) => operation());
+    _pendingCheckin = next.then<void>((_) {}, onError: (Object _) {});
+    return next;
+  }
+
+  Future<void> fetchStreak() => _afterPendingCheckin(() async {
+        if (!mounted) return;
+        final version = _resetVersion;
+        _updateActivity(state);
+        try {
+          final streak = await _client.getStreak();
+          if (!mounted || version != _resetVersion) return;
+          final totalXp = streak.totalXp + _readBonusXp();
+          _updateActivity(streak.copyWith(
+            totalXp: totalXp,
+            level: totalXp ~/ 100 + 1,
+          ));
+        } catch (_) {
+          // Keep the last known streak when offline.
+        }
+      });
+
+  void _updateActivity(StreakModel streak) {
+    final now = DateTime.now().toUtc();
+    state = streak.atUtcDate(now);
+    _midnightTimer?.cancel();
+    if (state.currentStreak > 0) {
+      final midnight = DateTime.utc(now.year, now.month, now.day + 1);
+      _midnightTimer = Timer(midnight.difference(now), () => fetchStreak());
     }
   }
 
   void updateStreakLocally(StreakModel updated) {
     if (!mounted) return;
-    state = updated;
+    _updateActivity(updated);
   }
 
   void reset() {
     if (!mounted) return;
-    state = StreakModel.initial();
+    _resetVersion++;
+    _updateActivity(StreakModel.initial());
   }
 
-  Future<int> recordAction(String action) async {
-    try {
-      final res = await _client.checkinStreak(action);
-      if (!mounted) return -1;
-      if (res['success'] == true) {
-        final xpAwarded = (res['xp_awarded'] as num?)?.toInt() ?? 0;
-        final prevStreak = state.currentStreak;
-        final nextStreak =
-            (res['current_streak'] as num?)?.toInt() ?? state.currentStreak;
-        final newXp = state.totalXp + xpAwarded;
-        state = state.copyWith(
-          currentStreak: nextStreak,
-          longestStreak:
-              (res['longest_streak'] as num?)?.toInt() ?? state.longestStreak,
-          totalXp: newXp,
-          level: (newXp / 100).floor() + 1,
-          checkedInToday: true,
-        );
-        if (nextStreak > prevStreak) {
-          AnalyticsService.instance.logStreakDay(nextStreak);
+  Future<int> recordAction(String action) {
+    final version = _resetVersion;
+    return _afterPendingCheckin(() async {
+      if (!mounted || version != _resetVersion) return -1;
+      var xpAwarded = -1;
+      try {
+        final res = await _client.checkinStreak(action);
+        if (!mounted || version != _resetVersion) return -1;
+        if (res['success'] == true) {
+          xpAwarded = (res['xp_awarded'] as num?)?.toInt() ?? 0;
+          final prevStreak = state.currentStreak;
+          final nextStreak =
+              (res['current_streak'] as num?)?.toInt() ?? prevStreak;
+          final newXp = state.totalXp + xpAwarded;
+          final freezeUsed = res['streak_preserved_by_freeze'] == true;
+          _updateActivity(state.copyWith(
+            currentStreak: nextStreak,
+            longestStreak: (res['longest_streak'] as num?)?.toInt(),
+            lastCheckinDate: res['last_checkin_date'] as String? ??
+                (action == 'generate'
+                    ? DateTime.now().toUtc().toIso8601String().split('T').first
+                    : state.lastCheckinDate),
+            freezeCount: (res['freeze_count'] as num?)?.toInt() ??
+                (freezeUsed && state.freezeCount > 0
+                    ? state.freezeCount - 1
+                    : state.freezeCount),
+            totalXp: newXp,
+            level: newXp ~/ 100 + 1,
+          ));
+          if (nextStreak > prevStreak) {
+            AnalyticsService.instance.logStreakDay(nextStreak);
+          }
         }
-        return xpAwarded;
+      } catch (_) {
+        // The answer is still available if the streak request fails.
       }
-      return -1;
-    } catch (_) {
-      return -1;
-    }
+      if (mounted && version == _resetVersion && action == 'generate') {
+        _ref?.read(generationStreakRewardProvider.notifier).state =
+            GenerationStreakReward(state.currentStreak, xpAwarded);
+      }
+      return xpAwarded;
+    });
+  }
+
+  @override
+  void dispose() {
+    _midnightTimer?.cancel();
+    super.dispose();
   }
 
   Future<bool> claimMilestone(int day, [WidgetRef? fallbackRef]) async {

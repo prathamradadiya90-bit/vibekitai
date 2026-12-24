@@ -6,10 +6,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vibekit_ai/core/constants/app_colors.dart';
 import 'package:vibekit_ai/core/constants/app_durations.dart';
 import 'package:vibekit_ai/core/providers/app_providers.dart';
+import 'package:vibekit_ai/core/router/app_router.dart';
 import 'package:vibekit_ai/core/storage/local_database.dart';
 import 'package:vibekit_ai/core/storage/preferences_service.dart';
 import 'package:vibekit_ai/core/theme/app_theme.dart';
 import 'package:vibekit_ai/core/widgets/app_bottom_nav.dart';
+import 'package:vibekit_ai/core/widgets/dribbble_widgets.dart';
+import 'package:vibekit_ai/core/widgets/quota_badge.dart';
 import 'package:vibekit_ai/core/widgets/nav_icons.dart';
 import 'package:vibekit_ai/core/widgets/espresso_emblems.dart';
 import 'package:vibekit_ai/core/widgets/loading_shimmer.dart';
@@ -73,6 +76,41 @@ void main() {
     tester.view.physicalSize = const Size(400, 800);
     await tester.pumpAndSettle();
     expect(activeIcons(), [NavIconKind.stats]);
+  });
+
+  testWidgets('Workspace routes share the same header on mobile and desktop',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'onboarding_done': true});
+    final prefs = await PreferencesService.create();
+    final router = createRouter(initialOnboardingDone: true);
+    addTearDown(router.dispose);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(360, 780));
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        preferencesServiceProvider.overrideWithValue(prefs),
+        localDatabaseProvider.overrideWithValue(LocalDatabase(prefs: prefs)),
+      ],
+      child: MaterialApp.router(routerConfig: router, theme: AppTheme.lightTheme),
+    ));
+    await tester.pumpAndSettle();
+
+    for (final width in [360.0, 1100.0]) {
+      await tester.binding.setSurfaceSize(Size(width, 780));
+      for (final path in ['/home', '/streaks', '/insights', '/history']) {
+        router.go(path);
+        await tester.pumpAndSettle();
+        final header = find.byType(DribbbleTopBar);
+        expect(find.descendant(of: header, matching: find.byType(QuotaBadge)),
+            findsOneWidget);
+        expect(find.descendant(of: header, matching: find.byTooltip('Settings')),
+            findsOneWidget);
+        expect(find.byType(CircularMenuButton), findsOneWidget);
+        expect(find.text('New draft'), findsNothing);
+        expect(find.text('New'), findsNothing);
+        expect(tester.takeException(), isNull);
+      }
+    }
   });
 
   group('UI Motion Primitives & Brand Harmony Tests', () {
@@ -270,7 +308,7 @@ void main() {
           title: 'Today test',
           content: 'Coffee-fueled comeback',
           type: 'reply',
-          category: 'Witty',
+          category: 'Witty with a long category name for a narrow phone',
           createdAt: DateTime.now(),
         ),
       );
@@ -291,6 +329,33 @@ void main() {
 
       expect(find.text('Today'), findsOneWidget);
       expect(find.text('Coffee-fueled comeback'), findsOneWidget);
+
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      for (final width in [320.0, 360.0, 1100.0]) {
+        await tester.binding.setSurfaceSize(Size(width, 780));
+        await tester.pumpAndSettle();
+
+        final header = find.byType(DribbbleTopBar);
+        expect(find.descendant(of: header, matching: find.byType(QuotaBadge)),
+            findsOneWidget);
+        expect(find.text('New draft'), findsNothing);
+        expect(find.text('New'), findsNothing);
+
+        final category = tester.getRect(find.textContaining('WITTY WITH'));
+        expect(category.width, greaterThan(0));
+        for (final action in [
+          'Favorite',
+          'Copy',
+          'Share',
+          'Remix in Studio',
+          'Delete',
+        ]) {
+          final button = tester.getRect(find.byTooltip(action));
+          expect(button.top, greaterThan(category.bottom));
+          expect(button.right, lessThanOrEqualTo(width));
+        }
+        expect(tester.takeException(), isNull);
+      }
     });
 
     testWidgets('Custom Espresso emblems render cleanly without emoji glyphs',

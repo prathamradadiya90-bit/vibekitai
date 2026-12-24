@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 
 /// Clean geometric Plus Jakarta Sans typography system matching the soft pastel
@@ -23,7 +22,8 @@ class AppTypography {
     FontStyle fontStyle = FontStyle.normal,
     Color color = AppColors.textPrimaryLight,
   }) =>
-      GoogleFonts.plusJakartaSans(
+      TextStyle(
+        fontFamily: 'Plus Jakarta Sans',
         fontSize: fontSize,
         fontWeight: fontWeight,
         fontStyle: fontStyle,
@@ -37,7 +37,8 @@ class AppTypography {
     double fontSize = 42,
     Color color = AppColors.textPrimaryLight,
   }) =>
-      GoogleFonts.plusJakartaSans(
+      TextStyle(
+        fontFamily: 'Plus Jakarta Sans',
         fontSize: fontSize,
         fontWeight: FontWeight.w500,
         height: 1.0,
@@ -47,7 +48,8 @@ class AppTypography {
       );
 
   static TextStyle h1({Color color = AppColors.textPrimaryLight}) =>
-      GoogleFonts.plusJakartaSans(
+      TextStyle(
+        fontFamily: 'Plus Jakarta Sans',
         fontSize: 30,
         fontWeight: FontWeight.w700,
         height: 1.15,
@@ -56,7 +58,8 @@ class AppTypography {
       );
 
   static TextStyle h2({Color color = AppColors.textPrimaryLight}) =>
-      GoogleFonts.plusJakartaSans(
+      TextStyle(
+        fontFamily: 'Plus Jakarta Sans',
         fontSize: 22,
         fontWeight: FontWeight.w700,
         height: 1.2,
@@ -65,7 +68,8 @@ class AppTypography {
       );
 
   static TextStyle h3({Color color = AppColors.textPrimaryLight}) =>
-      GoogleFonts.plusJakartaSans(
+      TextStyle(
+        fontFamily: 'Plus Jakarta Sans',
         fontSize: 17,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.3,
@@ -73,7 +77,8 @@ class AppTypography {
       );
 
   static TextStyle bodyLarge({Color color = AppColors.textPrimaryLight}) =>
-      GoogleFonts.plusJakartaSans(
+      TextStyle(
+        fontFamily: 'Plus Jakarta Sans',
         fontSize: 15,
         fontWeight: FontWeight.w400,
         height: 1.5,
@@ -81,7 +86,8 @@ class AppTypography {
       );
 
   static TextStyle bodyMedium({Color color = AppColors.textPrimaryLight}) =>
-      GoogleFonts.plusJakartaSans(
+      TextStyle(
+        fontFamily: 'Plus Jakarta Sans',
         fontSize: 13.5,
         fontWeight: FontWeight.w400,
         height: 1.48,
@@ -89,7 +95,8 @@ class AppTypography {
       );
 
   static TextStyle bodySmall({Color color = AppColors.textSecondaryLight}) =>
-      GoogleFonts.plusJakartaSans(
+      TextStyle(
+        fontFamily: 'Plus Jakarta Sans',
         fontSize: 12,
         fontWeight: FontWeight.w400,
         height: 1.4,
@@ -97,7 +104,8 @@ class AppTypography {
       );
 
   static TextStyle button({Color color = Colors.white}) =>
-      GoogleFonts.plusJakartaSans(
+      TextStyle(
+        fontFamily: 'Plus Jakarta Sans',
         fontSize: 13.5,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.15,
@@ -105,7 +113,8 @@ class AppTypography {
       );
 
   static TextStyle caption({Color color = AppColors.textSecondaryLight}) =>
-      GoogleFonts.plusJakartaSans(
+      TextStyle(
+        fontFamily: 'Plus Jakarta Sans',
         fontSize: 11,
         fontWeight: FontWeight.w600,
         letterSpacing: 0.0,

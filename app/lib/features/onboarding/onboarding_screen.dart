@@ -3,7 +3,6 @@ import '../../core/widgets/studio_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/services/analytics_service.dart';
@@ -206,7 +205,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           const SizedBox(height: 14),
           Text(
             '“Are you free later tonight?”',
-            style: GoogleFonts.plusJakartaSans(
+            style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w700,
               color: context.textPrimary,
@@ -232,7 +231,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   ),
                   child: Text(
                     tone,
-                    style: GoogleFonts.plusJakartaSans(
+                    style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                       color:
@@ -256,7 +255,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               child: Text(
                 _repliesByTone[_selectedTone]!,
                 key: ValueKey(_selectedTone),
-                style: GoogleFonts.plusJakartaSans(
+                style: TextStyle(
                   fontSize: 14,
                   height: 1.48,
                   color: context.textPrimary,

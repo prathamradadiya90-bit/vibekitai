@@ -101,12 +101,6 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
       final quota = await _apiClient.getUsage();
       if (!mounted) return;
       state = quota;
-      await _prefs.setCachedCredits(quota.totalCreditsRemaining);
-      await _prefs.setCachedRewardedCredits(quota.rewardedCreditsRemaining);
-      await _prefs.setCachedIsPro(quota.isPro);
-      await _prefs.setCachedProCredits(quota.proCreditsRemaining);
-      await _prefs
-          .setCachedRewardedAdsWatchedToday(quota.rewardedAdsWatchedToday);
     } catch (_) {
       // Retain cached state on network failure
     }

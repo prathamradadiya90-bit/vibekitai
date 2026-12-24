@@ -64,6 +64,22 @@ class StreakModel {
         'claimed_milestones': claimedMilestones,
       };
 
+  bool get isBroken => currentStreak == 0 && lastCheckinDate.isNotEmpty;
+
+  StreakModel atUtcDate(DateTime now) {
+    final utc = now.toUtc();
+    final today = DateTime.utc(utc.year, utc.month, utc.day);
+    final last = DateTime.tryParse('${lastCheckinDate}T00:00:00Z');
+    if (last == null) return this;
+
+    final days = today.difference(last).inDays;
+    final expired = days > (freezeCount > 0 ? 2 : 1);
+    return copyWith(
+      currentStreak: expired ? 0 : currentStreak,
+      checkedInToday: days == 0 && currentStreak > 0,
+    );
+  }
+
   bool isMilestoneClaimed(int day) => claimedMilestones.contains(day);
 
   StreakModel copyWith({

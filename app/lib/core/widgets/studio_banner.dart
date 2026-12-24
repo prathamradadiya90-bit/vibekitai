@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_colors.dart';
 
 class StudioBanner extends StatelessWidget {
@@ -41,7 +40,8 @@ class StudioBanner extends StatelessWidget {
                     const SizedBox(height: 8),
                   ],
                   Text(title,
-                      style: GoogleFonts.spaceGrotesk(
+                      style: TextStyle(
+                          fontFamily: 'Space Grotesk',
                           fontSize: roomy ? 40 : 26,
                           letterSpacing: -1.2,
                           height: 1.03,

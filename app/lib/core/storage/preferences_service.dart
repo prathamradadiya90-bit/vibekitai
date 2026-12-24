@@ -17,13 +17,23 @@ class PreferencesService {
 
   PreferencesService(this._prefs);
 
+  // An older installation can have a different type under an existing key.
+  // Ignore only that value, leaving other settings and saved work intact.
+  T? _read<T>(String key) {
+    final value = _prefs.get(key);
+    return value is T ? value : null;
+  }
+
+  List<String>? _strings(String key) =>
+      _read<List<Object?>>(key)?.whereType<String>().toList();
+
   static Future<PreferencesService> create() async {
     final prefs = await SharedPreferences.getInstance();
     return PreferencesService(prefs);
   }
 
   String? getCustomApiUrl() {
-    final url = _prefs.getString(_keyCustomApiUrl)?.trim();
+    final url = _read<String>(_keyCustomApiUrl)?.trim();
     return (url != null && url.isNotEmpty) ? url : null;
   }
 
@@ -38,7 +48,7 @@ class PreferencesService {
   /// Cryptographic pseudonymous installation ID used for daily quota anchoring.
   /// Never ties to personal information.
   String getAppInstanceId() {
-    String? id = _prefs.getString(_keyAppInstanceId);
+    String? id = _read<String>(_keyAppInstanceId);
     if (id == null || id.isEmpty) {
       id = const Uuid().v4();
       _prefs.setString(_keyAppInstanceId, id);
@@ -47,7 +57,7 @@ class PreferencesService {
   }
 
   bool isOnboardingCompleted() {
-    return _prefs.getBool(_keyOnboardingDone) ?? false;
+    return _read<bool>(_keyOnboardingDone) ?? false;
   }
 
   Future<void> setOnboardingCompleted(bool value) async {
@@ -55,7 +65,7 @@ class PreferencesService {
   }
 
   String getThemeMode() {
-    return _prefs.getString(_keyThemeMode) ?? 'light';
+    return _read<String>(_keyThemeMode) ?? 'light';
   }
 
   Future<void> setThemeMode(String mode) async {
@@ -63,7 +73,7 @@ class PreferencesService {
   }
 
   String getLanguage() {
-    return _prefs.getString(_keyLanguage) ?? 'English';
+    return _read<String>(_keyLanguage) ?? 'English';
   }
 
   Future<void> setLanguage(String lang) async {
@@ -94,7 +104,7 @@ class PreferencesService {
   String getTodayLocalDateStr() => getTodayUtcDateStr();
 
   String? getLastCreditResetDate() {
-    return _prefs.getString(_keyLastCreditResetDate);
+    return _read<String>(_keyLastCreditResetDate);
   }
 
   Future<void> setLastCreditResetDate(String dateStr) async {
@@ -102,7 +112,7 @@ class PreferencesService {
   }
 
   int getCachedRewardedCredits() {
-    return (_prefs.getInt(_keyRewardedCredits) ?? 0).clamp(0, 9999);
+    return (_read<int>(_keyRewardedCredits) ?? 0).clamp(0, 9999);
   }
 
   Future<void> setCachedRewardedCredits(int credits) async {
@@ -110,7 +120,7 @@ class PreferencesService {
   }
 
   int getCachedProCredits() {
-    return (_prefs.getInt(_keyProCredits) ?? 0).clamp(0, 99999);
+    return (_read<int>(_keyProCredits) ?? 0).clamp(0, 99999);
   }
 
   Future<void> setCachedProCredits(int credits) async {
@@ -119,7 +129,7 @@ class PreferencesService {
 
   int getCachedRewardedAdsWatchedToday() {
     checkAndPerformDailyLocalReset();
-    return (_prefs.getInt(_keyRewardedAdsWatched) ?? 0).clamp(0, 100);
+    return (_read<int>(_keyRewardedAdsWatched) ?? 0).clamp(0, 100);
   }
 
   Future<void> setCachedRewardedAdsWatchedToday(int count) async {
@@ -127,7 +137,7 @@ class PreferencesService {
   }
 
   int getAchievementBonusXp() {
-    return (_prefs.getInt(_keyAchievementBonusXp) ?? 0).clamp(0, 1000000);
+    return (_read<int>(_keyAchievementBonusXp) ?? 0).clamp(0, 1000000);
   }
 
   Future<int> addAchievementBonusXp(int delta) async {
@@ -137,7 +147,7 @@ class PreferencesService {
   }
 
   bool getNotificationsEnabled() {
-    return _prefs.getBool(_keyNotificationsEnabled) ?? true;
+    return _read<bool>(_keyNotificationsEnabled) ?? true;
   }
 
   Future<void> setNotificationsEnabled(bool enabled) async {
@@ -145,7 +155,7 @@ class PreferencesService {
   }
 
   String? getReferralCode() {
-    final code = _prefs.getString(_keyReferralCode)?.trim();
+    final code = _read<String>(_keyReferralCode)?.trim();
     return (code != null && code.isNotEmpty) ? code : null;
   }
 
@@ -158,7 +168,7 @@ class PreferencesService {
   }
 
   List<String> getSavedPresets() {
-    return _prefs.getStringList(_keySavedPresets) ?? [];
+    return _strings(_keySavedPresets) ?? [];
   }
 
   Future<void> setSavedPresets(List<String> presets) async {
@@ -166,7 +176,7 @@ class PreferencesService {
   }
 
   String? getVoiceProfileJson() {
-    return _prefs.getString(_keyVoiceProfile);
+    return _read<String>(_keyVoiceProfile);
   }
 
   Future<void> setVoiceProfileJson(String rawJson) async {
@@ -174,7 +184,7 @@ class PreferencesService {
   }
 
   String? getWebHistoryJson() {
-    return _prefs.getString(_keyWebHistoryJson);
+    return _read<String>(_keyWebHistoryJson);
   }
 
   Future<void> setWebHistoryJson(String? json) async {
@@ -206,7 +216,7 @@ class PreferencesService {
 
   int getCachedCredits() {
     checkAndPerformDailyLocalReset();
-    return _prefs.getInt(_keyCredits) ?? 3;
+    return (_read<int>(_keyCredits) ?? 3).clamp(0, 9999);
   }
 
   Future<void> setCachedCredits(int credits) async {
@@ -214,7 +224,7 @@ class PreferencesService {
   }
 
   bool getCachedIsPro() {
-    return _prefs.getBool(_keyIsPro) ?? false;
+    return _read<bool>(_keyIsPro) ?? false;
   }
 
   Future<void> setCachedIsPro(bool isPro) async {
@@ -222,7 +232,7 @@ class PreferencesService {
   }
 
   int getSuccessfulGenerationsCount() {
-    return _prefs.getInt(_keySuccessGenerations) ?? 0;
+    return _read<int>(_keySuccessGenerations) ?? 0;
   }
 
   Future<int> incrementSuccessfulGenerations() async {
@@ -232,7 +242,7 @@ class PreferencesService {
   }
 
   bool hasPromptedReview() {
-    return _prefs.getBool(_keyReviewPrompted) ?? false;
+    return _read<bool>(_keyReviewPrompted) ?? false;
   }
 
   Future<void> setPromptedReview(bool value) async {
@@ -240,7 +250,7 @@ class PreferencesService {
   }
 
   String? getSessionToken() {
-    return _prefs.getString(_keySessionToken);
+    return _read<String>(_keySessionToken);
   }
 
   Future<void> setSessionToken(String? token) async {
@@ -259,7 +269,7 @@ class PreferencesService {
   static const String _keyChallengesSolved = 'challenges_solved_count';
 
   List<String> getUnlockedAchievements() {
-    return _prefs.getStringList(_keyUnlockedAchievements) ?? [];
+    return _strings(_keyUnlockedAchievements) ?? [];
   }
 
   Future<void> saveUnlockedAchievement(String id) async {
@@ -271,7 +281,7 @@ class PreferencesService {
   }
 
   List<String> getTonesUsed() {
-    return _prefs.getStringList(_keyTonesUsed) ?? [];
+    return _strings(_keyTonesUsed) ?? [];
   }
 
   Future<void> recordToneUsed(String tone) async {
@@ -283,7 +293,7 @@ class PreferencesService {
   }
 
   List<String> getLanguagesUsed() {
-    return _prefs.getStringList(_keyLanguagesUsed) ?? [];
+    return _strings(_keyLanguagesUsed) ?? [];
   }
 
   Future<void> recordLanguageUsed(String lang) async {
@@ -295,7 +305,7 @@ class PreferencesService {
   }
 
   int getCardsExportedCount() {
-    return _prefs.getInt(_keyCardsExported) ?? 0;
+    return _read<int>(_keyCardsExported) ?? 0;
   }
 
   Future<int> incrementCardsExported() async {
@@ -305,7 +315,7 @@ class PreferencesService {
   }
 
   int getChallengesSolvedCount() {
-    return _prefs.getInt(_keyChallengesSolved) ?? 0;
+    return _read<int>(_keyChallengesSolved) ?? 0;
   }
 
   Future<int> incrementChallengesSolved() async {

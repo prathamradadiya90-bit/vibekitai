@@ -25,7 +25,8 @@ Set-Location app
 flutter pub get
 
 Write-Host "`n[2/2] Generating signed Android App Bundle (AAB) with live AdMob configuration..." -ForegroundColor Yellow
-$flutterCmd = @("build", "appbundle", "--release", "--dart-define=API_URL=$ApiUrl")
+$version = ((Get-Content "pubspec.yaml" | Select-String '^version:').Line -split '\s+')[1]
+$flutterCmd = @("build", "appbundle", "--release", "--split-debug-info=build/symbols/$version", "--dart-define=API_URL=$ApiUrl")
 
 & flutter $flutterCmd
 

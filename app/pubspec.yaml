@@ -2,7 +2,7 @@ name: vibekit_ai
 description: "VibeKit AI - Create your next reply, caption and shareable card."
 publish_to: 'none'
 
-version: 1.0.9+10
+version: 1.1.0+11
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
@@ -23,7 +23,6 @@ dependencies:
   in_app_purchase_android: ^0.5.3
   uuid: ^4.5.1
   intl: ^0.20.2
-  google_fonts: ^6.2.1
   cupertino_icons: ^1.0.8
   url_launcher: ^6.3.1
   flutter_local_notifications: ^18.0.1
@@ -37,5 +36,26 @@ flutter:
   uses-material-design: true
   assets:
     - assets/art/
-    - assets/icons/
     - assets/data/
+    - assets/fonts/licenses.txt
+  fonts:
+    - family: Plus Jakarta Sans
+      fonts:
+        - asset: assets/fonts/plusjakartasans.ttf
+    - family: Space Grotesk
+      fonts:
+        - asset: assets/fonts/spacegrotesk.ttf
+    - family: Outfit
+      fonts:
+        - asset: assets/fonts/outfit.ttf
+    - family: Anton
+      fonts:
+        - asset: assets/fonts/anton.ttf
+    - family: Playfair Display
+      fonts:
+        - asset: assets/fonts/playfairdisplay.ttf
+    - family: Space Mono
+      fonts:
+        - asset: assets/fonts/spacemono-regular.ttf
+        - asset: assets/fonts/spacemono.ttf
+          weight: 700

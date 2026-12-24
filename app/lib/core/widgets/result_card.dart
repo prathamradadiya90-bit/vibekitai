@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_durations.dart';
 import '../services/share_service.dart';
@@ -108,7 +107,7 @@ class _ResultCardState extends State<ResultCard> {
             ),
             child: SelectableText(
               widget.content,
-              style: GoogleFonts.plusJakartaSans(
+              style: TextStyle(
                 color: context.textPrimary,
                 fontSize: 15,
                 height: 1.55,

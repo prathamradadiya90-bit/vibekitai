@@ -43,6 +43,15 @@ void main() {
         count: 2,
       );
 
+      final failed = await notifier.execute(
+        request: request,
+        caller: () async => throw StateError('temporarily unavailable'),
+        getCreditsRemaining: (res) => res.creditsRemaining,
+        buildHistoryItems: (_) => const [],
+      );
+      expect(failed, isFalse);
+      expect(notifier.state.errorMessage, isNotNull);
+
       final success = await notifier.execute(
         request: request,
         caller: () async => const ReplyResponse(
@@ -66,6 +75,7 @@ void main() {
       );
 
       expect(success, isTrue);
+      expect(notifier.state.errorMessage, isNull);
       expect(notifier.state.isGenerating, isFalse);
       expect(notifier.state.result?.suggestions.length, equals(2));
       expect(container.read(quotaProvider).totalCreditsRemaining, equals(2));

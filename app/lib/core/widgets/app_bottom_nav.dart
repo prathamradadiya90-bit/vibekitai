@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_typography.dart';
 import '../providers/app_providers.dart';
@@ -24,7 +23,7 @@ class _NavEntry {
 
 /// Soft Pastel Automation navigation system:
 /// - Desktop (`>= 860px`): sleek white rounded sidebar with black pill active
-///   indicators, `+ New draft` soft pill button, and live Lavender meter card.
+///   indicators and a live Lavender meter card.
 /// - Mobile (`< 860px`): clean rounded floating pill bottom navigation bar.
 class AppBottomNav extends StatelessWidget {
   const AppBottomNav({super.key, required this.currentIndex});
@@ -179,7 +178,7 @@ class _FloatingPillNavItem extends StatelessWidget {
             Text(entry.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.plusJakartaSans(
+                style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                     color:
@@ -282,15 +281,6 @@ class _PastelSidebar extends StatelessWidget {
               ),
             ),
 
-            // Soft pill "+ New scenario / draft" CTA
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: SoftPillActionButton(
-                label: 'New draft',
-                onTap: () => onNavigate('/home'),
-              ),
-            ),
-
             // Nav lists
             Expanded(
               child: ListView(
@@ -310,7 +300,7 @@ class _PastelSidebar extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
                     child: Text(
                       'Recommended',
-                      style: GoogleFonts.plusJakartaSans(
+                      style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
                         color: context.textMuted,
@@ -405,7 +395,7 @@ class _SidebarPillItem extends StatelessWidget {
                     entry.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.plusJakartaSans(
+                    style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                       letterSpacing: -0.15,
@@ -440,7 +430,7 @@ class _SidebarStreakPill extends ConsumerWidget {
       ),
       child: Text(
         '${streak.currentStreak}d',
-        style: GoogleFonts.plusJakartaSans(
+        style: const TextStyle(
           fontSize: 10.5,
           fontWeight: FontWeight.w700,
           color: AppColors.ink,
@@ -481,7 +471,7 @@ class _SidebarMeterCard extends ConsumerWidget {
                   Expanded(
                     child: Text(
                       quota.isPro ? 'Pro Credits' : 'Daily Credits',
-                      style: GoogleFonts.plusJakartaSans(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: context.textPrimary,
@@ -498,7 +488,7 @@ class _SidebarMeterCard extends ConsumerWidget {
                 children: [
                   Text(
                     '$remaining',
-                    style: GoogleFonts.plusJakartaSans(
+                    style: TextStyle(
                       fontSize: 26,
                       fontWeight: FontWeight.w600,
                       color: context.textPrimary,
@@ -509,7 +499,7 @@ class _SidebarMeterCard extends ConsumerWidget {
                   const SizedBox(width: 5),
                   Text(
                     '/ $total left',
-                    style: GoogleFonts.plusJakartaSans(
+                    style: TextStyle(
                       fontSize: 11.5,
                       color: context.textMuted,
                     ),

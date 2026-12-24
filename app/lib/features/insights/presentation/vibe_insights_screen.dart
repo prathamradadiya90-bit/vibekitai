@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/widgets/app_bottom_nav.dart';
 import '../../../core/widgets/dribbble_widgets.dart';
-import '../../../core/widgets/quota_badge.dart';
 import '../../../core/widgets/weekly_activity_card.dart';
 import '../../../core/config/app_config.dart';
 
@@ -33,23 +31,7 @@ class VibeInsightsScreen extends ConsumerWidget {
       body: SafeArea(
         child: Column(
           children: [
-            if (!isWide) ...[
-              Container(
-                color: context.scaffoldBg.withValues(alpha: 0.96),
-                child: DribbbleTopBar(
-                  trailing: const QuotaBadge(),
-                  secondaryIcon: Icons.settings_outlined,
-                  secondaryTooltip: 'Settings',
-                  onSecondaryTap: () => context.go('/settings'),
-                  primaryLabel: 'New draft',
-                  onPrimaryTap: () => context.go('/home'),
-                ),
-              ),
-              Divider(
-                height: 1,
-                color: context.borderCol.withValues(alpha: 0.55),
-              ),
-            ],
+            DribbbleTopBar(showMenu: !isWide),
             Expanded(
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
@@ -88,7 +70,7 @@ class VibeInsightsScreen extends ConsumerWidget {
                         const SizedBox(height: 22),
                         Text(
                           'Recommended for you',
-                          style: GoogleFonts.plusJakartaSans(
+                          style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
                             letterSpacing: -0.3,

@@ -94,54 +94,59 @@ export class StreaksRepository {
     return (rows.results || []).map((m) => m.milestone_day);
   }
 
+  async expireStreak(installationId: string, todayUtc: string): Promise<void> {
+    await this.db
+      .prepare(
+        `UPDATE streaks SET current_streak = 0
+         WHERE installation_id = ? AND current_streak > 0
+           AND julianday(?) - julianday(last_checkin_date) >
+               CASE WHEN freeze_count > 0 THEN 2 ELSE 1 END`
+      )
+      .bind(installationId, todayUtc)
+      .run();
+  }
+
   async updateStreakAndRecordXp(params: {
-    installationId: string;
+    streak: StreakRecord;
     newStreak: number;
     newLongest: number;
-    todayLocal: string;
+    checkinDate: string;
     freezeCount: number;
     freezeUsed: boolean;
     nowIso: string;
     action: string;
     xpAwarded: number;
-  }): Promise<void> {
+  }): Promise<number | null> {
+    const { streak } = params;
     const xpId = `xp_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-    const statements: D1PreparedStatement[] = [
-      this.db
-        .prepare(
-          `UPDATE streaks
-           SET current_streak = ?,
-               longest_streak = ?,
-               last_checkin_date = ?,
-               freeze_count = ?,
-               last_freeze_used_date = CASE WHEN ? THEN ? ELSE last_freeze_used_date END,
-               updated_at = ?
-           WHERE installation_id = ?`
-        )
-        .bind(
-          params.newStreak,
-          params.newLongest,
-          params.todayLocal,
-          params.freezeCount,
-          params.freezeUsed ? 1 : 0,
-          params.todayLocal,
-          params.nowIso,
-          params.installationId
-        ),
-    ];
-
-    if (params.xpAwarded > 0) {
-      statements.push(
-        this.db
-          .prepare(
-            `INSERT INTO xp_events (id, installation_id, action_type, xp_points, created_at)
-             VALUES (?, ?, ?, ?, ?)`
-          )
-          .bind(xpId, params.installationId, params.action, params.xpAwarded, params.nowIso)
-      );
-    }
-
-    await this.db.batch(statements);
+    const startOfDay = `${params.nowIso.slice(0, 10)}T00:00:00.000Z`;
+    const [update, award] = await this.db.batch([
+      this.db.prepare(
+        `UPDATE streaks
+         SET current_streak = ?, longest_streak = ?, last_checkin_date = ?,
+             freeze_count = ?, updated_at = ?,
+             last_freeze_used_date = CASE WHEN ? THEN ? ELSE last_freeze_used_date END
+         WHERE installation_id = ? AND last_checkin_date = ?
+           AND current_streak = ? AND freeze_count = ?`
+      ).bind(
+        params.newStreak, params.newLongest, params.checkinDate,
+        params.freezeCount, params.nowIso, Number(params.freezeUsed), params.checkinDate,
+        streak.installation_id, streak.last_checkin_date, streak.current_streak, streak.freeze_count
+      ),
+      this.db.prepare(
+        `INSERT INTO xp_events (id, installation_id, action_type, xp_points, created_at)
+         SELECT ?, ?, ?, ?, ?
+         WHERE changes() = 1 AND ? > 0 AND NOT EXISTS (
+           SELECT 1 FROM xp_events
+           WHERE installation_id = ? AND action_type = ? AND created_at >= ?
+         )`
+      ).bind(
+        xpId, streak.installation_id, params.action, params.xpAwarded, params.nowIso,
+        params.xpAwarded, streak.installation_id, params.action, startOfDay
+      ),
+    ]);
+    if (!update?.meta.changes) return null;
+    return award?.meta.changes ? params.xpAwarded : 0;
   }
 
   async claimMilestone(params: {

@@ -30,13 +30,16 @@ android {
         applicationId = "com.vibekit.vibekit_ai"
         minSdk = 24
         targetSdk = 36
-        versionCode = 10
-        versionName = "1.0.9"
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
 
-        // Bind live AdMob App ID from key.properties, falling back to Google's sample App ID.
-        manifestPlaceholders["admobAppId"] =
-            keystoreProperties.getProperty("admobAppId")
-                ?: "ca-app-pub-3940256099942544~3347511713"
+        // MobileAdsInitProvider runs before Flutter can report an invalid ID.
+        val appId = keystoreProperties.getProperty("admobAppId")?.trim()
+            ?: "ca-app-pub-3940256099942544~3347511713"
+        require(Regex("ca-app-pub-[0-9]{16}~[0-9]{10}").matches(appId)) {
+            "Invalid admobAppId in android/key.properties. Use the Android app ID containing ~."
+        }
+        manifestPlaceholders["admobAppId"] = appId
     }
 
     signingConfigs {
@@ -68,7 +71,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             ndk {
-                debugSymbolLevel = "FULL"
+                debugSymbolLevel = "SYMBOL_TABLE"
             }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

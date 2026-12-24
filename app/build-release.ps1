@@ -5,12 +5,13 @@ param(
 )
 
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "  VibeKit AI — Building Release Artifacts (Test Ads Only)" -ForegroundColor Cyan
+Write-Host "  VibeKit AI — Building Release Artifacts" -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "AdMob Mode: Google Official Test Ads Only" -ForegroundColor Yellow
+Write-Host "AdMob Mode: Live production ads" -ForegroundColor Yellow
 
 # Build defines
-$defines = @()
+$version = ((Get-Content "$PSScriptRoot/pubspec.yaml" | Select-String '^version:').Line -split '\s+')[1]
+$defines = @("--split-debug-info=$PSScriptRoot/build/symbols/$version")
 if ($ApiUrl -ne "") {
     $defines += "--dart-define=API_URL=$ApiUrl"
 } else {
@@ -19,10 +20,12 @@ if ($ApiUrl -ne "") {
 
 Write-Host "`n[1/2] Assembling Signed Android App Bundle (AAB for Google Play)..." -ForegroundColor Yellow
 & flutter build appbundle --release $defines
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 if ($ApkOnly) {
     Write-Host "`n[Optional] Assembling Standalone Signed APK for device testing..." -ForegroundColor Yellow
     & flutter build apk --release $defines
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
 $apkPath = "$PSScriptRoot\build\app\outputs\apk\release\app-release.apk"

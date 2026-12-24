@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_durations.dart';
@@ -216,7 +215,7 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
     final cleaned = ClipboardParser.cleanChatSnippet(raw);
     final bounded = cleaned.length > 300 ? cleaned.substring(0, 300) : cleaned;
     HapticFeedback.selectionClick();
-    setState(() => _textController.text = bounded);
+    _textController.text = bounded;
   }
 
   Future<void> _copyTextToClipboard() async {
@@ -236,6 +235,7 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
   }
 
   Future<void> _exportAndShare() async {
+    if (_isSavingFavorite || _isExporting) return;
     final text = _textController.text.trim();
     if (text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -252,7 +252,6 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
           ? await CardExportService.saveCardBytes(pngBytes, persistent: true)
           : null;
       if (!mounted) return;
-      setState(() => _isExporting = false);
 
       if (filePath != null || pngBytes != null) {
         HapticFeedback.mediumImpact();
@@ -268,6 +267,7 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
             extraData: _encodeExtraData(filePath, pngBytes),
           ),
         );
+        if (!mounted) return;
         ref.read(historyRevisionProvider.notifier).state++;
         final prefs = ref.read(preferencesServiceProvider);
         final publicReferralCode = prefs.getReferralCode();
@@ -277,11 +277,14 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
           installationId: publicReferralCode,
           imageBytes: pngBytes,
         );
+        if (!mounted) return;
         AnalyticsService.instance.logShareCard();
         ref.read(streakProvider.notifier).recordAction('card_export');
         if (widget.fromChallenge) {
           await prefs.incrementChallengesSolved();
-          ref.read(streakProvider.notifier).recordAction('challenge');
+          if (mounted) {
+            ref.read(streakProvider.notifier).recordAction('challenge');
+          }
         }
 
         await prefs.incrementCardsExported();
@@ -291,7 +294,7 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
               .checkAndUnlockAchievements(context: context);
         }
 
-        ref.read(adMobServiceProvider).showInterstitialAd();
+        if (mounted) ref.read(adMobServiceProvider).showInterstitialAd();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Failed to render image card.')),
@@ -299,10 +302,11 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
       }
     } catch (e) {
       if (!mounted) return;
-      setState(() => _isExporting = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error exporting card: $e')),
       );
+    } finally {
+      if (mounted) setState(() => _isExporting = false);
     }
   }
 
@@ -315,7 +319,7 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
 
   Future<void> _saveToFavorites() async {
     final text = _textController.text.trim();
-    if (text.isEmpty || _isSavingFavorite) return;
+    if (text.isEmpty || _isSavingFavorite || _isExporting) return;
 
     setState(() => _isSavingFavorite = true);
     try {
@@ -433,17 +437,21 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                     ),
                   ),
                   child: Center(
-                    child: CardCanvas(
-                      repaintKey: _repaintKey,
-                      text: _textController.text,
-                      author: _authorController.text,
-                      template: _selectedTemplate,
-                      aspectRatio: _aspectRatio,
-                      textAlign: _textAlign,
-                      fontSize: _fontSize,
-                      showWatermark: showWatermark,
-                      style: _selectedStyle,
-                      fontFamily: _selectedFont,
+                    child: ListenableBuilder(
+                      listenable: Listenable.merge(
+                          [_textController, _authorController]),
+                      builder: (_, __) => CardCanvas(
+                        repaintKey: _repaintKey,
+                        text: _textController.text,
+                        author: _authorController.text,
+                        template: _selectedTemplate,
+                        aspectRatio: _aspectRatio,
+                        textAlign: _textAlign,
+                        fontSize: _fontSize,
+                        showWatermark: showWatermark,
+                        style: _selectedStyle,
+                        fontFamily: _selectedFont,
+                      ),
                     ),
                   ),
                 ),
@@ -645,19 +653,19 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                   tooltip: 'Paste quote from clipboard',
                   onPressed: _pasteQuoteFromClipboard,
                 ),
-                if (_textController.text.isNotEmpty)
-                  IconButton(
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _textController,
+                  builder: (_, value, child) =>
+                      value.text.isEmpty ? const SizedBox.shrink() : child!,
+                  child: IconButton(
                     icon: const Icon(Icons.clear, size: 16),
                     tooltip: 'Clear quote',
-                    onPressed: () {
-                      _textController.clear();
-                      setState(() {});
-                    },
+                    onPressed: _textController.clear,
                   ),
+                ),
               ],
             ),
           ),
-          onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: 8),
 
@@ -675,7 +683,6 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
             prefixIcon: Icon(Icons.alternate_email_rounded, size: 16),
             counterText: '',
           ),
-          onChanged: (_) => setState(() {}),
         ),
       ],
     );
@@ -888,14 +895,24 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
         : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight);
     final weight = isSelected ? FontWeight.bold : FontWeight.w500;
     return switch (font) {
-      CardFontFamily.modernSans =>
-        GoogleFonts.outfit(fontSize: 11, fontWeight: weight, color: color),
-      CardFontFamily.editorialSerif => GoogleFonts.playfairDisplay(
-          fontSize: 11, fontWeight: weight, color: color),
-      CardFontFamily.boldImpact => GoogleFonts.anton(
-          fontSize: 11, fontWeight: weight, color: color, letterSpacing: 0.4),
-      CardFontFamily.techMono =>
-        GoogleFonts.spaceMono(fontSize: 10.5, fontWeight: weight, color: color),
+      CardFontFamily.modernSans => TextStyle(
+          fontFamily: 'Outfit', fontSize: 11, fontWeight: weight, color: color),
+      CardFontFamily.editorialSerif => TextStyle(
+          fontFamily: 'Playfair Display',
+          fontSize: 11,
+          fontWeight: weight,
+          color: color),
+      CardFontFamily.boldImpact => TextStyle(
+          fontFamily: 'Anton',
+          fontSize: 11,
+          fontWeight: weight,
+          color: color,
+          letterSpacing: 0.4),
+      CardFontFamily.techMono => TextStyle(
+          fontFamily: 'Space Mono',
+          fontSize: 10.5,
+          fontWeight: weight,
+          color: color),
     };
   }
 

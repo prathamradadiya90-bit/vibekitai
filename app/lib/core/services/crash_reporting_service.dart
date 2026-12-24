@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-/// Privacy-Preserving Crash and ANR Reporting Service.
-/// Automatically scrubs PII, prompts, and personal data from stack traces and breadcrumbs.
+/// Local Flutter error diagnostics. No network reporter or native crash handler.
 class CrashReportingService {
   CrashReportingService._();
   static final CrashReportingService instance = CrashReportingService._();
@@ -31,19 +30,18 @@ class CrashReportingService {
 
   /// Records and sanitizes a non-fatal or fatal error.
   void recordError(Object error, StackTrace? stack, {bool fatal = false}) {
-    final sanitizedMessage = _scrubPii(error.toString());
-    final sanitizedStack = stack != null ? _scrubPii(stack.toString()) : '';
-
-    if (kDebugMode) {
-      debugPrint(
-          '[CrashService] ${fatal ? "FATAL" : "ERROR"}: $sanitizedMessage');
-      if (sanitizedStack.isNotEmpty) {
-        debugPrint(sanitizedStack);
-      }
+    final severity = fatal ? 'FATAL' : 'ERROR';
+    // Exceptions can include a prompt, server response or credentials.
+    // Only emit the type and a bounded trace in device release logs.
+    final message =
+        kDebugMode ? _scrubPii(error.toString()) : error.runtimeType;
+    debugPrint('[CrashService] $severity: $message');
+    if (stack != null) {
+      final trace = stack.toString();
+      debugPrint(kDebugMode
+          ? _scrubPii(trace)
+          : trace.split('\n').take(12).join('\n'));
     }
-
-    // In release, forward sanitized report to Firebase Crashlytics / Sentry SDK
-    // without user messages, prompts, or personal identifiers.
   }
 
   /// Records a Flutter framework error details object.

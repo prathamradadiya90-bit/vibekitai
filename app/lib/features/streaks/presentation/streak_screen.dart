@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/widgets/app_bottom_nav.dart';
 import '../../../core/widgets/dribbble_widgets.dart';
-import '../../../core/widgets/quota_badge.dart';
 import '../../../core/widgets/weekly_activity_card.dart';
 import '../providers/streak_provider.dart';
 
@@ -57,51 +55,7 @@ class _StreakScreenState extends ConsumerState<StreakScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Static Top Bar (stays pinned on scroll)
-            Container(
-              color: context.scaffoldBg.withValues(alpha: 0.96),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 820),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: isWide ? 28 : 0),
-                    child: !isWide
-                        ? DribbbleTopBar(
-                            trailing: const QuotaBadge(),
-                            secondaryIcon: Icons.settings_outlined,
-                            secondaryTooltip: 'Settings',
-                            onSecondaryTap: () => context.go('/settings'),
-                            primaryLabel: 'New draft',
-                            onPrimaryTap: () => context.go('/home'),
-                          )
-                        : Padding(
-                            padding: const EdgeInsets.fromLTRB(4, 14, 4, 10),
-                            child: Row(
-                              children: [
-                                const Spacer(),
-                                const QuotaBadge(),
-                                const SizedBox(width: 8),
-                                CircularTopIconButton(
-                                  icon: Icons.settings_outlined,
-                                  tooltip: 'Settings',
-                                  onTap: () => context.go('/settings'),
-                                ),
-                                const SizedBox(width: 8),
-                                SoftPillActionButton(
-                                  label: 'New draft',
-                                  onTap: () => context.go('/home'),
-                                ),
-                              ],
-                            ),
-                          ),
-                  ),
-                ),
-              ),
-            ),
-            Divider(
-              height: 1,
-              color: context.borderCol.withValues(alpha: 0.55),
-            ),
+            DribbbleTopBar(showMenu: !isWide),
             Expanded(
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
@@ -152,7 +106,7 @@ class _StreakScreenState extends ConsumerState<StreakScreen> {
                                       ),
                                       child: Text(
                                         tabs[i],
-                                        style: GoogleFonts.plusJakartaSans(
+                                        style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w600,
                                           color: _selectedTab == i
@@ -206,15 +160,17 @@ class _StreakScreenState extends ConsumerState<StreakScreen> {
                           StatMetricCard(
                             backgroundColor: context.blushCard,
                             icon: Icons.local_fire_department_outlined,
-                            title: 'Active Streak',
+                            title: streak.isBroken
+                                ? 'Streak broken'
+                                : 'Active Streak',
                             badgeLabel: '${streak.freezeCount} Freezes',
                             value: '${streak.currentStreak}',
-                            totalLabel:
-                                'days (best ${streak.longestStreak})',
-                            progress: streak.longestStreak == 0
-                                ? (streak.currentStreak > 0 ? 0.3 : 0.1)
-                                : (streak.currentStreak /
-                                        streak.longestStreak)
+                            totalLabel: streak.isBroken
+                                ? 'days · Generate to restart'
+                                : 'days (best ${streak.longestStreak})',
+                            progress: streak.currentStreak == 0
+                                ? 0
+                                : (streak.currentStreak / streak.longestStreak)
                                     .clamp(0.1, 1.0),
                             meterColor: context.isDarkMode
                                 ? const Color(0xFFD88EA9)
@@ -258,7 +214,7 @@ class _StreakScreenState extends ConsumerState<StreakScreen> {
                                     children: [
                                       Text(
                                         'Daily streak reminder',
-                                        style: GoogleFonts.plusJakartaSans(
+                                        style: TextStyle(
                                           fontSize: 14,
                                           fontWeight: FontWeight.w600,
                                           color: context.textPrimary,
@@ -266,7 +222,7 @@ class _StreakScreenState extends ConsumerState<StreakScreen> {
                                       ),
                                       Text(
                                         'Gentle nudge before midnight UTC',
-                                        style: GoogleFonts.plusJakartaSans(
+                                        style: TextStyle(
                                           fontSize: 12,
                                           color: context.textMuted,
                                         ),
@@ -302,7 +258,7 @@ class _StreakScreenState extends ConsumerState<StreakScreen> {
                           // RECOMMENDED FOR YOU (exact 2-column Dribbble layout)
                           Text(
                             'Recommended for you',
-                            style: GoogleFonts.plusJakartaSans(
+                            style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w700,
                               letterSpacing: -0.3,

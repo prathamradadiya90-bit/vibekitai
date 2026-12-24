@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_colors.dart';
 
 /// Calm editorial inline error panel with optional retry action.
@@ -39,7 +38,7 @@ class ErrorView extends StatelessWidget {
               children: [
                 Text(
                   message,
-                  style: GoogleFonts.inter(
+                  style: TextStyle(
                     color: context.textPrimary,
                     fontSize: 13.5,
                     height: 1.45,

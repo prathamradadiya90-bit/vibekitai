@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_durations.dart';
@@ -384,7 +383,8 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
                 ),
                 child: Text(
                   currentQ['question'] as String,
-                  style: GoogleFonts.outfit(
+                  style: TextStyle(
+                    fontFamily: 'Outfit',
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
                     height: 1.35,
@@ -520,7 +520,8 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
               Text(
                 res['title'] as String,
                 textAlign: TextAlign.center,
-                style: GoogleFonts.outfit(
+                style: TextStyle(
+                  fontFamily: 'Outfit',
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
                   color: isDark
@@ -560,7 +561,8 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
             children: [
               Text(
                 'Vibe Radar Analysis',
-                style: GoogleFonts.outfit(
+                style: TextStyle(
+                  fontFamily: 'Outfit',
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
                   color: isDark

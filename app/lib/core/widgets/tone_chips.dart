@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_colors.dart';
 
 /// Soft rounded pill selector chips matching the reference filter bar.
@@ -40,7 +39,7 @@ class ToneChips extends StatelessWidget {
                       const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
                   child: Text(
                     tone,
-                    style: GoogleFonts.plusJakartaSans(
+                    style: TextStyle(
                       color: isSelected
                           ? context.activeOnInk
                           : context.textPrimary,

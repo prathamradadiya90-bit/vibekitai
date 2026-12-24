@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_typography.dart';
@@ -134,7 +133,8 @@ class _VoiceProfileSheetState extends ConsumerState<VoiceProfileSheet> {
                       children: [
                         Text(
                           'My Texting Voice',
-                          style: GoogleFonts.outfit(
+                          style: TextStyle(
+                            fontFamily: 'Outfit',
                             fontSize: 19,
                             fontWeight: FontWeight.w800,
                             color: isDark

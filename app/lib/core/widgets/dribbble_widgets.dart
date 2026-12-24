@@ -3,12 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_typography.dart';
 import '../providers/app_providers.dart';
 import '../../features/streaks/providers/streak_provider.dart';
 import 'nav_icons.dart';
+import 'quota_badge.dart';
 
 /// Subtle repeating dot-grid canvas texture matching the Dribbble reference.
 class DotGridBackground extends StatelessWidget {
@@ -70,7 +70,7 @@ class MixedWeightHeadline extends StatelessWidget {
     return RichText(
       textAlign: textAlign,
       text: TextSpan(
-        style: GoogleFonts.plusJakartaSans(
+        style: TextStyle(
           fontSize: fontSize,
           height: 1.18,
           letterSpacing: -0.7,
@@ -143,7 +143,7 @@ class CircularTopIconButton extends StatelessWidget {
   }
 }
 
-/// Signature soft neutral pill CTA button (`+ New draft`).
+/// Soft neutral pill action button.
 class SoftPillActionButton extends StatelessWidget {
   const SoftPillActionButton({
     super.key,
@@ -173,7 +173,7 @@ class SoftPillActionButton extends StatelessWidget {
               const SizedBox(width: 5),
               Text(
                 label,
-                style: GoogleFonts.plusJakartaSans(
+                style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: context.textPrimary,
@@ -188,59 +188,45 @@ class SoftPillActionButton extends StatelessWidget {
   }
 }
 
-/// Reference-style top bar with circular black `=` button, optional icon button,
-/// and optional `+ New draft` pill CTA.
+/// Pinned workspace header. Wide layouts already have a menu in the sidebar.
 class DribbbleTopBar extends StatelessWidget {
-  const DribbbleTopBar({
-    super.key,
-    this.onMenuTap,
-    this.secondaryIcon,
-    this.onSecondaryTap,
-    this.secondaryTooltip,
-    this.primaryLabel,
-    this.primaryIcon = Icons.add_rounded,
-    this.onPrimaryTap,
-    this.trailing,
-  });
+  const DribbbleTopBar({super.key, this.showMenu = true, this.maxWidth = 820});
 
-  final VoidCallback? onMenuTap;
-  final IconData? secondaryIcon;
-  final VoidCallback? onSecondaryTap;
-  final String? secondaryTooltip;
-  final String? primaryLabel;
-  final IconData primaryIcon;
-  final VoidCallback? onPrimaryTap;
-  final Widget? trailing;
+  final bool showMenu;
+  final double maxWidth;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
-      child: Row(
-        children: [
-          CircularMenuButton(
-            onTap: onMenuTap ?? () => showAppNavigationSheet(context),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: context.scaffoldBg,
+        border: Border(
+          bottom: BorderSide(color: context.borderCol.withValues(alpha: .55)),
+        ),
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
+            child: Row(
+              children: [
+                if (showMenu)
+                  CircularMenuButton(
+                    onTap: () => showAppNavigationSheet(context),
+                  ),
+                const Spacer(),
+                const QuotaBadge(),
+                const SizedBox(width: 8),
+                CircularTopIconButton(
+                  icon: Icons.settings_outlined,
+                  tooltip: 'Settings',
+                  onTap: () => context.go('/settings'),
+                ),
+              ],
+            ),
           ),
-          const Spacer(),
-          if (trailing != null) ...[
-            trailing!,
-            const SizedBox(width: 8),
-          ],
-          if (secondaryIcon != null && onSecondaryTap != null) ...[
-            CircularTopIconButton(
-              icon: secondaryIcon!,
-              onTap: onSecondaryTap!,
-              tooltip: secondaryTooltip,
-            ),
-            if (primaryLabel != null) const SizedBox(width: 8),
-          ],
-          if (primaryLabel != null && onPrimaryTap != null)
-            SoftPillActionButton(
-              label: primaryLabel!,
-              icon: primaryIcon,
-              onTap: onPrimaryTap!,
-            ),
-        ],
+        ),
       ),
     );
   }
@@ -269,7 +255,7 @@ class BlackStatPill extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: GoogleFonts.plusJakartaSans(
+        style: TextStyle(
           fontSize: 11.5,
           fontWeight: FontWeight.w600,
           color: textColor ?? context.activeOnInk,
@@ -416,7 +402,7 @@ class StatMetricCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: GoogleFonts.plusJakartaSans(
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                     color: context.textPrimary,
@@ -439,7 +425,7 @@ class StatMetricCard extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 totalLabel,
-                style: GoogleFonts.plusJakartaSans(
+                style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w500,
                   color: context.textMuted,
@@ -496,7 +482,7 @@ class ScallopedBadge extends StatelessWidget {
           children: [
             Text(
               topLine,
-              style: GoogleFonts.plusJakartaSans(
+              style: TextStyle(
                 fontSize: 9,
                 fontWeight: FontWeight.w500,
                 color: context.textMuted,
@@ -505,7 +491,7 @@ class ScallopedBadge extends StatelessWidget {
             ),
             Text(
               bottomLine,
-              style: GoogleFonts.plusJakartaSans(
+              style: TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w700,
                 color: context.textPrimary,
@@ -637,7 +623,7 @@ class TemplateActionCard extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: GoogleFonts.plusJakartaSans(
+                      style: TextStyle(
                         fontSize: 16.5,
                         fontWeight: FontWeight.w700,
                         height: 1.25,
@@ -650,7 +636,7 @@ class TemplateActionCard extends StatelessWidget {
                       description,
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.plusJakartaSans(
+                      style: TextStyle(
                         fontSize: 12.5,
                         height: 1.45,
                         color: context.textSecondary,
@@ -683,7 +669,7 @@ class TemplateActionCard extends StatelessWidget {
                                     children: [
                                       Text(
                                         actionLabel,
-                                        style: GoogleFonts.plusJakartaSans(
+                                        style: TextStyle(
                                           fontSize: 13.5,
                                           fontWeight: FontWeight.w600,
                                           color: context.textPrimary,
@@ -758,7 +744,7 @@ class RecommendedToolTile extends StatelessWidget {
               const SizedBox(height: 12),
               Text(
                 label,
-                style: GoogleFonts.plusJakartaSans(
+                style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                   color: context.textPrimary,
@@ -870,7 +856,7 @@ Future<void> showAppNavigationSheet(BuildContext context) {
                                     Expanded(
                                       child: Text(
                                         label,
-                                        style: GoogleFonts.plusJakartaSans(
+                                        style: TextStyle(
                                           fontSize: 14,
                                           fontWeight: FontWeight.w600,
                                           color: currentPath == route

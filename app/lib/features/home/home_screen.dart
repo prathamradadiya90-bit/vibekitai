@@ -10,7 +10,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/constants/app_colors.dart';
@@ -22,7 +21,6 @@ import '../../core/widgets/adaptive_banner_widget.dart';
 import '../../core/widgets/app_bottom_nav.dart';
 import '../../core/widgets/dribbble_widgets.dart';
 import '../../core/widgets/error_view.dart';
-import '../../core/widgets/quota_badge.dart';
 import '../../core/widgets/result_card.dart';
 import '../../models/generation_models.dart';
 import '../../models/history_item.dart';
@@ -295,8 +293,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     if (widget.initialPrompt != null && widget.initialPrompt!.isNotEmpty) {
       final p = widget.initialPrompt!;
-      _textController.text =
-          p.length > _maxChars ? p.substring(0, _maxChars) : p;
+      _textController.text = p.characters.take(_maxChars).toString();
     }
     if (widget.initialOption != null) {
       _applyOption(widget.initialOption!);
@@ -315,7 +312,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     try {
       final db = ref.read(localDatabaseProvider);
       final favs = await db.getItems(onlyFavorites: true, limit: 150);
-      if (!mounted) return;
+      if (!mounted || (favs.isEmpty && _favoritedTexts.isEmpty)) return;
       setState(() {
         _favoritedTexts
           ..clear()
@@ -334,8 +331,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (widget.initialPrompt != null &&
         widget.initialPrompt != oldWidget.initialPrompt) {
       final p = widget.initialPrompt!;
-      _textController.text =
-          p.length > _maxChars ? p.substring(0, _maxChars) : p;
+      _textController.text = p.characters.take(_maxChars).toString();
     }
     if (widget.initialOption != null &&
         widget.initialOption != oldWidget.initialOption) {
@@ -372,17 +368,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (mounted) setState(() => _savedPrompts = prompts);
   }
 
-  void _resetDraft() {
-    HapticFeedback.selectionClick();
-    _textController.clear();
-    ref.invalidate(replyGenerationProvider);
-    ref.invalidate(vibeCheckGenerationProvider);
-    ref.invalidate(captionGenerationProvider);
-    ref.invalidate(bioGenerationProvider);
-    setState(() {});
-    _inputFocusNode.requestFocus();
-  }
-
   Future<void> _pasteFromClipboard() async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     final raw = data?.text ?? '';
@@ -396,8 +381,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final cleaned = ClipboardParser.needsCleanup(raw)
         ? ClipboardParser.cleanChatSnippet(raw)
         : raw.trim();
-    final bounded =
-        cleaned.length > _maxChars ? cleaned.substring(0, _maxChars) : cleaned;
+    final bounded = cleaned.characters.take(_maxChars).toString();
     setState(() {
       _textController.text = bounded;
       _textController.selection =
@@ -420,8 +404,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       category: category,
       title: text.length > 40 ? '${text.substring(0, 40)}...' : text,
     );
-    ref.read(historyRevisionProvider.notifier).state++;
     if (!mounted) return;
+    ref.read(historyRevisionProvider.notifier).state++;
     setState(() {
       if (newFav) {
         _favoritedTexts.add(text);
@@ -443,9 +427,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     FocusScope.of(context).unfocus();
     final voiceProfile = ref.read(voiceProfileProvider);
+    final tab = _activeTab;
     bool success = false;
 
-    switch (_activeTab) {
+    switch (tab) {
       case StudioTab.reply:
         final contextual = '[Context: $_replyContext] $text';
         final req = ReplyRequest(
@@ -610,7 +595,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
 
     if (!mounted) return;
-    final quotaExceeded = switch (_activeTab) {
+    final quotaExceeded = switch (tab) {
       StudioTab.reply => ref.read(replyGenerationProvider).isQuotaExceeded,
       StudioTab.vibeCheck =>
         ref.read(vibeCheckGenerationProvider).isQuotaExceeded,
@@ -624,10 +609,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     if (success) {
       HapticFeedback.lightImpact();
-      ref.read(streakProvider.notifier).recordAction('generate');
+      unawaited(ref.read(streakProvider.notifier).recordAction('generate'));
       if (widget.fromChallenge && !_challengeAwarded) {
         _challengeAwarded = true;
         await ref.read(preferencesServiceProvider).incrementChallengesSolved();
+        if (!mounted) return;
         ref.read(streakProvider.notifier).recordAction('challenge');
       }
       if (mounted) {
@@ -741,7 +727,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               const SizedBox(height: 8),
               Text(
                 'Upgrade to Pro for 200 monthly generations, or watch an ad when available.',
-                style: GoogleFonts.plusJakartaSans(
+                style: TextStyle(
                   fontSize: 13.5,
                   color: context.textSecondary,
                 ),
@@ -816,7 +802,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final isWide = AppNavigationScaffold.showsSidebar(context);
     final hasResults = _hasActiveResult;
-    final compactSettings = !hasResults && MediaQuery.sizeOf(context).width < 380;
     final isGenerating = _isGenerating;
     final errorMsg = _activeError;
     final starters = _startersByTab[_activeTab] ?? const [];
@@ -834,63 +819,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           },
           child: Column(
             children: [
-              // Static Top Bar (stays pinned on scroll)
-              Container(
-                color: context.scaffoldBg.withValues(alpha: 0.96),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1050),
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: isWide ? 28 : 0),
-                      child: !isWide
-                          ? DribbbleTopBar(
-                              trailing: const QuotaBadge(),
-                              secondaryIcon: compactSettings
-                                  ? Icons.settings_outlined
-                                  : null,
-                              secondaryTooltip: 'Settings',
-                              onSecondaryTap: () => context.go('/settings'),
-                              primaryLabel: compactSettings
-                                  ? null
-                                  : (hasResults ? 'New' : 'Settings'),
-                              primaryIcon: hasResults
-                                  ? Icons.add_rounded
-                                  : Icons.settings_outlined,
-                              onPrimaryTap: hasResults
-                                  ? _resetDraft
-                                  : () => context.go('/settings'),
-                            )
-                          : Padding(
-                              padding:
-                                  const EdgeInsets.fromLTRB(4, 14, 4, 10),
-                              child: Row(
-                                children: [
-                                  const Spacer(),
-                                  const QuotaBadge(),
-                                  const SizedBox(width: 8),
-                                  CircularTopIconButton(
-                                    icon: Icons.settings_outlined,
-                                    tooltip: 'Settings',
-                                    onTap: () => context.go('/settings'),
-                                  ),
-                                  if (hasResults) ...[
-                                    const SizedBox(width: 8),
-                                    SoftPillActionButton(
-                                      label: 'New draft',
-                                      onTap: _resetDraft,
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                    ),
-                  ),
-                ),
-              ),
-              Divider(
-                height: 1,
-                color: context.borderCol.withValues(alpha: 0.55),
-              ),
+              DribbbleTopBar(showMenu: !isWide, maxWidth: 1050),
               Expanded(
                 child: SingleChildScrollView(
                   controller: _scrollController,
@@ -1005,7 +934,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   const SizedBox(width: 12),
                                   Text(
                                     'Drafting your ${_activeTab.label.toLowerCase()}…',
-                                    style: GoogleFonts.plusJakartaSans(
+                                    style: TextStyle(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w500,
                                       color: context.textSecondary,
@@ -1165,7 +1094,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     required bool isGenerating,
   }) {
     final bg = _pastelForTab(context, _activeTab);
-    final needsClean = ClipboardParser.needsCleanup(_textController.text);
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
@@ -1190,15 +1118,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               maxLength: _maxChars,
               minLines: 3,
               maxLines: 7,
-              onChanged: (_) => setState(() {}),
-              style: GoogleFonts.plusJakartaSans(
+              style: TextStyle(
                 fontSize: 15,
                 height: 1.5,
                 color: context.textPrimary,
               ),
               decoration: InputDecoration(
                 hintText: _placeholder,
-                hintStyle: GoogleFonts.plusJakartaSans(
+                hintStyle: TextStyle(
                   fontSize: 14.5,
                   color: context.textMuted,
                 ),
@@ -1212,22 +1139,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ),
 
-          if (needsClean) ...[
-            const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: ActionChip(
-                label: const Text('Clean chat timestamps'),
-                avatar: const Icon(Icons.cleaning_services_outlined, size: 14),
-                backgroundColor: context.surfaceBg,
-                onPressed: () {
-                  final cleaned =
-                      ClipboardParser.cleanChatSnippet(_textController.text);
-                  setState(() => _textController.text = cleaned);
-                },
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _textController,
+            builder: (context, value, child) =>
+                ClipboardParser.needsCleanup(value.text)
+                    ? child!
+                    : const SizedBox.shrink(),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: ActionChip(
+                  label: const Text('Clean chat timestamps'),
+                  avatar: const Icon(Icons.cleaning_services_outlined, size: 14),
+                  backgroundColor: context.surfaceBg,
+                  onPressed: () {
+                    _textController.text =
+                        ClipboardParser.cleanChatSnippet(_textController.text);
+                  },
+                ),
               ),
             ),
-          ],
+          ),
 
           const SizedBox(height: 14),
 
@@ -1304,16 +1237,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       labelBuilder: (v) => v.isEmpty ? 'Context' : v,
                       onSelected: (v) => setState(() => _replyContext = v),
                     ),
-                  if (_textController.text.trim().isNotEmpty)
-                    ActionChip(
-                        label: Text(
-                            _savedPrompts.contains(_textController.text.trim())
-                                ? 'Prompt saved'
-                                : 'Save prompt'),
-                        onPressed:
-                            _savedPrompts.contains(_textController.text.trim())
-                                ? null
-                                : _savePrompt),
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _textController,
+                    builder: (context, value, _) {
+                      final text = value.text.trim();
+                      if (text.isEmpty) return const SizedBox.shrink();
+                      final saved = _savedPrompts.contains(text);
+                      return ActionChip(
+                        label: Text(saved ? 'Prompt saved' : 'Save prompt'),
+                        onPressed: saved ? null : _savePrompt,
+                      );
+                    },
+                  ),
                   if (_savedPrompts.isNotEmpty)
                     PopupMenuButton<String>(
                       tooltip: 'Use a saved prompt',
@@ -1470,7 +1405,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
               child: Text(
                 res.verdict,
-                style: GoogleFonts.plusJakartaSans(
+                style: TextStyle(
                   fontSize: 14,
                   height: 1.55,
                   color: context.textSecondary,
@@ -1560,7 +1495,7 @@ class _PillDropdown<T> extends StatelessWidget {
                   Expanded(
                     child: Text(
                       labelBuilder(opt),
-                      style: GoogleFonts.plusJakartaSans(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight:
                             opt == value ? FontWeight.w700 : FontWeight.w400,
@@ -1589,7 +1524,7 @@ class _PillDropdown<T> extends StatelessWidget {
           children: [
             Text(
               labelBuilder(value),
-              style: GoogleFonts.plusJakartaSans(
+              style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
                 color: context.textPrimary,

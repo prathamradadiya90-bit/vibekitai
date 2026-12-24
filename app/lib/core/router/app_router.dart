@@ -78,9 +78,11 @@ CustomTransitionPage<void> _buildTransitionPage({
 }
 
 GoRouter createRouter({required bool initialOnboardingDone}) {
+  final start = initialOnboardingDone ? '/home' : '/onboarding';
   return GoRouter(
-    initialLocation: initialOnboardingDone ? '/home' : '/onboarding',
+    initialLocation: start,
     routes: [
+      GoRoute(path: '/', redirect: (context, state) => start),
       GoRoute(
         path: '/onboarding',
         pageBuilder: (context, state) => _buildTransitionPage(

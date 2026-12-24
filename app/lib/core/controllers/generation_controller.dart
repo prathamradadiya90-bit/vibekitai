@@ -66,11 +66,8 @@ class GenerationNotifier<TRequest, TResult>
       return false;
     }
 
-    state = state.copyWith(
-      isGenerating: true,
-      errorMessage: null,
-      isQuotaExceeded: false,
-    );
+    // A retry must clear the previous error so the new result is visible.
+    state = GenerationState<TResult>(isGenerating: true, result: state.result);
 
     try {
       // 2. Perform Network Call
@@ -88,9 +85,7 @@ class GenerationNotifier<TRequest, TResult>
       final historyItems = buildHistoryItems(result);
       if (historyItems.isNotEmpty) {
         final db = ref.read(localDatabaseProvider);
-        for (final item in historyItems) {
-          await db.insertItem(item);
-        }
+        await db.insertItems(historyItems);
         if (!mounted) return false;
         ref.read(historyRevisionProvider.notifier).state++;
       }

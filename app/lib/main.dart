@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -5,42 +6,36 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/config/app_config.dart';
 import 'core/providers/app_providers.dart';
 import 'core/router/app_router.dart';
-import 'core/services/admob_service.dart';
 import 'core/services/analytics_service.dart';
-import 'core/services/notification_service.dart';
 import 'core/storage/local_database.dart';
 import 'core/storage/preferences_service.dart';
 import 'core/services/crash_reporting_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/launch_splash.dart';
 import 'features/streaks/providers/streak_provider.dart';
+import 'features/streaks/presentation/generation_streak_overlay.dart';
 import 'features/quick_reply/quick_reply_panel.dart';
 
-// A temporary, transparent Android activity. No splash, ads, billing,
-// history database or background Flutter engine for the bubble.
 @pragma('vm:entry-point')
-Future<void> quickReplyMain() async {
+void quickReplyMain() => _start(quickReply: true);
+
+void main() => _start(quickReply: false);
+
+void _start({required bool quickReply}) {
   WidgetsFlutterBinding.ensureInitialized();
-  final prefs = await PreferencesService.create();
-  runApp(ProviderScope(
-    overrides: [preferencesServiceProvider.overrideWithValue(prefs)],
-    child: Consumer(
-      builder: (context, ref, _) => MaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.lightTheme,
-        darkTheme: AppTheme.darkTheme,
-        themeMode: ref.watch(themeModeProvider),
-        home: const QuickReplyPanel(),
-      ),
-    ),
-  ));
+  CrashReportingService.instance.initialize();
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(
+      const ['Bundled fonts'],
+      await rootBundle.loadString('assets/fonts/licenses.txt'),
+    );
+  });
+  if (!quickReply && !kIsWeb) unawaited(_configureSystemUi());
+  runApp(AppStartup(quickReply: quickReply));
 }
 
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-
-  // Enable edge-to-edge system UI consistently across Android versions
-  if (!kIsWeb) {
+Future<void> _configureSystemUi() async {
+  try {
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
@@ -49,36 +44,98 @@ void main() async {
         systemNavigationBarDividerColor: Colors.transparent,
       ),
     );
+  } catch (error, stack) {
+    CrashReportingService.instance.recordError(error, stack);
+  }
+}
+
+/// Keep the installation ID and existing data intact if storage is unavailable.
+class AppStartup extends StatefulWidget {
+  const AppStartup({
+    super.key,
+    required this.quickReply,
+    this.load = PreferencesService.create,
+  });
+
+  final bool quickReply;
+  final Future<PreferencesService> Function() load;
+
+  @override
+  State<AppStartup> createState() => _AppStartupState();
+}
+
+class _AppStartupState extends State<AppStartup> {
+  late Future<PreferencesService> _prefs = _load();
+
+  Future<PreferencesService> _load() async {
+    try {
+      return await widget.load().timeout(const Duration(seconds: 10));
+    } catch (error, stack) {
+      CrashReportingService.instance.recordError(error, stack);
+      rethrow;
+    }
   }
 
-  // Initialize privacy-preserving crash and error reporting
-  CrashReportingService.instance.initialize();
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<PreferencesService>(
+      future: _prefs,
+      builder: (context, snapshot) {
+        Widget screen = const SizedBox.expand();
+        final ready = snapshot.connectionState == ConnectionState.done;
+        if (ready && snapshot.hasError) {
+          screen = MaterialApp(
+            debugShowCheckedModeBanner: false,
+            home: Scaffold(
+              body: Center(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Text('Couldn’t open your saved settings.'),
+                  FilledButton(
+                    onPressed: () {
+                      final retry = _load();
+                      setState(() {
+                        _prefs = retry;
+                      });
+                    },
+                    child: const Text('Try again'),
+                  ),
+                ]),
+              ),
+            ),
+          );
+        } else if (ready && snapshot.hasData) {
+          final prefs = snapshot.requireData;
+          screen = ProviderScope(
+            overrides: [
+              preferencesServiceProvider.overrideWithValue(prefs),
+              if (!widget.quickReply)
+                localDatabaseProvider
+                    .overrideWithValue(LocalDatabase(prefs: prefs)),
+            ],
+            child: widget.quickReply
+                ? Consumer(
+                    builder: (context, ref, _) => MaterialApp(
+                      debugShowCheckedModeBanner: false,
+                      theme: AppTheme.lightTheme,
+                      darkTheme: AppTheme.darkTheme,
+                      themeMode: ref.watch(themeModeProvider),
+                      home: const QuickReplyPanel(),
+                    ),
+                  )
+                : VibeKitApp(
+                    initialOnboardingDone: prefs.isOnboardingCompleted(),
+                  ),
+          );
+        }
 
-  // Initialize persistent preferences
-  final preferencesService = await PreferencesService.create();
-
-  // Initialize local database (with SharedPreferences web persistence fallback)
-  final localDatabase = LocalDatabase(prefs: preferencesService);
-  await localDatabase.init();
-
-  // Check initial onboarding state
-  final onboardingDone = preferencesService.isOnboardingCompleted();
-
-  // Initialize AdMob service instance (initialized asynchronously after first frame)
-  final adMobService = AdMobService();
-  final notificationService = NotificationService();
-
-  runApp(
-    ProviderScope(
-      overrides: [
-        preferencesServiceProvider.overrideWithValue(preferencesService),
-        localDatabaseProvider.overrideWithValue(localDatabase),
-        adMobServiceProvider.overrideWithValue(adMobService),
-        notificationServiceProvider.overrideWithValue(notificationService),
-      ],
-      child: VibeKitApp(initialOnboardingDone: onboardingDone),
-    ),
-  );
+        if (widget.quickReply) return screen;
+        return LaunchSplash(
+          ready: ready,
+          child: screen,
+        );
+      },
+    );
+  }
 }
 
 class VibeKitApp extends ConsumerStatefulWidget {
@@ -122,7 +179,6 @@ class _VibeKitAppState extends ConsumerState<VibeKitApp>
       billing.onProStatusChanged = (isPro) {
         if (!mounted) return;
         ref.read(quotaProvider.notifier).setPro(isPro);
-        adMob.updateProStatus(isPro);
       };
       billing.onCreditsGranted = () {
         if (!mounted) return;
@@ -139,6 +195,9 @@ class _VibeKitAppState extends ConsumerState<VibeKitApp>
       };
 
       // Asynchronous non-blocking SDK initializations
+      ref.listenManual(quotaProvider.select((q) => q.isPro), (_, isPro) {
+        adMob.updateProStatus(isPro);
+      }, fireImmediately: true);
       billing.init();
       adMob.init();
       notifications.init().then((_) {
@@ -156,12 +215,18 @@ class _VibeKitAppState extends ConsumerState<VibeKitApp>
   void dispose() {
     AnalyticsService.instance.configureDispatcher(null);
     WidgetsBinding.instance.removeObserver(this);
+    _shareChannel.setMethodCallHandler(null);
+    _router.dispose();
     super.dispose();
   }
 
+  bool _wasPaused = false;
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && mounted) {
+    if (state == AppLifecycleState.paused) _wasPaused = true;
+    if (state == AppLifecycleState.resumed && mounted && _wasPaused) {
+      _wasPaused = false;
       ref.read(quotaProvider.notifier).refresh();
       ref.read(streakProvider.notifier).fetchStreak();
       ref.read(billingServiceProvider).restorePurchases();
@@ -187,7 +252,12 @@ class _VibeKitAppState extends ConsumerState<VibeKitApp>
   }
 
   void _openSharedTextInStudio(String sharedText) {
-    final trimmed = sharedText.trim();
+    if (!mounted) return;
+    final trimmed = sharedText
+        .trim()
+        .characters
+        .take(AppConfig.maxInputCharacters)
+        .toString();
     if (trimmed.isEmpty) return;
     ref.read(preferencesServiceProvider).setOnboardingCompleted(true);
     _router.go('/studio?tab=reply&prompt=${Uri.encodeComponent(trimmed)}');
@@ -218,7 +288,7 @@ class _VibeKitAppState extends ConsumerState<VibeKitApp>
         );
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: overlayStyle,
-          child: LaunchSplash(child: child!),
+          child: GenerationStreakOverlay(child: child!),
         );
       },
       routerConfig: _router,

@@ -16,7 +16,12 @@ class LocalDatabase {
 
   LocalDatabase({PreferencesService? prefs}) : _prefs = prefs;
 
-  Future<void> init() async {
+  Future<void>? _opening;
+
+  // All early reads and writes wait for the same open, including on cold launch.
+  Future<void> init() => _opening ??= _open();
+
+  Future<void> _open() async {
     if (kIsWeb) {
       _loadFallbackFromPrefs();
       return;
@@ -100,22 +105,29 @@ class LocalDatabase {
     }
   }
 
-  Future<void> insertItem(HistoryItem item) async {
+  Future<void> insertItem(HistoryItem item) => insertItems([item]);
+
+  Future<void> insertItems(List<HistoryItem> items) async {
+    if (items.isEmpty) return;
+    await init();
     if (_db != null) {
-      await _db!.insert(
-        _tableName,
-        item.toMap(),
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-    } else {
+      final batch = _db!.batch();
+      for (final item in items) {
+        batch.insert(_tableName, item.toMap(),
+            conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+      await batch.commit(noResult: true);
+      return;
+    }
+    for (final item in items) {
       _fallbackMemoryStore.removeWhere((i) => i.id == item.id);
       _fallbackMemoryStore.insert(0, item);
-      if (_fallbackMemoryStore.length > _maxFallbackItems) {
-        _fallbackMemoryStore.removeRange(
-            _maxFallbackItems, _fallbackMemoryStore.length);
-      }
-      await _persistFallback();
     }
+    if (_fallbackMemoryStore.length > _maxFallbackItems) {
+      _fallbackMemoryStore.removeRange(
+          _maxFallbackItems, _fallbackMemoryStore.length);
+    }
+    await _persistFallback();
   }
 
   Future<List<HistoryItem>> getItems({
@@ -125,6 +137,7 @@ class LocalDatabase {
     int limit = 50,
     int offset = 0,
   }) async {
+    await init();
     if (_db != null) {
       final whereClauses = <String>[];
       final whereArgs = <dynamic>[];
@@ -187,6 +200,7 @@ class LocalDatabase {
   }
 
   Future<HistoryItem?> findItemByContent(String content) async {
+    await init();
     if (_db != null) {
       final results = await _db!.query(
         _tableName,
@@ -234,6 +248,7 @@ class LocalDatabase {
   }
 
   Future<void> toggleFavorite(String id, bool isFavorite) async {
+    await init();
     if (_db != null) {
       await _db!.update(
         _tableName,
@@ -252,6 +267,7 @@ class LocalDatabase {
   }
 
   Future<void> deleteItem(String id) async {
+    await init();
     if (_db != null) {
       await _db!.delete(
         _tableName,
@@ -265,6 +281,7 @@ class LocalDatabase {
   }
 
   Future<void> clearAll() async {
+    await init();
     if (_db != null) {
       await _db!.delete(_tableName);
     }
