@@ -166,7 +166,7 @@ void main() {
           ),
         );
 
-        expect(find.text('VibeKit VIP & Pro'), findsOneWidget);
+        expect(find.text('ReplyVibe Pro'), findsOneWidget);
         expect(find.text('Annual Creator Pass'), findsOneWidget);
         expect(find.text('Tier Comparison Matrix'), findsOneWidget);
         expect(find.text('Built for Daily Creators'), findsOneWidget);

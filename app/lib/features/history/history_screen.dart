@@ -104,6 +104,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: const Text('Creation deleted'),
+        duration: const Duration(seconds: 4),
         behavior: SnackBarBehavior.floating,
         action: SnackBarAction(
           label: 'Undo',
@@ -182,7 +183,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     });
 
     return AppNavigationScaffold(
-      currentIndex: 1,
+      currentIndex: 3,
       body: SafeArea(
         child: Column(
           children: [

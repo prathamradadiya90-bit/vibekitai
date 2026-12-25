@@ -166,12 +166,19 @@ class _StreakScreenState extends ConsumerState<StreakScreen> {
                             badgeLabel: '${streak.freezeCount} Freezes',
                             value: '${streak.currentStreak}',
                             totalLabel: streak.isBroken
-                                ? 'days · Generate to restart'
-                                : 'days (best ${streak.longestStreak})',
+                                ? '${streak.currentStreak == 1 ? 'day' : 'days'} · Generate to restart'
+                                : '${streak.currentStreak == 1 ? 'day' : 'days'} (best ${streak.longestStreak})',
                             progress: streak.currentStreak == 0
                                 ? 0
-                                : (streak.currentStreak / streak.longestStreak)
-                                    .clamp(0.1, 1.0),
+                                : (streak.currentStreak /
+                                        (streak.currentStreak < 7
+                                            ? 7
+                                            : streak.currentStreak < 14
+                                                ? 14
+                                                : (streak.longestStreak > 0
+                                                    ? streak.longestStreak
+                                                    : streak.currentStreak)))
+                                    .clamp(0.08, 1.0),
                             meterColor: context.isDarkMode
                                 ? const Color(0xFFD88EA9)
                                 : AppColors.blushPink,
@@ -242,6 +249,15 @@ class _StreakScreenState extends ConsumerState<StreakScreen> {
                                     await ref
                                         .read(preferencesServiceProvider)
                                         .setNotificationsEnabled(val);
+                                    final notifications =
+                                        ref.read(notificationServiceProvider);
+                                    if (val) {
+                                      await notifications.requestPermission();
+                                      await notifications
+                                          .scheduleDailyStreakReminder();
+                                    } else {
+                                      await notifications.cancelAll();
+                                    }
                                   },
                                 ),
                               ],

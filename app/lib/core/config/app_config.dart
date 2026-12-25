@@ -9,7 +9,7 @@ class AppConfig {
   static const String appName = 'ReplyVibe AI';
   static const String appTagline =
       'Create your next reply, caption and shareable card.';
-  static const String appVersion = '1.1.0+11';
+  static const String appVersion = '1.1.1+12';
 
   static bool get isDev => kDebugMode;
 
@@ -40,11 +40,11 @@ class AppConfig {
 
   // Production AdMob Ad Unit IDs (active in release builds only).
   static const String prodBannerAdUnitId =
-      'ca-app-pub-2168884661772447/4264617323';
+      'ca-app-pub-2168884661772447/4597141855';
   static const String prodRewardedAdUnitId =
-      'ca-app-pub-2168884661772447/3469897059';
+      'ca-app-pub-2168884661772447/2240084590';
   static const String prodInterstitialAdUnitId =
-      'ca-app-pub-2168884661772447/2186943813';
+      'ca-app-pub-2168884661772447/5718651834';
 
   // Active AdMob Unit IDs (test IDs in debug/test mode, live IDs in release).
   static String get bannerAdUnitId {

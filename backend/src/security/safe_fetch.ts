@@ -6,6 +6,7 @@
 
 const ALLOWED_HOSTS = new Set([
   'generativelanguage.googleapis.com',
+  'integrate.api.nvidia.com',
   'api.groq.com',
   'api.openai.com',
   'openrouter.ai',

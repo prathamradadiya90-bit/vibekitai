@@ -9,11 +9,11 @@ class AiDisclosureScreen extends StatelessWidget {
     return const PolicyReader(
       title: 'AI & Safety Disclosure',
       heading: 'AI Processing & Safety Disclosures',
-      detail: 'How AI works inside ReplyVibe AI / VibeKit AI',
+      detail: 'How AI works inside ReplyVibe AI',
       sections: [
         (
           '1. Generative AI Technology',
-          'ReplyVibe AI (VibeKit AI) utilizes Large Language Models (Google Gemini and configured reliability fallbacks) to analyze your inputs and propose creative replies, captions, bios, and vibe checks.',
+          'ReplyVibe AI utilizes Large Language Models (Google Gemini and configured reliability fallbacks) to analyze your inputs and propose creative replies, captions, bios, and vibe checks.',
         ),
         (
           '2. Accuracy & Hallucinations',

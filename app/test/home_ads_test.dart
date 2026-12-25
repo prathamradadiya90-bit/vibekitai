@@ -48,7 +48,11 @@ class _Ads extends AdMobService {
   bool get isInitialized => ready.isCompleted;
 
   @override
+  Future<AdSize> resolveBannerSize(int width) async => AdSize.banner;
+
+  @override
   BannerAd createBannerAd({
+    AdSize size = AdSize.banner,
     required Function() onAdLoaded,
     Function(LoadAdError)? onAdFailed,
   }) {

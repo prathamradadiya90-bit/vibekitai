@@ -10,13 +10,13 @@
 ## 1. App Identity & Core Metadata
 
 - **App Name (Title - Max 30 chars):**  
-  `VibeKit AI: Replies & Captions`
+  `ReplyVibe AI: Replies & Bios`
 - **Short Description (Max 80 chars):**  
-  `Create clever replies, viral reel captions, profile bios & aesthetic status cards.`
-- **Content Rating:** Teen (13+) / Everyone
-- **App Category:** Productivity / Social Networking / Tools
+  `Craft smart replies, captions, profile bios, vibe checks & quote cards.`
+- **Content Rating:** Teen (13+)
+- **App Category:** Productivity
 - **Contact Email:** `support@vibekit.ai`
-- **Privacy Policy URL:** `https://vibekit.ai/privacy`
+- **Privacy Policy URL:** `https://replyvibe-api.vercel.app/privacy`
 
 ---
 
@@ -80,7 +80,7 @@ Whether you need a witty comeback for a chat, a high-converting hook for your ne
 
 🔒 ZERO PROMPT RETENTION & PRIVACY-FIRST
 • No account, email, or phone number required to use the app.
-• Your personal chat messages, context, and prompts are NEVER permanently stored on our servers.
+• Your personal chat messages and prompts are processed ephemerally over HTTPS (responses may be cached up to 24 hours strictly for retry reliability).
 • Ephemeral AI processing with strict privacy protections.
 
 Upgrade to VibeKit Pro for a 100% ad-free experience, watermark-free card exports, and 200 monthly high-priority AI generations.
@@ -93,7 +93,7 @@ Download VibeKit AI today and upgrade your social game!
 ## 4. Localized Listings
 
 ### 4.1 Spanish (`es-419` / `es-ES`)
-- **Title (Max 30 chars):** `VibeKit AI: Respuestas y Frases`
+- **Title (Max 30 chars):** `ReplyVibe: Respuestas y Bios`
 - **Short Description (Max 80 chars):** `Crea respuestas ingeniosas, leyendas virales para Reels y tarjetas estéticas.`
 - **Key Features:**
   - *Estudio de Respuestas:* Respuestas ingeniosas en 8 tonos.
@@ -111,7 +111,7 @@ Download VibeKit AI today and upgrade your social game!
   - *कार्ड मेकर:* स्थानीय स्तर पर सुंदर कोट्स और शायरी कार्ड्स तैयार करें।
 
 ### 4.3 Portuguese (`pt-BR`)
-- **Title (Max 30 chars):** `VibeKit AI: Respostas e Legendas`
+- **Title (Max 30 chars):** `ReplyVibe: Respostas e Bios`
 - **Short Description (Max 80 chars):** `Crie respostas inteligentes, legendas virais para Reels e cartões estéticos.`
 - **Key Features:**
   - *Estúdio de Respostas:* Respostas criativas em segundos para WhatsApp e apps de chat.

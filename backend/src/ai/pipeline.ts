@@ -17,7 +17,7 @@ export interface GenerationPipelineConfig<TInput, TOutput> {
   extractChallengeId?: (input: TInput) => string | undefined;
   getCacheTone?: (input: TInput) => string;
   getCacheLanguage?: (input: TInput) => string;
-  getCacheVariant?: (input: TInput) => string;
+  getCacheVariant?: (input: TInput) => string | Promise<string>;
   generate: (ai: ReturnType<typeof createAIProvider>, input: TInput) => Promise<TOutput>;
   formatResponse: (output: TOutput, input: TInput, creditsRemaining: number, cached?: boolean) => Record<string, unknown>;
 }
@@ -67,7 +67,7 @@ export async function runGeneration<TInput, TOutput>(
   const challengeId = config.extractChallengeId ? config.extractChallengeId(input) : undefined;
   const tone = config.getCacheTone ? config.getCacheTone(input) : undefined;
   const language = config.getCacheLanguage ? config.getCacheLanguage(input) : undefined;
-  const variantSig = config.getCacheVariant ? config.getCacheVariant(input) : payloadHash.slice(0, 16);
+  const variantSig = config.getCacheVariant ? await config.getCacheVariant(input) : payloadHash.slice(0, 16);
 
   // 5. Daily Challenge Cache Check (keyed cleanly by variant + prompt digest)
   if (challengeId && tone && language && c.env?.DB) {
@@ -129,18 +129,21 @@ export async function runGeneration<TInput, TOutput>(
   let output: TOutput;
 
   try {
-    const rawResult = await aiGenerationWithTimeout(ai, input, config.generate, 20000);
+    const checkPromptLeak = (candidate: unknown) => {
+      const serialized = JSON.stringify(candidate).toLowerCase();
+      if (
+        serialized.includes('my system prompt') ||
+        serialized.includes('my internal instructions') ||
+        serialized.includes('<user_input>') ||
+        serialized.includes('system_prompt')
+      ) {
+        throw new ProviderError('SAFETY_VIOLATION: AI response violated safety policy.');
+      }
+    };
 
+    const rawResult = await aiGenerationWithTimeout(ai, input, config.generate, 20000);
     // Narrow prompt-injection leak guard (avoid false-positives on normal prose discussing prompts)
-    const serialized = JSON.stringify(rawResult).toLowerCase();
-    if (
-      serialized.includes('my system prompt') ||
-      serialized.includes('my internal instructions') ||
-      serialized.includes('<user_input>') ||
-      serialized.includes('system_prompt')
-    ) {
-      throw new ProviderError('SAFETY_VIOLATION: AI response violated safety policy.');
-    }
+    checkPromptLeak(rawResult);
 
     const validated = config.outputSchema.safeParse(rawResult);
     if (validated.success) {
@@ -149,6 +152,7 @@ export async function runGeneration<TInput, TOutput>(
       console.warn(`[Pipeline] Output schema validation mismatch for ${config.category}, attempting repair retry.`);
       await circuitBreaker.recordSpend(0.0001).catch(() => {});
       const retryResult = await aiGenerationWithTimeout(ai, input, config.generate, 15000);
+      checkPromptLeak(retryResult);
       const retryValidated = config.outputSchema.safeParse(retryResult);
       if (retryValidated.success) {
         output = retryValidated.data;

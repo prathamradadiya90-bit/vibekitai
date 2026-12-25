@@ -64,7 +64,8 @@ class AppBottomNav extends StatelessWidget {
     final router = GoRouter.maybeOf(context);
     if (router == null) return;
     final currentPath = router.routerDelegate.currentConfiguration.uri.path;
-    if (currentPath == route) return;
+    final isStackedRoute = router.canPop();
+    if (currentPath == route && !isStackedRoute) return;
     HapticFeedback.selectionClick();
     router.go(route);
   }

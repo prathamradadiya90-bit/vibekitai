@@ -192,8 +192,8 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
     final effectiveRewardId =
         rewardId ?? 'rew_${DateTime.now().millisecondsSinceEpoch}';
 
-    // Poll up to 4 times with progressive backoff to allow Google AdMob SSV webhook to arrive
-    for (int attempt = 0; attempt < 4; attempt++) {
+    // Poll up to 6 times (~15s) with progressive backoff to allow Google AdMob SSV webhook to arrive
+    for (int attempt = 0; attempt < 6; attempt++) {
       if (attempt > 0) {
         await Future.delayed(Duration(milliseconds: 1000 * attempt));
       }

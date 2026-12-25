@@ -3,8 +3,8 @@ export interface Env {
   ENVIRONMENT: string;
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
-  // Multi-Provider AI Support (Groq, OpenRouter, OpenAI, Together, DeepSeek, Mistral)
-  AI_PROVIDER?: string; // 'gemini' | 'groq' | 'openrouter' | 'openai' | 'together' | 'custom'
+  // Multi-Provider AI Support (NVIDIA NIM, Groq, OpenRouter, OpenAI, Together, DeepSeek, Mistral)
+  AI_PROVIDER?: string; // 'gemini' | 'nvidia' | 'groq' | 'openrouter' | 'openai' | 'together' | 'custom'
   AI_API_KEY?: string;
   AI_BASE_URL?: string;
   AI_MODEL?: string;
@@ -12,6 +12,7 @@ export interface Env {
   FALLBACK_AI_API_KEY?: string;
   FALLBACK_AI_BASE_URL?: string;
   FALLBACK_AI_MODEL?: string;
+  NVIDIA_API_KEY?: string;
   GROQ_API_KEY?: string;
   OPENROUTER_API_KEY?: string;
   OPENAI_API_KEY?: string;

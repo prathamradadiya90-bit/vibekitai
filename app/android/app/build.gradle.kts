@@ -34,8 +34,17 @@ android {
         versionName = flutter.versionName
 
         // MobileAdsInitProvider runs before Flutter can report an invalid ID.
-        val appId = keystoreProperties.getProperty("admobAppId")?.trim()
-            ?: "ca-app-pub-3940256099942544~3347511713"
+        val configuredAppId = keystoreProperties.getProperty("admobAppId")?.trim()
+        val isReleaseTask = gradle.startParameter.taskNames.any {
+            it.contains("Release", ignoreCase = true) || it.contains("bundle", ignoreCase = true)
+        }
+        val testAdMobAppId = "ca-app-pub-3940256099942544~3347511713"
+        if (isReleaseTask && (configuredAppId.isNullOrEmpty() || configuredAppId == testAdMobAppId)) {
+            throw GradleException(
+                "Release builds require a live non-test admobAppId in android/key.properties."
+            )
+        }
+        val appId = configuredAppId ?: testAdMobAppId
         require(Regex("ca-app-pub-[0-9]{16}~[0-9]{10}").matches(appId)) {
             "Invalid admobAppId in android/key.properties. Use the Android app ID containing ~."
         }

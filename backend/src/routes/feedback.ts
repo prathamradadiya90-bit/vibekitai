@@ -22,10 +22,20 @@ feedbackRoute.post('/feedback', async (c) => {
     );
   }
 
-  if (c.env.DB) {
-    const feedbackRepo = new FeedbackRepository(c.env.DB);
-    await feedbackRepo.create(installationId, bodyResult.data.message);
+  if (!c.env.DB) {
+    return c.json(
+      {
+        error: {
+          code: 'STORAGE_UNAVAILABLE',
+          message: 'Feedback service is temporarily unavailable. Please try again later.',
+        },
+      },
+      503
+    );
   }
+
+  const feedbackRepo = new FeedbackRepository(c.env.DB);
+  await feedbackRepo.create(installationId, bodyResult.data.message);
 
   return c.json({
     success: true,

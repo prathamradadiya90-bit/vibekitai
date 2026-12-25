@@ -100,7 +100,17 @@ export class PurchasesRepository {
     }
 
     if (clawBackStatements.length > 0) {
-      await this.db.batch(clawBackStatements);
+      try {
+        await this.db.batch(clawBackStatements);
+      } catch (err) {
+        // Roll back revoked_at marker so RTDN retry can re-attempt clawback
+        await this.db
+          .prepare('UPDATE credit_pack_purchases SET revoked_at = NULL WHERE order_id = ?')
+          .bind(pack.order_id)
+          .run()
+          .catch(() => {});
+        throw err;
+      }
     }
 
     return true;

@@ -401,19 +401,35 @@ describe('Critical Bug Fixes & Regression Test Suite', () => {
     expect(capturedSql.toUpperCase()).toContain('ORDER BY USAGE_DATE ASC');
   });
 
-  it('Bug #16: POST /v1/purchases/rtdn skips subNotice missing purchaseToken or subscriptionId', async () => {
+  it('Bug #16: POST /v1/purchases/rtdn fails closed without token in prod and skips missing fields with token', async () => {
     const { default: appEntry } = await import('../src/index');
     const encoded = btoa(JSON.stringify({ subscriptionNotification: { notificationType: 2 } }));
-    const res = await appEntry.request(
+    const body = JSON.stringify({
+      message: { data: encoded, messageId: 'msg_missing_fields_1' },
+    });
+
+    const unauthRes = await appEntry.request(
       '/v1/purchases/rtdn',
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: { data: encoded, messageId: 'msg_missing_fields_1' },
-        }),
+        body,
       },
       { ENVIRONMENT: 'production' } as any
+    );
+    expect(unauthRes.status).toBe(401);
+
+    const res = await appEntry.request(
+      '/v1/purchases/rtdn',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer test_rtdn_token_123',
+        },
+        body,
+      },
+      { ENVIRONMENT: 'production', RTDN_WEBHOOK_TOKEN: 'test_rtdn_token_123' } as any
     );
 
     expect(res.status).toBe(200);

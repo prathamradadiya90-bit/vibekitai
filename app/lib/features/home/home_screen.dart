@@ -21,6 +21,7 @@ import '../../core/widgets/adaptive_banner_widget.dart';
 import '../../core/widgets/app_bottom_nav.dart';
 import '../../core/widgets/dribbble_widgets.dart';
 import '../../core/widgets/error_view.dart';
+import '../../core/widgets/report_ai_dialog.dart';
 import '../../core/widgets/result_card.dart';
 import '../../models/generation_models.dart';
 import '../../models/history_item.dart';
@@ -609,6 +610,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     if (success) {
       HapticFeedback.lightImpact();
+      final prefs = ref.read(preferencesServiceProvider);
+      unawaited(prefs.recordLanguageUsed(_selectedLanguage));
+      unawaited(prefs.recordToneUsed(switch (tab) {
+        StudioTab.reply => _replyTone,
+        StudioTab.vibeCheck => _vibeMode,
+        StudioTab.caption => _captionVibe,
+        StudioTab.bio => _bioVibe,
+      }));
       unawaited(ref.read(streakProvider.notifier).recordAction('generate'));
       if (widget.fromChallenge && !_challengeAwarded) {
         _challengeAwarded = true;
@@ -692,7 +701,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         },
       );
       if (!shown || !await closed.future) {
-        notify('Ad is loading. Please try again in a moment.');
+        final errCode = adMob.lastRewardedErrorCode;
+        final msg = errCode == 3
+            ? 'No ad available right now. Please try again shortly.'
+            : errCode != null
+                ? 'Could not load ad right now (code $errCode). Please try again.'
+                : 'Ad is loading. Please try again in a moment.';
+        notify(msg);
       } else if (verification != null) {
         notify(await verification!
             ? '+3 credits added'
@@ -887,6 +902,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 },
                               ),
                           ]),
+                          if (!ref.watch(quotaProvider).isPro &&
+                              ref.watch(quotaProvider).canWatchRewardedAd &&
+                              (!kIsWeb || kDebugMode)) ...[
+                            const SizedBox(height: 10),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: ActionChip(
+                                avatar: Icon(
+                                    _isWatchingAd
+                                        ? Icons.hourglass_top_rounded
+                                        : Icons.play_circle_outline_rounded,
+                                    size: 16),
+                                label: const Text('Free +3 credits'),
+                                onPressed:
+                                    _isWatchingAd ? null : _watchRewardedAd,
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 12),
                           LayoutBuilder(builder: (context, constraints) {
                             final composer = _buildComposerCard(context,
@@ -1370,6 +1403,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             const SizedBox(height: 12),
             for (int i = 0; i < res.suggestions.length; i++)
               ResultCard(
+                key: ValueKey('reply_${i}_${res.suggestions[i].hashCode}'),
                 content: res.suggestions[i],
                 subtitle: 'Option 0${i + 1}',
                 category: 'reply',
@@ -1403,18 +1437,53 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 borderRadius: BorderRadius.circular(24),
                 border: Border.all(color: context.borderCol),
               ),
-              child: Text(
-                res.verdict,
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.55,
-                  color: context.textSecondary,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    res.verdict,
+                    style: TextStyle(
+                      fontSize: 14,
+                      height: 1.55,
+                      color: context.textSecondary,
+                    ),
+                  ),
+                  if (res.tags.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final tag in res.tags)
+                          Chip(
+                            label: Text(tag,
+                                style: const TextStyle(fontSize: 11.5)),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: () => showReportAiContentDialog(
+                        context,
+                        category: 'vibe_check',
+                        content: '${res.title}: ${res.verdict}',
+                      ),
+                      icon: const Icon(Icons.flag_outlined, size: 16),
+                      label: const Text('Report AI verdict',
+                          style: TextStyle(fontSize: 12)),
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 12),
             for (int i = 0; i < res.rewrites.length; i++)
               ResultCard(
+                key: ValueKey('vibe_${i}_${res.rewrites[i].hashCode}'),
                 content: res.rewrites[i],
                 subtitle: 'Rewrite 0${i + 1}',
                 category: 'vibe_check',
@@ -1434,12 +1503,60 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             const SizedBox(height: 12),
             for (int i = 0; i < res.captions.length; i++)
               ResultCard(
+                key: ValueKey('cap_${i}_${res.captions[i].hashCode}'),
                 content: res.captions[i],
                 subtitle: 'Caption 0${i + 1}',
                 category: 'caption',
                 isFavorite: _favoritedTexts.contains(res.captions[i]),
                 onFavoriteToggle: () => _toggleFavorite(res.captions[i]),
               ),
+            if (res.hooks.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text('Hooks',
+                  style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: context.textPrimary)),
+              const SizedBox(height: 8),
+              for (int i = 0; i < res.hooks.length; i++)
+                ResultCard(
+                  key: ValueKey('hook_${i}_${res.hooks[i].hashCode}'),
+                  content: res.hooks[i],
+                  subtitle: 'Hook 0${i + 1}',
+                  category: 'caption',
+                  isFavorite: _favoritedTexts.contains(res.hooks[i]),
+                  onFavoriteToggle: () => _toggleFavorite(res.hooks[i]),
+                ),
+            ],
+            if (res.callToActions.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text('Call to actions',
+                  style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: context.textPrimary)),
+              const SizedBox(height: 8),
+              for (int i = 0; i < res.callToActions.length; i++)
+                ResultCard(
+                  key: ValueKey('cta_${i}_${res.callToActions[i].hashCode}'),
+                  content: res.callToActions[i],
+                  subtitle: 'CTA 0${i + 1}',
+                  category: 'caption',
+                  isFavorite: _favoritedTexts.contains(res.callToActions[i]),
+                  onFavoriteToggle: () => _toggleFavorite(res.callToActions[i]),
+                ),
+            ],
+            if (res.hashtags.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              ResultCard(
+                key: ValueKey('tags_${res.hashtags.join(' ').hashCode}'),
+                content: res.hashtags.join(' '),
+                subtitle: 'Hashtags',
+                category: 'caption',
+                isFavorite:
+                    _favoritedTexts.contains(res.hashtags.join(' ')),
+                onFavoriteToggle: () =>
+                    _toggleFavorite(res.hashtags.join(' ')),
+              ),
+            ],
           ],
         );
 
@@ -1453,12 +1570,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             const SizedBox(height: 12),
             for (int i = 0; i < res.bios.length; i++)
               ResultCard(
+                key: ValueKey('bio_${i}_${res.bios[i].hashCode}'),
                 content: res.bios[i],
                 subtitle: 'Bio 0${i + 1}',
                 category: 'bio',
                 isFavorite: _favoritedTexts.contains(res.bios[i]),
                 onFavoriteToggle: () => _toggleFavorite(res.bios[i]),
               ),
+            if (res.usernames.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text('Username ideas',
+                  style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: context.textPrimary)),
+              const SizedBox(height: 8),
+              ResultCard(
+                key: ValueKey('handles_${res.usernames.join('  ').hashCode}'),
+                content: res.usernames.join('  '),
+                subtitle: 'Handles',
+                category: 'bio',
+                isFavorite:
+                    _favoritedTexts.contains(res.usernames.join('  ')),
+                onFavoriteToggle: () =>
+                    _toggleFavorite(res.usernames.join('  ')),
+              ),
+            ],
           ],
         );
     }

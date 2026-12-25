@@ -12,6 +12,7 @@ import {
   verifyProductPurchase,
   verifySubscriptionPurchase,
 } from '../security/google_play';
+import { timingSafeEqual } from '../security/crypto_timing';
 
 export const purchasesRoute = new Hono<AppHonoEnv>();
 
@@ -143,13 +144,22 @@ purchasesRoute.get('/subscription/status', async (c) => {
 
 // 3. Google Play Real-Time Developer Notifications (RTDN) via Cloud Pub/Sub
 purchasesRoute.post('/purchases/rtdn', async (c) => {
-  // Optional Cloud Pub/Sub push token authentication when configured
+  // Cloud Pub/Sub push token authentication (required in production; optional in dev/test)
+  const isProd = c.env.ENVIRONMENT === 'production';
   const expectedToken = c.env.RTDN_WEBHOOK_TOKEN;
+  if (isProd && !expectedToken) {
+    return c.json(
+      { error: { code: 'UNAUTHORIZED', message: 'RTDN webhook authentication is not configured.' } },
+      401
+    );
+  }
   if (expectedToken) {
-    const queryToken = c.req.query('token');
+    const queryToken = c.req.query('token') || '';
     const authHeader = c.req.header('Authorization') || '';
     const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-    if (queryToken !== expectedToken && bearerToken !== expectedToken) {
+    const queryOk = queryToken ? await timingSafeEqual(queryToken, expectedToken) : false;
+    const bearerOk = bearerToken ? await timingSafeEqual(bearerToken, expectedToken) : false;
+    if (!queryOk && !bearerOk) {
       return c.json(
         { error: { code: 'UNAUTHORIZED', message: 'Invalid RTDN webhook credentials.' } },
         401
@@ -216,20 +226,24 @@ purchasesRoute.post('/purchases/rtdn', async (c) => {
         if (isOutdated) {
           return c.json({ success: true, processed: false, reason: 'OUT_OF_ORDER_EVENT' });
         }
-
-        const recordedNew = await purchasesRepo.recordRtdnEvent({
+        const alreadySeen = await c.env.DB.prepare('SELECT event_id FROM rtdn_event_log WHERE event_id = ?')
+          .bind(messageId)
+          .first();
+        if (alreadySeen) {
+          return c.json({ success: true, processed: false, reason: 'DUPLICATE_EVENT' });
+        }
+        // Apply lifecycle change BEFORE marking event processed so transient DB errors retry cleanly
+        await quotaManager.handleSubscriptionLifecycleUpdate({ purchaseToken, status, expiresAt });
+        await purchasesRepo.recordRtdnEvent({
           eventId: messageId,
           purchaseToken,
           notificationType,
           eventTimeMillis,
           status,
         });
-        if (!recordedNew) {
-          return c.json({ success: true, processed: false, reason: 'DUPLICATE_EVENT' });
-        }
+      } else {
+        await quotaManager.handleSubscriptionLifecycleUpdate({ purchaseToken, status, expiresAt });
       }
-
-      await quotaManager.handleSubscriptionLifecycleUpdate({ purchaseToken, status, expiresAt });
     } else if (voidedNotice?.purchaseToken) {
       const purchaseToken: string = voidedNotice.purchaseToken;
       const purchasesRepo = c.env.DB ? new PurchasesRepository(c.env.DB) : null;
@@ -258,19 +272,15 @@ purchasesRoute.post('/purchases/rtdn', async (c) => {
         }
 
         if (revoke) {
-          if (purchasesRepo) {
+          if (purchasesRepo && c.env.DB) {
             const isOutdated = await purchasesRepo.isRtdnEventOutdated(purchaseToken, eventTimeMillis);
             if (isOutdated) {
               return c.json({ success: true, processed: false, reason: 'OUT_OF_ORDER_EVENT' });
             }
-            const recordedNew = await purchasesRepo.recordRtdnEvent({
-              eventId: messageId,
-              purchaseToken,
-              notificationType: -1,
-              eventTimeMillis,
-              status: 'REVOKED',
-            });
-            if (!recordedNew) {
+            const alreadySeen = await c.env.DB.prepare('SELECT event_id FROM rtdn_event_log WHERE event_id = ?')
+              .bind(messageId)
+              .first();
+            if (alreadySeen) {
               return c.json({ success: true, processed: false, reason: 'DUPLICATE_EVENT' });
             }
           }
@@ -279,6 +289,15 @@ purchasesRoute.post('/purchases/rtdn', async (c) => {
             status: 'REVOKED',
             expiresAt: new Date().toISOString(),
           });
+          if (purchasesRepo) {
+            await purchasesRepo.recordRtdnEvent({
+              eventId: messageId,
+              purchaseToken,
+              notificationType: -1,
+              eventTimeMillis,
+              status: 'REVOKED',
+            });
+          }
         }
       } else if (purchasesRepo) {
         // Also handle voided / charged-back consumable credit packs
@@ -299,17 +318,20 @@ purchasesRoute.post('/purchases/rtdn', async (c) => {
           if (isOutdated) {
             return c.json({ success: true, processed: false, reason: 'OUT_OF_ORDER_EVENT' });
           }
-          const recordedNew = await purchasesRepo.recordRtdnEvent({
+          const alreadySeen = c.env.DB
+            ? await c.env.DB.prepare('SELECT event_id FROM rtdn_event_log WHERE event_id = ?').bind(messageId).first()
+            : null;
+          if (alreadySeen) {
+            return c.json({ success: true, processed: false, reason: 'DUPLICATE_EVENT' });
+          }
+          await purchasesRepo.revokeCreditPackAndClawBack(creditPack);
+          await purchasesRepo.recordRtdnEvent({
             eventId: messageId,
             purchaseToken,
             notificationType: -2,
             eventTimeMillis,
             status: 'REVOKED',
           });
-          if (!recordedNew) {
-            return c.json({ success: true, processed: false, reason: 'DUPLICATE_EVENT' });
-          }
-          await purchasesRepo.revokeCreditPackAndClawBack(creditPack);
         }
       }
     }

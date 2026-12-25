@@ -214,7 +214,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
     return Scaffold(
       backgroundColor: scaffoldBg,
       appBar: AppBar(
-        title: const WorkspaceTitle('VibeKit VIP & Pro', Icons.stars_rounded),
+        title: const WorkspaceTitle('ReplyVibe Pro', Icons.stars_rounded),
         leading: IconButton(
           icon: Icon(
             Icons.arrow_back_ios_new,
@@ -508,7 +508,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                 child: Column(
                   children: [
                     Text(
-                      'Payment is charged to your Google Play account upon purchase confirmation. Auto-renewing plans (Monthly/Annual) renew automatically unless canceled at least 24 hours before the current period ends. Lifetime VIP and Credit Packs are one-time purchases.',
+                      'Payment is charged to your Google Play account upon purchase confirmation. Auto-renewing plans (Weekly/Monthly/Annual) renew automatically at the listed rate unless canceled at least 24 hours before the current period or free trial ends. Lifetime VIP and Credit Packs are one-time purchases.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                           fontSize: 11, color: textMutedCol, height: 1.4),

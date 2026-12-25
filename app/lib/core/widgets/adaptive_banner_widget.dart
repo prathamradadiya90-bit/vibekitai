@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,6 +22,9 @@ class _AdaptiveBannerWidgetState extends ConsumerState<AdaptiveBannerWidget> {
   BannerAd? _bannerAd;
   bool _isLoaded = false;
   bool _loadFailed = false;
+  int _retryCount = 0;
+  Timer? _retryTimer;
+  static const int _maxRetries = 3;
 
   @override
   void initState() {
@@ -42,10 +46,18 @@ class _AdaptiveBannerWidgetState extends ConsumerState<AdaptiveBannerWidget> {
       return;
     }
 
+    final width = MediaQuery.sizeOf(context).width.truncate();
+    final bannerSize = await adMob.resolveBannerSize(width);
+    if (!mounted || ref.read(quotaProvider).isPro || _bannerAd != null) return;
+
     late final BannerAd banner;
     banner = adMob.createBannerAd(
+      size: bannerSize,
       onAdLoaded: () {
         if (mounted && identical(_bannerAd, banner)) {
+          _retryTimer?.cancel();
+          _retryTimer = null;
+          _retryCount = 0;
           setState(() {
             _isLoaded = true;
             _loadFailed = false;
@@ -59,6 +71,17 @@ class _AdaptiveBannerWidgetState extends ConsumerState<AdaptiveBannerWidget> {
             _isLoaded = false;
             _loadFailed = true;
           });
+          if (_retryCount < _maxRetries && !ref.read(quotaProvider).isPro) {
+            _retryCount++;
+            final delaySec = 15 * _retryCount;
+            _retryTimer?.cancel();
+            _retryTimer = Timer(Duration(seconds: delaySec), () {
+              if (mounted && !ref.read(quotaProvider).isPro && _bannerAd == null) {
+                _loadFailed = false;
+                _loadBanner();
+              }
+            });
+          }
         }
       },
     );
@@ -78,6 +101,8 @@ class _AdaptiveBannerWidgetState extends ConsumerState<AdaptiveBannerWidget> {
 
   @override
   void dispose() {
+    _retryTimer?.cancel();
+    _retryTimer = null;
     _bannerAd?.dispose();
     _bannerAd = null;
     super.dispose();

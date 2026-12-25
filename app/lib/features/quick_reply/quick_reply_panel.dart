@@ -9,6 +9,7 @@ import '../../core/constants/writing_languages.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/services/voice_profile_service.dart';
 import '../../core/widgets/dribbble_widgets.dart';
+import '../../core/widgets/report_ai_dialog.dart';
 import '../../core/widgets/tone_chips.dart';
 import '../../models/generation_models.dart';
 
@@ -279,6 +280,15 @@ class _QuickReplyPanelState extends ConsumerState<QuickReplyPanel> {
             tooltip: 'Copy reply',
             icon: const Icon(Icons.copy_rounded, size: 20),
             onPressed: () => _useReply(reply),
+          ),
+          IconButton(
+            tooltip: 'Report AI content',
+            icon: const Icon(Icons.flag_outlined, size: 18),
+            onPressed: () => showReportAiContentDialog(
+              context,
+              category: 'quick_reply',
+              content: reply,
+            ),
           ),
         ]),
       ),

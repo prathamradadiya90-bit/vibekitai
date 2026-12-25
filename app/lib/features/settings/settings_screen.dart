@@ -148,8 +148,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     showDialog(
       context: context,
+      barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
+        builder: (context, setDialogState) => PopScope(
+          canPop: !isSubmitting,
+          child: AlertDialog(
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           title: const Text('Send Feedback'),
@@ -202,7 +205,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       try {
                         final client = ref.read(apiClientProvider);
                         await client.sendFeedback(message);
-                        navigator.pop();
+                        if (dialogContext.mounted) navigator.pop();
                         messenger.showSnackBar(
                           const SnackBar(
                             content: Text(
@@ -236,6 +239,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   : const Text('Submit'),
             ),
           ],
+          ),
         ),
       ),
     ).whenComplete(() {
@@ -651,15 +655,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   title: 'Share with Friends',
                   subtitle: 'Invite friends & earn +2 bonus credits each',
                   trailing: const Icon(Icons.chevron_right_rounded, size: 20),
-                  onTap: () {
+                  onTap: () async {
                     HapticFeedback.selectionClick();
+                    final messenger = ScaffoldMessenger.of(context);
                     final referralCode =
                         ref.read(preferencesServiceProvider).getReferralCode();
                     final link = ShareService.buildReferralLink(referralCode);
+                    final text =
+                        'I use ReplyVibe AI to craft witty replies and captions in seconds! Try it free: $link';
                     AnalyticsService.instance.logEvent('referral_shared');
-                    ShareService.shareText(
-                      'I use ReplyVibe AI to craft witty replies and captions in seconds! Try it free: $link',
-                    );
+                    if (kIsWeb) {
+                      await Clipboard.setData(ClipboardData(text: text));
+                      messenger.showSnackBar(
+                        const SnackBar(
+                            content: Text('Referral link copied to clipboard!')),
+                      );
+                      return;
+                    }
+                    try {
+                      await ShareService.shareText(text);
+                    } catch (_) {
+                      await Clipboard.setData(ClipboardData(text: text));
+                      messenger.showSnackBar(
+                        const SnackBar(
+                            content: Text('Referral link copied to clipboard!')),
+                      );
+                    }
                   },
                 ),
                 _buildDivider(borderCol),

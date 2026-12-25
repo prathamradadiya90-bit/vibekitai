@@ -35,6 +35,16 @@ class _ResultCardState extends State<ResultCard> {
   bool _copied = false;
   bool _isReported = false;
 
+  @override
+  void didUpdateWidget(covariant ResultCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.content != widget.content ||
+        oldWidget.category != widget.category) {
+      _copied = false;
+      _isReported = false;
+    }
+  }
+
   Future<void> _handleCopy() async {
     await Clipboard.setData(ClipboardData(text: widget.content));
     if (!mounted) return;

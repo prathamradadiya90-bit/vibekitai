@@ -54,6 +54,8 @@ export interface AIProvider {
 function resolveKeyForProvider(providerType: string | undefined, explicitKey: string | undefined, env: Env): string | undefined {
   if (explicitKey) return explicitKey;
   switch (providerType) {
+    case 'nvidia':
+      return env.NVIDIA_API_KEY;
     case 'groq':
       return env.GROQ_API_KEY;
     case 'openrouter':
@@ -62,8 +64,12 @@ function resolveKeyForProvider(providerType: string | undefined, explicitKey: st
       return env.OPENAI_API_KEY;
     case 'gemini':
       return env.GEMINI_API_KEY;
-    default:
+    case undefined:
+    case '':
       return env.GEMINI_API_KEY;
+    default:
+      // Never leak GEMINI_API_KEY to custom or third-party AI_BASE_URL providers
+      return undefined;
   }
 }
 
@@ -79,6 +85,15 @@ function createSingleProvider(
 
   if (normalizedType === 'gemini') {
     return new GeminiProvider({ ...env, GEMINI_API_KEY: apiKey || env.GEMINI_API_KEY, GEMINI_MODEL: model || env.GEMINI_MODEL });
+  }
+
+  if (apiKey && (normalizedType === 'nvidia' || (!normalizedType && baseUrl?.includes('integrate.api.nvidia.com')))) {
+    return new OpenAICompatibleProvider(
+      apiKey,
+      baseUrl || 'https://integrate.api.nvidia.com/v1',
+      model || 'nvidia/nemotron-3.5-super-vl-120b-a12b',
+      allowLocalhostInDev
+    );
   }
 
   if (apiKey && (normalizedType === 'groq' || (!normalizedType && baseUrl?.includes('groq')))) {
@@ -116,7 +131,9 @@ export function createAIProvider(env: Env): AIProvider {
   // Secondary / Fallback Provider: match fallback provider key cleanly without bleeding Groq keys into OpenRouter
   const fallbackType =
     env.FALLBACK_AI_PROVIDER?.toLowerCase().trim() ||
-    (primaryType !== 'groq' && env.GROQ_API_KEY
+    (primaryType !== 'nvidia' && env.NVIDIA_API_KEY
+      ? 'nvidia'
+      : primaryType !== 'groq' && env.GROQ_API_KEY
       ? 'groq'
       : primaryType !== 'openrouter' && env.OPENROUTER_API_KEY
       ? 'openrouter'
@@ -125,7 +142,9 @@ export function createAIProvider(env: Env): AIProvider {
       : undefined);
 
   let fallbackProvider: AIProvider | undefined;
-  if (fallbackType && fallbackType !== primaryType) {
+  const allowSameProviderModelFallback =
+    Boolean(fallbackType && fallbackType === primaryType && env.FALLBACK_AI_MODEL && env.FALLBACK_AI_MODEL !== primaryModel);
+  if (fallbackType && (fallbackType !== primaryType || allowSameProviderModelFallback)) {
     const fallbackKey = resolveKeyForProvider(fallbackType, env.FALLBACK_AI_API_KEY, env);
     if (fallbackKey || fallbackType === 'gemini') {
       fallbackProvider = createSingleProvider(

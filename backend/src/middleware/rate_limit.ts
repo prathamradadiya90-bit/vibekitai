@@ -39,7 +39,13 @@ export function rateLimiterMiddleware(options?: {
   };
 
   return async (c, next) => {
-    if (c.req.path === '/v1/health' || c.req.path === '/health') {
+    if (
+      c.req.path === '/v1/health' ||
+      c.req.path === '/health' ||
+      c.req.path === '/v1/ads/ssv' ||
+      c.req.path === '/v1/purchases/rtdn'
+    ) {
+      // Health checks and signed/authenticated Google SSV/RTDN webhooks share egress IPs
       return await next();
     }
 

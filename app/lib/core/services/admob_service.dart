@@ -9,6 +9,7 @@ import 'analytics_service.dart';
 /// exponential backoff preloading, and UMP consent for all Google AdMob units.
 class AdMobService {
   bool _isInitialized = false;
+  bool _needsInitRetry = false;
   Future<void>? _initialization;
 
   // Rewarded Ad State
@@ -16,6 +17,8 @@ class AdMobService {
   bool _isRewardedAdLoading = false;
   bool _isShowingRewardedAd = false;
   int _rewardedRetryCount = 0;
+  int? _lastRewardedErrorCode;
+  Completer<bool>? _rewardedLoadCompleter;
   static const int _maxRetries = 3;
 
   // Interstitial Ad State
@@ -36,6 +39,7 @@ class AdMobService {
   bool get isInitialized => _isInitialized;
   bool get isRewardedAdReady => _rewardedAd != null && !_isShowingRewardedAd;
   bool get isShowingAd => _isShowingRewardedAd;
+  int? get lastRewardedErrorCode => _lastRewardedErrorCode;
 
   void updateProStatus(bool isPro) {
     final wasPro = _isProUser;
@@ -82,12 +86,15 @@ class AdMobService {
       if (!canRequest) {
         debugPrint('AdMobService: Consent does not permit ad requests yet.');
         _isInitialized = false;
+        _needsInitRetry = true;
+        _initialization = null; // Allow retry after user updates consent
         return;
       }
 
       // 4. Initialize Mobile Ads SDK
       final status = await MobileAds.instance.initialize();
       _isInitialized = true;
+      _needsInitRetry = false;
       debugPrint('[AdMob] SDK initialized. Adapters: '
           '${status.adapterStatuses.map((name, adapter) => MapEntry(name, adapter.state.name))}');
 
@@ -99,6 +106,7 @@ class AdMobService {
     } catch (e) {
       debugPrint('AdMobService: Initialization failed ($e). Ads disabled.');
       _isInitialized = false;
+      _needsInitRetry = true;
       _initialization = null;
     }
   }
@@ -167,6 +175,15 @@ class AdMobService {
         const Duration(seconds: 30),
         onTimeout: () {},
       );
+      // Re-sync SDK state if the user granted or revoked consent in Privacy Options
+      final canRequest = await ConsentInformation.instance.canRequestAds();
+      if (canRequest && !_isInitialized) {
+        await init();
+      } else if (!canRequest && _isInitialized) {
+        _isInitialized = false;
+        _initialization = null;
+        dispose();
+      }
     } catch (e) {
       debugPrint('Privacy options form exception: $e');
     }
@@ -187,19 +204,34 @@ class AdMobService {
       return;
     }
 
+    _rewardedRetryTimer?.cancel();
+    _rewardedRetryTimer = null;
     _isRewardedAdLoading = true;
+    final loadCompleter = Completer<bool>();
+    _rewardedLoadCompleter = loadCompleter;
+
     RewardedAd.load(
       adUnitId: unitId,
       request: const AdRequest(),
       rewardedAdLoadCallback: RewardedAdLoadCallback(
         onAdLoaded: (ad) {
           if (_isProUser) {
+            _isRewardedAdLoading = false;
+            if (!loadCompleter.isCompleted) loadCompleter.complete(false);
+            if (identical(_rewardedLoadCompleter, loadCompleter)) {
+              _rewardedLoadCompleter = null;
+            }
             ad.dispose();
             return;
           }
           _rewardedAd = ad;
           _isRewardedAdLoading = false;
           _rewardedRetryCount = 0;
+          _lastRewardedErrorCode = null;
+          if (!loadCompleter.isCompleted) loadCompleter.complete(true);
+          if (identical(_rewardedLoadCompleter, loadCompleter)) {
+            _rewardedLoadCompleter = null;
+          }
           AnalyticsService.instance.logAdLoadSuccess('rewarded');
         },
         onAdFailedToLoad: (error) {
@@ -207,6 +239,11 @@ class AdMobService {
               'RewardedAd failed to load: ${error.message} (${error.code})');
           _rewardedAd = null;
           _isRewardedAdLoading = false;
+          _lastRewardedErrorCode = error.code;
+          if (!loadCompleter.isCompleted) loadCompleter.complete(false);
+          if (identical(_rewardedLoadCompleter, loadCompleter)) {
+            _rewardedLoadCompleter = null;
+          }
           AnalyticsService.instance.logAdLoadFail('rewarded', error.code);
 
           // Retry with exponential backoff (capped at _maxRetries)
@@ -257,10 +294,32 @@ class AdMobService {
     }
 
     if (_rewardedAd == null) {
-      debugPrint('[AdMob] Rewarded ad not ready. Triggering preload.');
-      onAdFailed?.call();
-      loadRewardedAd();
-      return false;
+      if (!_isInitialized &&
+          _isMobilePlatform &&
+          (_initialization != null || _needsInitRetry)) {
+        await init();
+      }
+      if (!_isInitialized || _isProUser) {
+        debugPrint('[AdMob] Rewarded ad unavailable (SDK not initialized).');
+        onAdFailed?.call();
+        return false;
+      }
+      debugPrint('[AdMob] Rewarded ad not ready. Loading and waiting briefly.');
+      if (!_isRewardedAdLoading) {
+        _rewardedRetryCount = 0;
+        loadRewardedAd();
+      }
+      final pendingLoad = _rewardedLoadCompleter;
+      if (pendingLoad != null) {
+        await pendingLoad.future.timeout(
+          const Duration(seconds: 6),
+          onTimeout: () => false,
+        );
+      }
+      if (_rewardedAd == null || _isProUser) {
+        onAdFailed?.call();
+        return false;
+      }
     }
 
     _isShowingRewardedAd = true;
@@ -356,6 +415,7 @@ class AdMobService {
       adLoadCallback: InterstitialAdLoadCallback(
         onAdLoaded: (ad) {
           if (_isProUser) {
+            _isInterstitialLoading = false;
             ad.dispose();
             return;
           }
@@ -427,6 +487,7 @@ class AdMobService {
     }
 
     if (_interstitialAd == null) {
+      _interstitialRetryCount = 0;
       loadInterstitialAd();
       return false;
     }
@@ -471,20 +532,36 @@ class AdMobService {
   // ADAPTIVE BANNER ADS
   // ==========================================
 
-  /// Creates a BannerAd instance configured with screen width for adaptive layout
+  /// Resolves an anchored adaptive banner size for [width], falling back to AdSize.banner.
+  Future<AdSize> resolveBannerSize(int width) async {
+    if (width <= 0 || !_isMobilePlatform) return AdSize.banner;
+    try {
+      final adaptive =
+          await AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(width)
+              .timeout(const Duration(milliseconds: 750));
+      return adaptive ?? AdSize.banner;
+    } catch (_) {
+      return AdSize.banner;
+    }
+  }
+
+  /// Creates a BannerAd instance configured with an anchored adaptive size when available
   BannerAd createBannerAd({
+    AdSize size = AdSize.banner,
     required Function() onAdLoaded,
     Function(LoadAdError)? onAdFailed,
   }) {
     return BannerAd(
       adUnitId: AppConfig.bannerAdUnitId,
-      size: AdSize.banner,
+      size: size,
       request: const AdRequest(),
       listener: BannerAdListener(
         onAdLoaded: (ad) {
           AnalyticsService.instance.logAdLoadSuccess('banner');
-          AnalyticsService.instance.logAdImpression('banner');
           onAdLoaded();
+        },
+        onAdImpression: (ad) {
+          AnalyticsService.instance.logAdImpression('banner');
         },
         onAdFailedToLoad: (ad, error) {
           AnalyticsService.instance.logAdLoadFail('banner', error.code);
@@ -508,5 +585,10 @@ class AdMobService {
     _isInterstitialLoading = false;
     _isShowingRewardedAd = false;
     _isShowingInterstitialAd = false;
+    final pending = _rewardedLoadCompleter;
+    _rewardedLoadCompleter = null;
+    if (pending != null && !pending.isCompleted) {
+      pending.complete(false);
+    }
   }
 }

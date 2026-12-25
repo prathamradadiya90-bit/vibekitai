@@ -153,7 +153,7 @@ export const adminAuthMiddleware = (): MiddlewareHandler<AppHonoEnv> => {
     c.header('X-Content-Type-Options', 'nosniff');
     c.header(
       'Content-Security-Policy',
-      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'"
+      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
     );
 
     const cfAssertion = c.req.header('Cf-Access-Jwt-Assertion') || c.req.header('cf-access-jwt-assertion');
@@ -219,20 +219,6 @@ export const adminAuthMiddleware = (): MiddlewareHandler<AppHonoEnv> => {
             role: 'admin',
             source: 'session_token',
           };
-        } else {
-          const colonIdx = providedToken.indexOf(':');
-          if (colonIdx > 0) {
-            const emailPart = providedToken.slice(0, colonIdx);
-            const secretPart = providedToken.slice(colonIdx + 1);
-            if (emailPart && secretPart && (await timingSafeEqual(secretPart, adminSecret))) {
-              const role = resolveRole(emailPart, c.env) || 'viewer';
-              adminUser = {
-                email: emailPart,
-                role,
-                source: 'session_token',
-              };
-            }
-          }
         }
       }
     }

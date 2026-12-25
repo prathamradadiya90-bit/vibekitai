@@ -303,6 +303,22 @@ describe('VibeKit AI Edge API - Test Suite', () => {
   });
 
   it('POST /v1/feedback records user message', async () => {
+    const saved: unknown[] = [];
+    const envWithDb = {
+      ...mockEnv,
+      DB: {
+        prepare: () => ({
+          bind: (...args: unknown[]) => ({
+            first: async () => null,
+            run: async () => {
+              saved.push(args);
+              return { meta: { changes: 1 } };
+            },
+          }),
+        }),
+      },
+    } as any;
+
     const res = await app.request(
       '/v1/feedback',
       {
@@ -315,12 +331,13 @@ describe('VibeKit AI Edge API - Test Suite', () => {
           message: 'Love the Hinglish reply tones! Please add more card templates.',
         }),
       },
-      mockEnv
+      envWithDb
     );
 
     expect(res.status).toBe(200);
     const json = (await res.json()) as any;
     expect(json.success).toBe(true);
+    expect(saved.length).toBeGreaterThan(0);
   });
 
   it('FallbackChainAIProvider switches to secondary provider when primary fails', async () => {

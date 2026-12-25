@@ -203,6 +203,13 @@ privacyPublicRoute.get('/delete-data', (c) => {
   return c.html(deleteDataHtml);
 });
 
+const appAdsTxt = 'google.com, pub-2168884661772447, DIRECT, f08c47fec0942fa0\n';
+
+privacyPublicRoute.get('/app-ads.txt', (c) => {
+  c.header('Cache-Control', 'public, max-age=3600');
+  return c.text(appAdsTxt, 200, { 'Content-Type': 'text/plain; charset=utf-8' });
+});
+
 privacyPublicRoute.get('/privacy/delete-data', (c) => {
   return c.html(deleteDataHtml);
 });

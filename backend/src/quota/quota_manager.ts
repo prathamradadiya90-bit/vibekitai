@@ -224,11 +224,12 @@ export class QuotaManager {
       }
       const cycleStart = nowIso;
       const cycleEnd = (entitlementEnd && entitlementEnd < monthEnd ? entitlementEnd : monthEnd).toISOString();
-      // Deterministic daily-bucket ID + ON CONFLICT DO NOTHING avoids minute-boundary race duplicates
+      // Deterministic daily-bucket ID handles concurrent minute-boundary inserts;
+      // if an earlier same-day cycle already expired (e.g. sandbox renewal), use a fresh ID.
       const dayBucket = nowIso.slice(0, 10);
-      const cycleId = `pcu_${installationId}_${dayBucket}`;
+      let cycleId = `pcu_${installationId}_${dayBucket}`;
 
-      await this.db
+      const insertRes = await this.db
         .prepare(
           `INSERT INTO pro_cycle_usage (id, installation_id, cycle_start, cycle_end, credits_used, updated_at)
            VALUES (?, ?, ?, ?, 0, ?)
@@ -237,17 +238,30 @@ export class QuotaManager {
         .bind(cycleId, installationId, cycleStart, cycleEnd, nowIso)
         .run();
 
-      cycle =
-        (await this.db
+      cycle = await this.db
+        .prepare(
+          `SELECT id, credits_used, cycle_start, cycle_end
+           FROM pro_cycle_usage
+           WHERE installation_id = ? AND cycle_end > ?
+           ORDER BY cycle_end ASC LIMIT 1`
+        )
+        .bind(installationId, nowIso)
+        .first<{ id: string; credits_used: number; cycle_start: string; cycle_end: string }>();
+
+      if (!cycle && (insertRes.meta?.changes ?? 0) === 0) {
+        cycleId = `pcu_${installationId}_${dayBucket}_${Date.now()}`;
+        await this.db
           .prepare(
-            `SELECT id, credits_used, cycle_start, cycle_end
-             FROM pro_cycle_usage
-             WHERE installation_id = ? AND cycle_end > ?
-             ORDER BY cycle_end ASC LIMIT 1`
+            `INSERT INTO pro_cycle_usage (id, installation_id, cycle_start, cycle_end, credits_used, updated_at)
+             VALUES (?, ?, ?, ?, 0, ?)
+             ON CONFLICT(id) DO NOTHING`
           )
-          .bind(installationId, nowIso)
-          .first<{ id: string; credits_used: number; cycle_start: string; cycle_end: string }>()) ??
-        { id: cycleId, credits_used: 0, cycle_start: cycleStart, cycle_end: cycleEnd };
+          .bind(cycleId, installationId, cycleStart, cycleEnd, nowIso)
+          .run();
+        cycle = { id: cycleId, credits_used: 0, cycle_start: cycleStart, cycle_end: cycleEnd };
+      } else if (!cycle) {
+        cycle = { id: cycleId, credits_used: 0, cycle_start: cycleStart, cycle_end: cycleEnd };
+      }
     }
 
     return cycle;
@@ -633,7 +647,7 @@ export class QuotaManager {
         )
         .bind(transactionId, installationId, rewardId || null, keyId, nowIso, adNetwork || 'admob')
         .run();
-    } catch {
+    } catch (err: unknown) {
       await this.db
         .prepare(
           `UPDATE daily_usage
@@ -645,7 +659,18 @@ export class QuotaManager {
         .bind(creditsGrant, nowIso, installationId, today)
         .run()
         .catch(() => {});
-      return { success: false, reason: 'DUPLICATE_TRANSACTION' };
+      const msg = err instanceof Error ? err.message : String(err);
+      if (/UNIQUE|CONSTRAINT|PRIMARY KEY/i.test(msg)) {
+        return { success: false, reason: 'DUPLICATE_TRANSACTION' };
+      }
+      if (nonce) {
+        await this.db
+          .prepare('UPDATE ad_nonces SET used_at = NULL WHERE nonce = ? AND installation_id = ?')
+          .bind(nonce, installationId)
+          .run()
+          .catch(() => {});
+      }
+      throw err;
     }
 
     return { success: true };
@@ -823,6 +848,16 @@ export class QuotaManager {
       this.db.prepare('DELETE FROM daily_usage WHERE installation_id = ?').bind(installationId),
       this.db.prepare('DELETE FROM generation_metadata WHERE installation_id = ?').bind(installationId),
       this.db.prepare('DELETE FROM reward_events WHERE installation_id = ?').bind(installationId),
+      this.db
+        .prepare(
+          `DELETE FROM rtdn_event_log
+           WHERE purchase_token IN (
+             SELECT purchase_token FROM subscription_entitlements WHERE installation_id = ?
+             UNION
+             SELECT purchase_token FROM credit_pack_purchases WHERE installation_id = ?
+           )`
+        )
+        .bind(installationId, installationId),
       this.db.prepare('DELETE FROM subscription_entitlements WHERE installation_id = ?').bind(installationId),
       this.db.prepare('DELETE FROM credit_pack_purchases WHERE installation_id = ?').bind(installationId),
       this.db.prepare('DELETE FROM streaks WHERE installation_id = ?').bind(installationId),
@@ -832,6 +867,7 @@ export class QuotaManager {
         .prepare('DELETE FROM referrals WHERE referrer_installation_id = ? OR referred_installation_id = ?')
         .bind(installationId, installationId),
       this.db.prepare('DELETE FROM feedback_records WHERE installation_id = ?').bind(installationId),
+      this.db.prepare('DELETE FROM analytics_events WHERE installation_id = ?').bind(installationId),
       this.db.prepare('DELETE FROM installations WHERE id = ?').bind(installationId),
     ]);
   }

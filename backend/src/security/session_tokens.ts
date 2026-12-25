@@ -53,7 +53,7 @@ async function getHmacKey(secret: string): Promise<CryptoKey> {
 export async function mintSessionToken(
   installationId: string,
   deviceHash: string,
-  secret: string = 'vibekit_default_session_secret_rotate_in_prod',
+  secret: string,
   ttlSeconds: number = 900 // 15 minutes
 ): Promise<string> {
   if (!secret) {

@@ -95,8 +95,12 @@ export async function verifyPlayIntegrityToken(
           ? rawTimestamp
           : NaN;
 
-    // Enforce token freshness window (max 10 minutes old) when timestamp is present
-    if (Number.isFinite(timestampMs) && Math.abs(Date.now() - timestampMs) > 10 * 60 * 1000) {
+    // Enforce token freshness window (max 10 minutes old); reject missing/invalid timestamp in production
+    const isProd = env.ENVIRONMENT === 'production';
+    if (
+      (isProd && !Number.isFinite(timestampMs)) ||
+      (Number.isFinite(timestampMs) && Math.abs(Date.now() - timestampMs) > 10 * 60 * 1000)
+    ) {
       return {
         isValid: false,
         appLicensingVerdict: licensing,
@@ -110,9 +114,11 @@ export async function verifyPlayIntegrityToken(
       device.includes('MEETS_BASIC_INTEGRITY') ||
       device.includes('MEETS_STRONG_INTEGRITY') ||
       device.includes('MEETS_DEVICE_INTEGRITY');
-    const pkgValid = !reqPkg || reqPkg === packageName;
+    const pkgValid = isProd ? reqPkg === packageName : !reqPkg || reqPkg === packageName;
     const appValid = !isCreditGrant ? app !== 'UNRECOGNIZED_VERSION' : app === 'PLAY_RECOGNIZED';
-    const licensingValid = !isCreditGrant || !licensing || licensing === 'LICENSED';
+    const licensingValid =
+      !isCreditGrant ||
+      (isProd ? licensing === 'LICENSED' : !licensing || licensing === 'LICENSED');
 
     const verdictValid = meetsDevice && pkgValid && appValid && licensingValid;
 
@@ -137,6 +143,12 @@ export async function verifyPlayIntegrityToken(
           };
         }
       } catch {
+        if (isProd) {
+          return {
+            isValid: false,
+            error: 'REPLAY_STORE_UNAVAILABLE',
+          };
+        }
         // Ignore if table not migrated yet in older test DB mocks
       }
     }

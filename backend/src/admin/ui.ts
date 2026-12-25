@@ -555,7 +555,7 @@ export function getAdminHtml(): string {
     }
 
     function promptToken(msg = 'Enter Admin Token or Secret:') {
-      const val = prompt(msg, adminToken);
+      const val = prompt(msg, '');
       if (val !== null) {
         adminToken = val.trim();
         localStorage.setItem('vibekit_admin_token', adminToken);

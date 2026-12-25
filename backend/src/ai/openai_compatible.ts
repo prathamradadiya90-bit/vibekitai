@@ -156,6 +156,10 @@ export class OpenAICompatibleProvider {
     return !this.baseUrl.includes('groq.com');
   }
 
+  private isNvidiaNim(): boolean {
+    return this.baseUrl.includes('integrate.api.nvidia.com');
+  }
+
   private async callChatCompletion(systemPrompt: string, userPrompt: string, task: TaskKind): Promise<any> {
     const sampling = SAMPLING[task];
     const url = `${this.baseUrl}/chat/completions`;
@@ -167,6 +171,7 @@ export class OpenAICompatibleProvider {
         { role: 'user', content: userPrompt },
       ],
       response_format: { type: 'json_object' },
+      ...(this.isNvidiaNim() ? { chat_template_kwargs: { enable_thinking: false } } : {}),
       temperature: sampling.temperature,
       top_p: sampling.topP,
       max_tokens: 1024,

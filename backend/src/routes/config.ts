@@ -47,28 +47,56 @@ configRoute.get('/config', async (c) => {
   try {
     const remoteRepo = new RemoteConfigRepository(c.env?.DB);
     const dynamicOverrides = await remoteRepo.getLatestConfig<Record<string, any>>('app_remote_config');
-    if (dynamicOverrides?.value) {
+    if (dynamicOverrides?.value && typeof dynamicOverrides.value === 'object') {
       const ov = dynamicOverrides.value;
       const flatVariant = typeof ov.paywall_variant === 'string' ? { variant: ov.paywall_variant } : {};
+      const pick = <T extends Record<string, unknown>>(src: unknown, keys: string[]): Partial<T> => {
+        if (!src || typeof src !== 'object') return {};
+        const out: Record<string, unknown> = {};
+        for (const k of keys) {
+          if (Object.prototype.hasOwnProperty.call(src, k)) {
+            out[k] = (src as Record<string, unknown>)[k];
+          }
+        }
+        return out as Partial<T>;
+      };
+
+      const safeTopLevel = pick<typeof baseConfig>(ov, [
+        'daily_free_credits',
+        'reward_credits_per_ad',
+        'max_daily_rewards',
+        'monthly_pro_credits',
+      ]);
+
       return c.json({
         ...baseConfig,
-        ...ov,
+        ...safeTopLevel,
         pricing: {
           ...baseConfig.pricing,
-          ...(ov.pricing ?? {}),
+          ...pick<typeof baseConfig.pricing>(ov.pricing, ['weekly', 'monthly', 'yearly']),
         },
         feature_flags: {
           ...baseConfig.feature_flags,
-          ...(ov.feature_flags ?? {}),
+          ...pick<typeof baseConfig.feature_flags>(ov.feature_flags, [
+            'bio_lab',
+            'streaks_and_rewards',
+            'interstitial_ads',
+            'referrals',
+            'credit_packs',
+          ]),
         },
         ad_settings: {
           ...baseConfig.ad_settings,
-          ...(ov.ad_settings ?? {}),
+          ...pick<typeof baseConfig.ad_settings>(ov.ad_settings, [
+            'interstitial_min_interval_seconds',
+            'interstitial_max_per_day',
+            'rewarded_max_per_day',
+          ]),
         },
         paywall: {
           ...baseConfig.paywall,
           ...flatVariant,
-          ...(ov.paywall ?? {}),
+          ...pick<typeof baseConfig.paywall>(ov.paywall, ['variant', 'max_full_screens_per_session']),
         },
       });
     }

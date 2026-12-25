@@ -5,8 +5,14 @@ export LC_ALL=C
 
 artifact=${1:?"Pass a release .aab or .apk"}
 sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-"$HOME/Library/Android/sdk"}}
-dexdump=${DEXDUMP:-$(find "$sdk/build-tools" -name dexdump -type f | sort | tail -1)}
-if [[ ! -x "$dexdump" ]]; then
+if [[ -n "${DEXDUMP:-}" ]]; then
+  dexdump=$DEXDUMP
+elif [[ -d "$sdk/build-tools" ]]; then
+  dexdump=$(find "$sdk/build-tools" -type f \( -name dexdump -o -name dexdump.exe \) 2>/dev/null | sort | tail -1 || true)
+else
+  dexdump=""
+fi
+if [[ -z "$dexdump" || ! -x "$dexdump" ]]; then
   echo "Set DEXDUMP to the Android SDK build-tools dexdump executable." >&2
   exit 2
 fi

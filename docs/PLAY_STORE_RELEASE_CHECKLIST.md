@@ -5,7 +5,7 @@
 ## 1. Automated Implementation Tasks Completed by Engineering
 
 - [x] **Application ID & Namespace:** `com.vibekit.vibekit_ai`
-- [x] **Target SDK 35 Compliance:** `compileSdkVersion 36`, `targetSdkVersion 35`, `minSdkVersion 24`
+- [x] **Target SDK 36 Compliance:** `compileSdk = 36`, `targetSdk = 36`, `minSdk = 24` (`version: 1.1.0+11`)
 - [x] **16 KB Page-Size Ready:** Android NDK `28.2.13676358` configured with standard AGP 8+ page-alignment.
 - [x] **Android 13+ (API 33+) Permissions:** `POST_NOTIFICATIONS` declared for opt-in daily streak reminders.
 - [x] **Edge-to-Edge Enabled:** System UI edge-to-edge transparent navigation enabled in themes.
@@ -16,7 +16,7 @@
 - [x] **Anti-Abuse Accounting:** SHA-256 hashed device & IP fingerprints in `abuse_signals` table; zero raw IP addresses or serials stored.
 - [x] **Vibe Streaks & Rewards Engine:** Daily streaks, streak freeze, XP levels, and milestone rewards.
 - [x] **Bio & Username Lab Module:** Creative Instagram/WhatsApp/LinkedIn bios and usernames with direct bridge to Card Maker.
-- [x] **Viral Share Loops & Referrals:** Deep links with referral codes (`https://play.google.com/store/apps/details?id=com.vibekit.ai&referrer=ref_<id>`), granting +2 credits to both users with atomic ledger and max 10 cap.
+- [x] **Viral Share Loops & Referrals:** Deep links with referral codes (`https://play.google.com/store/apps/details?id=com.vibekit.vibekit_ai&referrer=ref_<id>`), granting +2 credits to both users with atomic ledger and max 10 cap.
 - [x] **Smart Prompts & In-App Review:** Rating prompt displayed on 3rd successful generation.
 - [x] **Privacy-Safe Analytics:** Discrete funnel event whitelist; strictly zero user prompt or text retention.
 - [x] **Ad Frequency Limits & UMP Consent:** Rewarded video max 2/day, Interstitial min 180s gap + max 3/day (natural breaks only), UMP GDPR consent flow.
@@ -27,9 +27,10 @@
 
 | Data Category | Collected? | Shared? | Purpose | Ephemeral? |
 | :--- | :--- | :--- | :--- | :--- |
-| **User Text / Prompts** | **NO** | **NO** | Not collected. Discarded immediately after inference. | Yes (in-flight only) |
+| **User Text / Prompts** | **Yes (transient)** | Yes (AI inference provider) | Generate replies/captions/bios/vibe checks | Ephemeral (24h retry cache) |
 | **Pseudonymous Device ID** | Yes | No | Account Quota, Streaks & Anti-Abuse (`UUIDv4`) | Stored |
 | **App Activity / Analytics** | Yes | No | Funnel Analytics (e.g. `generate_success`, `paywall_view`) | Stored |
+| **Feedback & AI Reports** | Yes (user-initiated) | No | Safety moderation & support | Stored |
 | **Financial / Purchase Info** | Yes | No | Play Store Purchase Tokens (Subscription entitlement) | Stored |
 | **Advertising ID (AD_ID)** | Yes | Yes (Google AdMob) | Ad Delivery, Fraud Prevention & Rewarded Verification | Managed by Google Mobile Ads SDK |
 

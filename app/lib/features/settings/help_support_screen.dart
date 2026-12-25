@@ -89,8 +89,11 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
 
     showDialog(
       context: context,
+      barrierDismissible: false,
       builder: (dialogCtx) => StatefulBuilder(
-        builder: (ctx, setModalState) => AlertDialog(
+        builder: (ctx, setModalState) => PopScope(
+          canPop: !isSending,
+          child: AlertDialog(
           title: const Text('Contact Support'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -136,7 +139,7 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
                       try {
                         final client = ref.read(apiClientProvider);
                         await client.sendFeedback(text);
-                        navigator.pop();
+                        if (dialogCtx.mounted) navigator.pop();
                         messenger.showSnackBar(
                           const SnackBar(
                             content: Text(
@@ -166,6 +169,7 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
                   : const Text('Send Message'),
             ),
           ],
+          ),
         ),
       ),
     ).whenComplete(() => controller.dispose());
@@ -388,14 +392,16 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
               )
             else
               ...filteredFaqs.map((faq) {
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  decoration: BoxDecoration(
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Material(
                     color: faqCardBg,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: borderCol),
-                  ),
-                  child: Theme(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(color: borderCol),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Theme(
                     data: Theme.of(context)
                         .copyWith(dividerColor: Colors.transparent),
                     child: ExpansionTile(
@@ -434,6 +440,7 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
                         ),
                       ],
                     ),
+                  ),
                   ),
                 );
               }),

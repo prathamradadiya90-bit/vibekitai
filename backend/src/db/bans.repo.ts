@@ -5,9 +5,27 @@ export interface BanRecord {
   created_at: string;
 }
 
-// In-isolate TTL cache for ultra-fast ban checks without hitting D1 on every single request
+// Bounded in-isolate TTL cache for fast ban checks without unbounded memory growth
 const bannedCache = new Map<string, { banned: boolean; expiresAt: number }>();
 const CACHE_TTL_MS = 60_000; // 60 seconds
+const MAX_BANNED_CACHE_SIZE = 5_000;
+
+function setBannedCache(installationId: string, banned: boolean, now: number = Date.now()): void {
+  if (bannedCache.size >= MAX_BANNED_CACHE_SIZE) {
+    for (const [k, v] of bannedCache.entries()) {
+      if (v.expiresAt <= now) {
+        bannedCache.delete(k);
+      }
+    }
+    while (bannedCache.size >= MAX_BANNED_CACHE_SIZE) {
+      const oldestKey = bannedCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      bannedCache.delete(oldestKey);
+    }
+  }
+  bannedCache.delete(installationId);
+  bannedCache.set(installationId, { banned, expiresAt: now + CACHE_TTL_MS });
+}
 
 export class BansRepository {
   constructor(private db: D1Database) {}
@@ -25,7 +43,7 @@ export class BansRepository {
       .first<{ installation_id: string }>();
 
     const isBanned = Boolean(row?.installation_id);
-    bannedCache.set(installationId, { banned: isBanned, expiresAt: now + CACHE_TTL_MS });
+    setBannedCache(installationId, isBanned, now);
     return isBanned;
   }
 
@@ -43,7 +61,7 @@ export class BansRepository {
       .bind(installationId, reason, bannedBy, now)
       .run();
 
-    bannedCache.set(installationId, { banned: true, expiresAt: Date.now() + CACHE_TTL_MS });
+    setBannedCache(installationId, true);
   }
 
   public async unban(installationId: string): Promise<void> {
@@ -52,7 +70,7 @@ export class BansRepository {
       .bind(installationId)
       .run();
 
-    bannedCache.set(installationId, { banned: false, expiresAt: Date.now() + CACHE_TTL_MS });
+    setBannedCache(installationId, false);
   }
 
   public async listBanned(limit: number = 50, offset: number = 0): Promise<BanRecord[]> {
