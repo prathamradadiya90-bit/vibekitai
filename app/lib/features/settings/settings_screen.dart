@@ -72,6 +72,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   void _onVersionTapped() {
+    if (!AppConfig.isDev) return;
     setState(() {
       _versionTapCount++;
       if (_versionTapCount >= 7 && !_developerModeUnlocked) {
@@ -606,7 +607,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   trailing: const Icon(Icons.chevron_right_rounded, size: 20),
                   onTap: () => VoiceProfileSheet.show(context),
                 ),
-                _buildDivider(borderCol),
               ],
             ),
             const SizedBox(height: 20),
@@ -834,8 +834,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ],
             ),
 
-            // 5. Developer Options (Hidden Easter Egg, unlocked with 7 taps)
-            if (_developerModeUnlocked) ...[
+            // 5. Developer Options (Debug/Profile builds only — disabled in release)
+            if (AppConfig.isDev && _developerModeUnlocked) ...[
               const SizedBox(height: 20),
               _buildSectionLabel('Developer Options (Debug)'),
               _buildSettingsGroup(

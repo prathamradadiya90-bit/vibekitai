@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import '../config/app_config.dart';
@@ -14,20 +13,28 @@ class AdMobService {
 
   // Rewarded Ad State
   RewardedAd? _rewardedAd;
+  DateTime? _rewardedLoadedAt;
   bool _isRewardedAdLoading = false;
   bool _isShowingRewardedAd = false;
   int _rewardedRetryCount = 0;
   int? _lastRewardedErrorCode;
   Completer<bool>? _rewardedLoadCompleter;
-  static const int _maxRetries = 3;
+  static const int _maxRetries = 1;
+  static const Duration _adExpiryDuration = Duration(minutes: 55);
+  static const int _rewardedRetryDelaySeconds = 30;
+  static const int _interstitialRetryDelaySeconds = 45;
 
   // Interstitial Ad State
   InterstitialAd? _interstitialAd;
+  DateTime? _interstitialLoadedAt;
   bool _isInterstitialLoading = false;
   bool _isShowingInterstitialAd = false;
   int _interstitialRetryCount = 0;
   DateTime? _lastInterstitialShownAt;
   int _interstitialsShownToday = 0;
+  bool _interstitialsEnabled = true;
+  int _interstitialMinIntervalSeconds = 180;
+  int _interstitialMaxPerDay = 3;
   String _todayDateStr =
       DateTime.now().toUtc().toIso8601String().substring(0, 10);
   Timer? _rewardedRetryTimer;
@@ -37,9 +44,45 @@ class AdMobService {
   bool _isProUser = false;
 
   bool get isInitialized => _isInitialized;
-  bool get isRewardedAdReady => _rewardedAd != null && !_isShowingRewardedAd;
-  bool get isShowingAd => _isShowingRewardedAd;
+  bool get isRewardedAdReady =>
+      _rewardedAd != null &&
+      !_isShowingRewardedAd &&
+      !_isAdExpired(_rewardedLoadedAt);
+  bool get isShowingAd => _isShowingRewardedAd || _isShowingInterstitialAd;
+  bool get interstitialsEnabled => _interstitialsEnabled;
+  int get interstitialMinIntervalSeconds => _interstitialMinIntervalSeconds;
+  int get interstitialMaxPerDay => _interstitialMaxPerDay;
   int? get lastRewardedErrorCode => _lastRewardedErrorCode;
+
+  bool _isAdExpired(DateTime? loadedAt) {
+    if (loadedAt == null) return false;
+    return DateTime.now().difference(loadedAt) >= _adExpiryDuration;
+  }
+
+  /// Applies remote AdMob settings fetched from `/v1/config` without extra network calls.
+  void applyRemoteSettings({
+    bool? interstitialsEnabled,
+    int? interstitialMinIntervalSeconds,
+    int? interstitialMaxPerDay,
+  }) {
+    if (interstitialsEnabled != null) {
+      _interstitialsEnabled = interstitialsEnabled;
+      if (!_interstitialsEnabled) {
+        _interstitialRetryTimer?.cancel();
+        _interstitialRetryTimer = null;
+        _interstitialAd?.dispose();
+        _interstitialAd = null;
+        _interstitialLoadedAt = null;
+      }
+    }
+    if (interstitialMinIntervalSeconds != null &&
+        interstitialMinIntervalSeconds >= 60) {
+      _interstitialMinIntervalSeconds = interstitialMinIntervalSeconds;
+    }
+    if (interstitialMaxPerDay != null && interstitialMaxPerDay >= 0) {
+      _interstitialMaxPerDay = interstitialMaxPerDay.clamp(0, 5);
+    }
+  }
 
   void updateProStatus(bool isPro) {
     final wasPro = _isProUser;
@@ -48,9 +91,9 @@ class AdMobService {
       // Free memory on Pro upgrade
       dispose();
     } else if (wasPro && _isInitialized) {
-      // Preload ads again if a user's Pro pass expired or refunded
+      // Preload rewarded ad again if a user's Pro pass expired or refunded.
+      // Interstitials stay lazy-loaded on screens that actually show them.
       loadRewardedAd();
-      loadInterstitialAd();
     }
   }
 
@@ -98,10 +141,11 @@ class AdMobService {
       debugPrint('[AdMob] SDK initialized. Adapters: '
           '${status.adapterStatuses.map((name, adapter) => MapEntry(name, adapter.state.name))}');
 
-      // 5. Preload initial ads only if free user
+      // 5. Preload rewarded ad only if free user.
+      // Interstitials are lazy-loaded only on screens with natural breaks
+      // (Card Studio / Aura Quiz) to avoid wasted cold-start ad requests.
       if (!_isProUser) {
         loadRewardedAd();
-        loadInterstitialAd();
       }
     } catch (e) {
       debugPrint('AdMobService: Initialization failed ($e). Ads disabled.');
@@ -227,6 +271,7 @@ class AdMobService {
               return;
             }
             _rewardedAd = ad;
+            _rewardedLoadedAt = DateTime.now();
             _isRewardedAdLoading = false;
             _rewardedRetryCount = 0;
             _lastRewardedErrorCode = null;
@@ -240,6 +285,7 @@ class AdMobService {
             debugPrint(
                 'RewardedAd failed to load: ${error.message} (${error.code})');
             _rewardedAd = null;
+            _rewardedLoadedAt = null;
             _isRewardedAdLoading = false;
             _lastRewardedErrorCode = error.code;
             if (!loadCompleter.isCompleted) loadCompleter.complete(false);
@@ -248,11 +294,11 @@ class AdMobService {
             }
             AnalyticsService.instance.logAdLoadFail('rewarded', error.code);
 
-            // Retry with exponential backoff (capped at _maxRetries)
+            // At most 1 delayed retry to avoid no-fill request storms
             if (_rewardedRetryCount < _maxRetries) {
               _rewardedRetryCount++;
-              final delaySec = math.pow(2, _rewardedRetryCount).toInt();
-              _rewardedRetryTimer = Timer(Duration(seconds: delaySec), () {
+              _rewardedRetryTimer =
+                  Timer(const Duration(seconds: _rewardedRetryDelaySeconds), () {
                 if (!_isProUser) loadRewardedAd();
               });
             }
@@ -296,11 +342,18 @@ class AdMobService {
       return true;
     }
 
-    // Double-tap mutex lock
-    if (_isShowingRewardedAd) {
+    // Mutual exclusion / double-tap mutex lock
+    if (_isShowingRewardedAd || _isShowingInterstitialAd) {
       debugPrint(
-          '[AdMob] Rewarded ad already showing. Suppressing double invocation.');
+          '[AdMob] Another full-screen ad is already showing. Suppressing invocation.');
       return false;
+    }
+
+    // Discard expired cached rewarded ad (>55 min) per AdMob best practices
+    if (_rewardedAd != null && _isAdExpired(_rewardedLoadedAt)) {
+      _rewardedAd?.dispose();
+      _rewardedAd = null;
+      _rewardedLoadedAt = null;
     }
 
     if (_rewardedAd == null) {
@@ -363,6 +416,7 @@ class AdMobService {
       onAdDismissedFullScreenContent: (ad) {
         ad.dispose();
         _rewardedAd = null;
+        _rewardedLoadedAt = null;
         _isShowingRewardedAd = false;
 
         if (!userEarnedReward) {
@@ -377,6 +431,7 @@ class AdMobService {
         debugPrint('[AdMob] Failed to show rewarded ad: $error');
         ad.dispose();
         _rewardedAd = null;
+        _rewardedLoadedAt = null;
         _isShowingRewardedAd = false;
         loadRewardedAd();
         onAdFailed?.call();
@@ -396,6 +451,7 @@ class AdMobService {
       debugPrint('[AdMob] Rewarded show exception: $e');
       _rewardedAd?.dispose();
       _rewardedAd = null;
+      _rewardedLoadedAt = null;
       _isShowingRewardedAd = false;
       loadRewardedAd();
       onAdFailed?.call();
@@ -407,10 +463,44 @@ class AdMobService {
   // INTERSTITIAL ADS
   // ==========================================
 
-  /// Preloads an interstitial ad with exponential backoff on failure
+  /// Lazily preloads an interstitial when entering a screen with a natural break
+  /// (and only when frequency caps allow showing one).
+  void ensureInterstitialPreloaded() {
+    if (kIsWeb ||
+        !_isInitialized ||
+        _isProUser ||
+        !_interstitialsEnabled ||
+        _isInterstitialCapReached()) {
+      return;
+    }
+    if (_interstitialAd != null && _isAdExpired(_interstitialLoadedAt)) {
+      _interstitialAd?.dispose();
+      _interstitialAd = null;
+      _interstitialLoadedAt = null;
+    }
+    loadInterstitialAd();
+  }
+
+  bool _isInterstitialCapReached() {
+    final today = DateTime.now().toUtc().toIso8601String().substring(0, 10);
+    if (today != _todayDateStr) {
+      _todayDateStr = today;
+      _interstitialsShownToday = 0;
+    }
+    if (_interstitialsShownToday >= _interstitialMaxPerDay) return true;
+    if (_lastInterstitialShownAt != null) {
+      final elapsedSeconds =
+          DateTime.now().difference(_lastInterstitialShownAt!).inSeconds;
+      if (elapsedSeconds < _interstitialMinIntervalSeconds) return true;
+    }
+    return false;
+  }
+
+  /// Preloads an interstitial ad with capped delayed retry on failure
   void loadInterstitialAd() {
     final unitId = AppConfig.interstitialAdUnitId;
     if (!_isInitialized ||
+        !_interstitialsEnabled ||
         _isInterstitialLoading ||
         _interstitialAd != null ||
         _isProUser ||
@@ -418,6 +508,8 @@ class AdMobService {
       return;
     }
 
+    _interstitialRetryTimer?.cancel();
+    _interstitialRetryTimer = null;
     _isInterstitialLoading = true;
     try {
       InterstitialAd.load(
@@ -425,12 +517,13 @@ class AdMobService {
         request: const AdRequest(),
         adLoadCallback: InterstitialAdLoadCallback(
           onAdLoaded: (ad) {
-            if (_isProUser) {
+            if (_isProUser || !_interstitialsEnabled) {
               _isInterstitialLoading = false;
               ad.dispose();
               return;
             }
             _interstitialAd = ad;
+            _interstitialLoadedAt = DateTime.now();
             _isInterstitialLoading = false;
             _interstitialRetryCount = 0;
             AnalyticsService.instance.logAdLoadSuccess('interstitial');
@@ -439,15 +532,20 @@ class AdMobService {
             debugPrint(
                 'InterstitialAd failed to load: ${error.message} (${error.code})');
             _interstitialAd = null;
+            _interstitialLoadedAt = null;
             _isInterstitialLoading = false;
             AnalyticsService.instance.logAdLoadFail('interstitial', error.code);
 
             if (_interstitialRetryCount < _maxRetries) {
               _interstitialRetryCount++;
-              final delaySec = math.pow(2, _interstitialRetryCount).toInt();
-              _interstitialRetryTimer = Timer(Duration(seconds: delaySec), () {
-                if (!_isProUser) loadInterstitialAd();
-              });
+              _interstitialRetryTimer = Timer(
+                const Duration(seconds: _interstitialRetryDelaySeconds),
+                () {
+                  if (!_isProUser && _interstitialsEnabled) {
+                    loadInterstitialAd();
+                  }
+                },
+              );
             }
           },
         ),
@@ -464,8 +562,9 @@ class AdMobService {
 
   /// Evaluates frequency capping rules and policy constraints:
   /// - Pro users: never shown
-  /// - Max 3 interstitials per UTC day
-  /// - Minimum 180s (3 minute) interval between shows
+  /// - Remote kill-switch respected
+  /// - Max 3 interstitials per UTC day (configurable)
+  /// - Minimum 180s (3 minute) interval between shows (configurable)
   /// - Must be at natural breaks (caller's responsibility)
   Future<bool> showInterstitialIfEligible({
     VoidCallback? onDismissed,
@@ -473,37 +572,25 @@ class AdMobService {
     if (kIsWeb ||
         !_isInitialized ||
         _isProUser ||
+        !_interstitialsEnabled ||
         _isShowingInterstitialAd ||
+        _isShowingRewardedAd ||
         AppConfig.interstitialAdUnitId.isEmpty) {
       return false;
     }
 
-    // Reset daily count if UTC day changed
-    final today = DateTime.now().toUtc().toIso8601String().substring(0, 10);
-    if (today != _todayDateStr) {
-      _todayDateStr = today;
-      _interstitialsShownToday = 0;
-    }
-
-    if (_interstitialsShownToday >= 3) {
-      debugPrint(
-          '[AdMob] Interstitial suppressed: Daily frequency cap reached (3/3).');
+    if (_isInterstitialCapReached()) {
+      debugPrint('[AdMob] Interstitial suppressed: frequency cap or cooldown active.');
       return false;
     }
 
-    if (_lastInterstitialShownAt != null) {
-      final elapsedSeconds =
-          DateTime.now().difference(_lastInterstitialShownAt!).inSeconds;
-      if (elapsedSeconds < 180) {
-        debugPrint(
-            '[AdMob] Interstitial suppressed: Cooldown active ($elapsedSeconds / 180s).');
-        return false;
-      }
+    if (_interstitialAd != null && _isAdExpired(_interstitialLoadedAt)) {
+      _interstitialAd?.dispose();
+      _interstitialAd = null;
+      _interstitialLoadedAt = null;
     }
 
     if (_interstitialAd == null) {
-      _interstitialRetryCount = 0;
-      loadInterstitialAd();
       return false;
     }
 
@@ -514,17 +601,17 @@ class AdMobService {
       onAdDismissedFullScreenContent: (ad) {
         ad.dispose();
         _interstitialAd = null;
+        _interstitialLoadedAt = null;
         _isShowingInterstitialAd = false;
         _lastInterstitialShownAt = DateTime.now();
         _interstitialsShownToday++;
-        loadInterstitialAd();
         onDismissed?.call();
       },
       onAdFailedToShowFullScreenContent: (ad, error) {
         ad.dispose();
         _interstitialAd = null;
+        _interstitialLoadedAt = null;
         _isShowingInterstitialAd = false;
-        loadInterstitialAd();
         onDismissed?.call();
       },
     );
@@ -537,8 +624,8 @@ class AdMobService {
       debugPrint('[AdMob] Interstitial show exception: $e');
       _interstitialAd?.dispose();
       _interstitialAd = null;
+      _interstitialLoadedAt = null;
       _isShowingInterstitialAd = false;
-      loadInterstitialAd();
       return false;
     }
   }
@@ -594,8 +681,10 @@ class AdMobService {
     _interstitialRetryTimer = null;
     _rewardedAd?.dispose();
     _rewardedAd = null;
+    _rewardedLoadedAt = null;
     _interstitialAd?.dispose();
     _interstitialAd = null;
+    _interstitialLoadedAt = null;
     _isRewardedAdLoading = false;
     _isInterstitialLoading = false;
     _isShowingRewardedAd = false;

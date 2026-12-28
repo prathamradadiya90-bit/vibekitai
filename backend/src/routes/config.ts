@@ -13,7 +13,7 @@ configRoute.get('/config', async (c) => {
   const baseConfig = {
     app_name: 'VibeKit AI',
     display_name: 'ReplyVibe AI',
-    version: '1.1.1',
+    version: '1.1.2',
     model: cfg.geminiModel,
     maintenance_mode: false,
     daily_free_credits: cfg.maxDailyFreeCredits,

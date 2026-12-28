@@ -139,6 +139,11 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
       _textController.text = 'Late night coffee & big dreams.';
       _authorController.text = 'replyvibe';
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref.read(adMobServiceProvider).ensureInterstitialPreloaded();
+      }
+    });
   }
 
   @override

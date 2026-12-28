@@ -1091,7 +1091,7 @@ describe('Security & Consistency Audit Regression Tests (CRIT & HIGH fixes)', ()
     expect(json.error?.code).toBe('MALFORMED_JSON');
   });
 
-  it('GET /v1/config returns version 1.1.1, maintenance_mode, and lifetime pricing', async () => {
+  it('GET /v1/config returns version 1.1.2, maintenance_mode, and lifetime pricing', async () => {
     const res = await app.request(
       '/v1/config',
       { method: 'GET', headers: { 'X-App-Instance-Id': 'cfg_user_1' } },
@@ -1099,7 +1099,7 @@ describe('Security & Consistency Audit Regression Tests (CRIT & HIGH fixes)', ()
     );
     expect(res.status).toBe(200);
     const json = (await res.json()) as any;
-    expect(json.version).toBe('1.1.1');
+    expect(json.version).toBe('1.1.2');
     expect(json.maintenance_mode).toBe(false);
     expect(json.pricing?.lifetime?.id).toBe('vibekit_pro_lifetime');
   });

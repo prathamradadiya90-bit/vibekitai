@@ -27,7 +27,7 @@ const privacyHtml = `<!DOCTYPE html>
   <div class="container">
     <div class="badge">Official Google Play Disclosure</div>
     <h1>VibeKit AI — Privacy Policy</h1>
-    <p>Last updated: October 2026</p>
+    <p>Last updated: December 2026</p>
     
     <h2>1. Overview & Privacy-First Architecture</h2>
     <p>ReplyVibe AI (also known as VibeKit AI) is engineered with a privacy-first architecture. We do not require account registration, passwords, email addresses, or phone numbers to use the application.</p>
@@ -35,7 +35,7 @@ const privacyHtml = `<!DOCTYPE html>
     <h2>2. Data Collection and Usage</h2>
     <ul>
       <li><strong>Device / Pseudonymous Installation ID:</strong> An anonymous UUID generated on your device is used strictly to manage daily AI credit allowances, streaks, referrals, subscriptions, and abuse prevention.</li>
-      <li><strong>Transient AI Processing &amp; Retry Cache:</strong> Text inputs entered in Studio features are transmitted via HTTPS to our backend and AI inference providers (Google Gemini and configured fallback models). We do not store persistent chat transcripts; short-lived idempotency retry responses automatically expire and are purged within 24 hours.</li>
+      <li><strong>Transient AI Processing &amp; Retry Cache:</strong> Text inputs entered in Studio features are transmitted via HTTPS to our backend and configured AI inference providers (such as NVIDIA-hosted models and Google Gemini fallback models). We do not store persistent chat transcripts; short-lived idempotency retry responses automatically expire and are purged within 24 hours.</li>
       <li><strong>Operational Telemetry &amp; Safety Reports:</strong> Non-text generation metadata (category, tone, latency, status) and voluntary user-submitted feedback or flagged AI content reports are stored to maintain reliability and safety moderation.</li>
       <li><strong>Card &amp; Meme Studio:</strong> 100% offline. Visual cards and memes are rendered locally on your device canvas via Flutter. Image exports never touch our servers.</li>
       <li><strong>Purchases:</strong> Handled authoritatively through Google Play In-App Billing. We never receive, process, or store credit card numbers or financial credentials.</li>
@@ -51,7 +51,7 @@ const privacyHtml = `<!DOCTYPE html>
     <p>For any privacy inquiries, reach our team at <strong>privacy@vibekit.ai</strong>.</p>
 
     <div class="footer">
-      &copy; 2026 VibeKit AI. Built with Flutter, Cloudflare Workers & Google Gemini.
+      &copy; 2026 ReplyVibe AI (VibeKit AI). Hosted on Vercel Edge &amp; Neon Postgres.
     </div>
   </div>
 </body>
@@ -100,7 +100,7 @@ const deleteDataHtml = `<!DOCTYPE html>
         <li>Open the <strong>VibeKit AI</strong> app on your Android device.</li>
         <li>Tap the <strong>Settings</strong> icon (gear icon) in the top bar.</li>
         <li>Scroll down to the <em>Data & Privacy</em> section and tap <strong>"Delete All My Data"</strong>.</li>
-        <li>Confirm the prompt. This immediately purges all local SQLite history, favorites, cached preferences on your device, and sends an automated request to permanently erase all associated cloud installation records from our Cloudflare D1 database.</li>
+        <li>Confirm the prompt. This immediately purges all local SQLite history, favorites, cached preferences on your device, and sends an automated request to permanently erase all associated cloud installation records from our Neon Postgres database.</li>
       </ol>
     </div>
 

@@ -56,6 +56,30 @@ void main() {
       expect(shownWhenNotReady, isFalse);
     });
 
+    test('Remote settings safely gate interstitials and clamp caps', () async {
+      adMobService.applyRemoteSettings(
+        interstitialsEnabled: false,
+        interstitialMinIntervalSeconds: 20, // ignored (< 60)
+        interstitialMaxPerDay: 99, // clamped to 5
+      );
+      expect(adMobService.interstitialsEnabled, isFalse);
+      expect(adMobService.interstitialMinIntervalSeconds, equals(180));
+      expect(adMobService.interstitialMaxPerDay, equals(5));
+      expect(adMobService.isShowingAd, isFalse);
+      expect(await adMobService.showInterstitialIfEligible(), isFalse);
+      // Calling lazy preload when disabled must stay a safe no-op
+      expect(() => adMobService.ensureInterstitialPreloaded(), returnsNormally);
+
+      adMobService.applyRemoteSettings(
+        interstitialsEnabled: true,
+        interstitialMinIntervalSeconds: 240,
+        interstitialMaxPerDay: 2,
+      );
+      expect(adMobService.interstitialsEnabled, isTrue);
+      expect(adMobService.interstitialMinIntervalSeconds, equals(240));
+      expect(adMobService.interstitialMaxPerDay, equals(2));
+    });
+
     test('Double-tap protection suppresses concurrent ad displays', () async {
       // Simulate uninitialized / not ready ad
       final firstCall = await adMobService.showRewardedAd(

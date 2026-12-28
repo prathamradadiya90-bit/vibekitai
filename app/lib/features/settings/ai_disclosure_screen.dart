@@ -13,7 +13,7 @@ class AiDisclosureScreen extends StatelessWidget {
       sections: [
         (
           '1. Generative AI Technology',
-          'ReplyVibe AI utilizes Large Language Models (Google Gemini and configured reliability fallbacks) to analyze your inputs and propose creative replies, captions, bios, and vibe checks.',
+          'ReplyVibe AI utilizes Large Language Models (configured AI inference providers including NVIDIA-hosted models and Google Gemini reliability fallbacks) to analyze your inputs and propose creative replies, captions, bios, and vibe checks.',
         ),
         (
           '2. Accuracy & Hallucinations',

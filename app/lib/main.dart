@@ -186,6 +186,17 @@ class _VibeKitAppState extends ConsumerState<VibeKitApp>
         if (!mounted) return;
         ref.read(quotaProvider.notifier).refresh();
       };
+      billing.onAdSettingsLoaded = ({
+        bool? interstitialsEnabled,
+        int? interstitialMinIntervalSeconds,
+        int? interstitialMaxPerDay,
+      }) {
+        adMob.applyRemoteSettings(
+          interstitialsEnabled: interstitialsEnabled,
+          interstitialMinIntervalSeconds: interstitialMinIntervalSeconds,
+          interstitialMaxPerDay: interstitialMaxPerDay,
+        );
+      };
       billing.onBillingMessage = (message) {
         _scaffoldMessengerKey.currentState?.showSnackBar(
           SnackBar(

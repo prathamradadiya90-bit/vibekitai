@@ -261,7 +261,7 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
               decoration: BoxDecoration(
                 color: cardBg,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.primary.withOpacity(0.3)),
+                border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
               ),
               child: Column(
                 children: [
@@ -270,7 +270,7 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: AppColors.primary.withOpacity(0.2),
+                          color: AppColors.primary.withValues(alpha: 0.2),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(
@@ -434,7 +434,7 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
                             style: TextStyle(
                               fontSize: 13,
                               color: isDark
-                                  ? Colors.white.withOpacity(0.8)
+                                  ? Colors.white.withValues(alpha: 0.8)
                                   : AppColors.textPrimaryLight,
                               height: 1.45,
                             ),

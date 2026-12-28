@@ -703,7 +703,7 @@ export function getAdminHtml(): string {
           <td>\${escapeHtml(new Date(i.created_at).toLocaleDateString())}</td>
           <td>\${escapeHtml(new Date(i.last_active_at).toLocaleDateString())}</td>
           <td>\${i.is_pro ? '<span class="badge-status status-active">PRO</span>' : '<span class="badge-status">Free</span>'}</td>
-          <td>\${Number(i.today_free_credits_used || 0)} / 3</td>
+          <td>\${Number(i.today_free_credits_used || 0)} / \${Number(window._dailyFreeCredits || 3)}</td>
           <td>\${Number(i.today_ads_watched || 0)}</td>
           <td>\${Number(i.streak || 0)}d</td>
           <td>\${i.ban_reason ? '<span class="badge-status status-banned">Banned</span>' : '<span class="badge-status status-active">Active</span>'}</td>
@@ -739,7 +739,10 @@ export function getAdminHtml(): string {
       const data = await apiFetch('/v1/admin/config');
       if (!data) return;
       if (data.current) {
-        if (data.current.daily_free_credits != null) document.getElementById('cfgFreeCredits').value = data.current.daily_free_credits;
+        if (data.current.daily_free_credits != null) {
+          window._dailyFreeCredits = Number(data.current.daily_free_credits) || 3;
+          document.getElementById('cfgFreeCredits').value = data.current.daily_free_credits;
+        }
         if (data.current.reward_credits_per_ad != null) document.getElementById('cfgRewardCredits').value = data.current.reward_credits_per_ad;
         if (data.current.max_daily_rewards != null) document.getElementById('cfgMaxAds').value = data.current.max_daily_rewards;
         if (data.current.paywall_variant) document.getElementById('cfgPaywallVariant').value = data.current.paywall_variant;

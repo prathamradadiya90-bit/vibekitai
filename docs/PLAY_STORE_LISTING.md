@@ -18,8 +18,10 @@
 - **App Category:** Productivity *(or test **Lifestyle / Social** in Play Console for lower competition)*
 - **Suggested Tags (pick 5 in Play Console):** `AI Assistant`, `Dating`, `Social`, `Writing`, `Photo & Video`
 - **Contact Email:** `support@vibekit.ai`
-- **Website (for `app-ads.txt`):** `https://vibekit-ai-privacy.vercel.app`
-- **Privacy Policy URL:** `https://vibekit-ai-privacy.vercel.app/privacy`
+- **Website (for `app-ads.txt`):** `https://replyvibe-api.vercel.app`
+- **Privacy Policy URL:** `https://replyvibe-api.vercel.app/privacy-policy`
+- **Terms of Service URL:** `https://replyvibe-api.vercel.app/terms`
+- **Account / Data Deletion URL:** `https://replyvibe-api.vercel.app/delete-data`
 
 ---
 

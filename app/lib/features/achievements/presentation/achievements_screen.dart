@@ -56,13 +56,13 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
     final textCol = isDark ? Colors.white : AppColors.textPrimaryLight;
     final subtitleCol = isDark ? Colors.white70 : AppColors.textSecondaryLight;
     final descCol =
-        isDark ? Colors.white.withOpacity(0.65) : AppColors.textSecondaryLight;
+        isDark ? Colors.white.withValues(alpha: 0.65) : AppColors.textSecondaryLight;
     final cardBgUnlocked =
         isDark ? AppColors.surfaceElevatedDark : AppColors.surfaceCardLight;
     final cardBgLocked =
         isDark ? AppColors.surfaceDark : AppColors.surfaceCardLight;
     final borderLocked =
-        isDark ? Colors.white.withOpacity(0.06) : AppColors.borderLight;
+        isDark ? Colors.white.withValues(alpha: 0.06) : AppColors.borderLight;
 
     return Scaffold(
       backgroundColor: scaffoldBg,
@@ -159,7 +159,7 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       fontSize: 12,
-                                      color: Colors.white.withOpacity(0.75),
+                                      color: Colors.white.withValues(alpha: 0.75),
                                     ),
                                   ),
                                 ],
@@ -173,7 +173,7 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.12),
+                          color: Colors.white.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: Text(
@@ -192,7 +192,7 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
                   AnimatedProgressBar(
                     value: progressToNextLevel,
                     minHeight: 10,
-                    backgroundColor: Colors.white.withOpacity(0.14),
+                    backgroundColor: Colors.white.withValues(alpha: 0.14),
                     color: AppColors.accentWarm,
                   ),
                   const SizedBox(height: 6),
@@ -204,7 +204,7 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
                         style: TextStyle(
                           fontSize: 11,
                           fontFeatures: AppTypography.tabularFigures,
-                          color: Colors.white.withOpacity(0.65),
+                          color: Colors.white.withValues(alpha: 0.65),
                         ),
                       ),
                       Text(
@@ -254,14 +254,14 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
                       color: ach.isUnlocked
-                          ? AppColors.primary.withOpacity(0.5)
+                          ? AppColors.primary.withValues(alpha: 0.5)
                           : borderLocked,
                       width: ach.isUnlocked ? 1.5 : 1.0,
                     ),
                     boxShadow: (ach.isUnlocked && !kIsWeb)
                         ? [
                             BoxShadow(
-                              color: AppColors.primary.withOpacity(0.12),
+                              color: AppColors.primary.withValues(alpha: 0.12),
                               blurRadius: 12,
                               offset: const Offset(0, 4),
                             ),
@@ -357,7 +357,7 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
                                             horizontal: 6, vertical: 2),
                                         decoration: BoxDecoration(
                                           color: AppColors.primary
-                                              .withOpacity(0.15),
+                                              .withValues(alpha: 0.15),
                                           borderRadius:
                                               BorderRadius.circular(6),
                                         ),
@@ -419,7 +419,7 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
                                 value: ach.progress,
                                 minHeight: 5,
                                 backgroundColor: isDark
-                                    ? Colors.white.withOpacity(0.08)
+                                    ? Colors.white.withValues(alpha: 0.08)
                                     : AppColors.borderLight,
                                 color: isDark
                                     ? AppColors.accentWarm
@@ -485,7 +485,7 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
     final unselectedBg =
         isDark ? AppColors.surfaceDark : AppColors.surfaceCardLight;
     final unselectedBorder =
-        isDark ? Colors.white.withOpacity(0.08) : AppColors.borderLight;
+        isDark ? Colors.white.withValues(alpha: 0.08) : AppColors.borderLight;
     final unselectedText =
         isDark ? Colors.white70 : AppColors.textSecondaryLight;
     return Expanded(

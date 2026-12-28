@@ -27,6 +27,11 @@ class BillingService extends ChangeNotifier {
   Function(bool isPro)? onProStatusChanged;
   Function(SubscriptionState state)? onSubscriptionStateChanged;
   Function(String message)? onBillingMessage;
+  Function({
+    bool? interstitialsEnabled,
+    int? interstitialMinIntervalSeconds,
+    int? interstitialMaxPerDay,
+  })? onAdSettingsLoaded;
   VoidCallback? onCreditsGranted;
 
   void updateApiClient(ApiClient client) {
@@ -88,6 +93,22 @@ class BillingService extends ChangeNotifier {
       final config = await _apiClient.getConfig();
       final flags = config['feature_flags'];
       _creditPacksEnabled = flags is Map && flags['credit_packs'] == true;
+      final adSettings = config['ad_settings'];
+      final interstitialsEnabled =
+          flags is Map && flags['interstitial_ads'] is bool
+              ? flags['interstitial_ads'] as bool
+              : null;
+      final minInterval = adSettings is Map
+          ? (adSettings['interstitial_min_interval_seconds'] as num?)?.toInt()
+          : null;
+      final maxPerDay = adSettings is Map
+          ? (adSettings['interstitial_max_per_day'] as num?)?.toInt()
+          : null;
+      onAdSettingsLoaded?.call(
+        interstitialsEnabled: interstitialsEnabled,
+        interstitialMinIntervalSeconds: minInterval,
+        interstitialMaxPerDay: maxPerDay,
+      );
       notifyListeners();
     } catch (e) {
       debugPrint('BillingService: loadFeatureFlags error: $e');

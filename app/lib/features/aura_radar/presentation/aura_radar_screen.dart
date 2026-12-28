@@ -33,6 +33,16 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
   };
   bool _quizCompleted = false;
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref.read(adMobServiceProvider).ensureInterstitialPreloaded();
+      }
+    });
+  }
+
   final List<Map<String, dynamic>> _questions = [
     {
       'question': 'Someone texts a dry ‘k’ after you wrote 3 paragraphs. You…',
@@ -493,7 +503,7 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
               color: isDark
-                  ? AppColors.primary.withOpacity(0.5)
+                  ? AppColors.primary.withValues(alpha: 0.5)
                   : AppColors.primaryLight,
               width: 1.5,
             ),
@@ -504,7 +514,7 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withOpacity(0.15),
+                  color: AppColors.primary.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
@@ -699,9 +709,21 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
         ],
         TactileScale(
           child: ElevatedButton.icon(
-            onPressed: () {
-              ref.read(adMobServiceProvider).showInterstitialIfEligible();
-              context.push('/card-maker', extra: {'text': res['cardQuote']});
+            onPressed: () async {
+              final cardQuote = res['cardQuote'];
+              bool navigated = false;
+              void openCardMaker() {
+                if (navigated || !mounted) return;
+                navigated = true;
+                context.push('/card-maker', extra: {'text': cardQuote});
+              }
+
+              final shown = await ref
+                  .read(adMobServiceProvider)
+                  .showInterstitialIfEligible(onDismissed: openCardMaker);
+              if (!shown) {
+                openCardMaker();
+              }
             },
             style: ElevatedButton.styleFrom(
               backgroundColor:

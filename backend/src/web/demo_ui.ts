@@ -435,7 +435,7 @@ export function getWebDemoHtml(): string {
   </div>
 
   <div class="footer-note">
-    Running live on Cloudflare Workers edge • <a href="/privacy">Privacy Policy</a> • <a href="/admin">Admin Console</a>
+    Running live on Vercel Edge &bull; <a href="/privacy-policy">Privacy Policy</a> &bull; <a href="/admin">Admin Console</a>
   </div>
 
   <script>
