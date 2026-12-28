@@ -1,3 +1,4 @@
+import type { Database } from '../types';
 export interface ReferralRecord {
   id: string;
   referrer_installation_id: string;
@@ -8,7 +9,7 @@ export interface ReferralRecord {
 }
 
 export class ReferralsRepository {
-  constructor(private readonly db: D1Database) {}
+  constructor(private readonly db: Database) {}
 
   async getOrCreateReferralCode(installationId: string): Promise<string> {
     const existing = await this.db
@@ -119,7 +120,7 @@ export class ReferralsRepository {
             `INSERT INTO daily_usage (id, installation_id, usage_date, free_credits_used, rewarded_credits_earned, updated_at)
              VALUES (?, ?, ?, 0, ?, ?)
              ON CONFLICT(installation_id, usage_date) DO UPDATE SET
-               rewarded_credits_earned = rewarded_credits_earned + excluded.rewarded_credits_earned,
+               rewarded_credits_earned = daily_usage.rewarded_credits_earned + excluded.rewarded_credits_earned,
                updated_at = excluded.updated_at`
           )
           .bind(`${referredInstallationId}_${today}`, referredInstallationId, today, creditsToAward, now),
@@ -129,7 +130,7 @@ export class ReferralsRepository {
             `INSERT INTO daily_usage (id, installation_id, usage_date, free_credits_used, rewarded_credits_earned, updated_at)
              VALUES (?, ?, ?, 0, ?, ?)
              ON CONFLICT(installation_id, usage_date) DO UPDATE SET
-               rewarded_credits_earned = rewarded_credits_earned + excluded.rewarded_credits_earned,
+               rewarded_credits_earned = daily_usage.rewarded_credits_earned + excluded.rewarded_credits_earned,
                updated_at = excluded.updated_at`
           )
           .bind(`${referrerInstallationId}_${today}`, referrerInstallationId, today, creditsToAward, now),

@@ -1,3 +1,4 @@
+import type { Database } from '../types';
 export interface FeedbackRecord {
   id: string;
   installation_id: string;
@@ -9,7 +10,7 @@ export interface FeedbackRecord {
 }
 
 export class FeedbackRepository {
-  constructor(private readonly db: D1Database) {}
+  constructor(private readonly db: Database) {}
 
   async create(installationId: string, message: string): Promise<string> {
     const id = `fb_${Date.now()}_${Math.random().toString(36).substring(7)}`;

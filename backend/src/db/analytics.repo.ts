@@ -1,3 +1,4 @@
+import type { Database } from '../types';
 export interface AnalyticsEventInput {
   event_name: string;
   action_type?: string;
@@ -8,7 +9,7 @@ export interface AnalyticsEventInput {
 }
 
 export class AnalyticsRepository {
-  constructor(private readonly db?: D1Database) {}
+  constructor(private readonly db?: Database) {}
 
   async recordEvents(installationId: string, events: AnalyticsEventInput[]): Promise<number> {
     if (!this.db || events.length === 0) return 0;

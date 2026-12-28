@@ -1,3 +1,4 @@
+import type { Database, DatabaseStatement } from '../types';
 export interface CreditPackRecord {
   order_id: string;
   installation_id: string;
@@ -8,7 +9,7 @@ export interface CreditPackRecord {
 }
 
 export class PurchasesRepository {
-  constructor(private readonly db: D1Database) {}
+  constructor(private readonly db: Database) {}
 
   async isRtdnEventOutdated(purchaseToken: string, eventTimeMillis: number): Promise<boolean> {
     const newer = await this.db
@@ -85,7 +86,7 @@ export class PurchasesRepository {
       .bind(pack.installation_id)
       .all<{ id: string; rewarded_credits_earned: number }>();
 
-    const clawBackStatements: D1PreparedStatement[] = [];
+    const clawBackStatements: DatabaseStatement[] = [];
     for (const row of usageRows.results ?? []) {
       if (remainingToClawBack <= 0) break;
       const deduct = Math.min(remainingToClawBack, row.rewarded_credits_earned);
@@ -155,7 +156,7 @@ export class PurchasesRepository {
             `INSERT INTO daily_usage (id, installation_id, usage_date, free_credits_used, rewarded_credits_earned, updated_at)
              VALUES (?, ?, ?, 0, ?, ?)
              ON CONFLICT(installation_id, usage_date) DO UPDATE SET
-               rewarded_credits_earned = rewarded_credits_earned + excluded.rewarded_credits_earned,
+               rewarded_credits_earned = daily_usage.rewarded_credits_earned + excluded.rewarded_credits_earned,
                updated_at = excluded.updated_at`
           )
           .bind(

@@ -1,5 +1,6 @@
+import type { Database } from '../types';
 export class AdsRepository {
-  constructor(private readonly db: D1Database) {}
+  constructor(private readonly db: Database) {}
 
   async isTransactionRecorded(
     installationId: string,

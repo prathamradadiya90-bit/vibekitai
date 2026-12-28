@@ -1,3 +1,4 @@
+import type { Database } from '../types';
 export interface DailyUsageRecord {
   id: string;
   installation_id: string;
@@ -10,7 +11,7 @@ export interface DailyUsageRecord {
 }
 
 export class UsageRepository {
-  constructor(private db?: D1Database) {}
+  constructor(private db?: Database) {}
 
   async getDailyUsage(installationId: string, usageDate: string): Promise<DailyUsageRecord | null> {
     if (!this.db) return null;

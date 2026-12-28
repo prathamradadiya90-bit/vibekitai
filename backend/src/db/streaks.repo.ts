@@ -1,3 +1,4 @@
+import type { Database, DatabaseStatement } from '../types';
 export interface StreakRecord {
   installation_id: string;
   current_streak: number;
@@ -13,7 +14,7 @@ export interface StreakRecord {
 }
 
 export class StreaksRepository {
-  constructor(private readonly db: D1Database) {}
+  constructor(private readonly db: Database) {}
 
   async getStreak(installationId: string): Promise<StreakRecord | null> {
     return await this.db
@@ -159,7 +160,7 @@ export class StreaksRepository {
   }): Promise<void> {
     const claimId = `mc_${Date.now()}_${Math.random().toString(36).substring(7)}`;
 
-    const statements: D1PreparedStatement[] = [
+    const statements: DatabaseStatement[] = [
       this.db
         .prepare(
           `INSERT INTO milestone_claims (id, installation_id, milestone_day, reward_type, bonus_credits, claimed_at)
@@ -182,7 +183,7 @@ export class StreaksRepository {
             `INSERT INTO daily_usage (id, installation_id, usage_date, rewarded_credits_earned, updated_at)
              VALUES (?, ?, ?, ?, ?)
              ON CONFLICT(installation_id, usage_date) DO UPDATE SET
-               rewarded_credits_earned = rewarded_credits_earned + excluded.rewarded_credits_earned,
+               rewarded_credits_earned = daily_usage.rewarded_credits_earned + excluded.rewarded_credits_earned,
                updated_at = excluded.updated_at`
           )
           .bind(

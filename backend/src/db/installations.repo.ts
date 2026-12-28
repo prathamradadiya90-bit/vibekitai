@@ -1,7 +1,8 @@
+import type { Database } from '../types';
 import { InstallationRecord } from '../types';
 
 export class InstallationsRepository {
-  constructor(private db?: D1Database) {}
+  constructor(private db?: Database) {}
 
   async upsertInstallation(id: string): Promise<InstallationRecord> {
     const nowIso = new Date().toISOString();

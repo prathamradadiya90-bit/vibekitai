@@ -52,20 +52,30 @@ npm run dev
 
 ## Deployment to Cloudflare Workers
 
-1. Create a production D1 database:
+1. For a new Cloudflare account, create the production D1 database:
    ```powershell
    npx wrangler d1 create vibekit-prod
    ```
-2. Update `database_id` in `wrangler.toml` with the generated UUID.
+2. Set `database_id` under `[[env.production.d1_databases]]` in `wrangler.toml` to that database’s UUID.
 3. Apply schema migrations:
    ```powershell
-   npx wrangler d1 migrations apply vibekit-prod --remote
+   npx wrangler d1 migrations apply vibekit-prod --remote --env production
    ```
 4. Configure required secrets:
    ```powershell
-   npx wrangler secret put GEMINI_API_KEY
+   npx wrangler secret put GEMINI_API_KEY --env production
    ```
 5. Deploy:
    ```powershell
    npm run deploy
    ```
+
+## Vercel with PostgreSQL
+
+Use `backend` as the Vercel project root. Set `DATABASE_URL` to the database connection string, including the TLS settings supplied by your host. Apply the schema once to an empty PostgreSQL database before sending API traffic.
+
+```sh
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f postgres/schema.sql
+```
+
+Route API requests to `api/index.ts`, preserving the incoming path. The example Vercel configuration proxies to Cloudflare and is intended for deployments that use D1.

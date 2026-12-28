@@ -1,3 +1,4 @@
+import type { Database } from '../types';
 // Daily Challenge Response Cache
 // IMPORTANT PRIVACY GUARANTEE: Includes prompt/variant signature in cacheKey to prevent
 // cross-category collisions and cross-user leakage of private prompts sharing a challengeId.
@@ -16,7 +17,7 @@ async function buildCacheKey(
 }
 
 export async function getCachedChallengeResponse<T>(
-  db: D1Database | undefined,
+  db: Database | undefined,
   challengeId: string,
   tone: string,
   language: string,
@@ -47,7 +48,7 @@ export async function getCachedChallengeResponse<T>(
 }
 
 export async function setCachedChallengeResponse(
-  db: D1Database | undefined,
+  db: Database | undefined,
   challengeId: string,
   tone: string,
   language: string,

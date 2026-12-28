@@ -1,3 +1,4 @@
+import type { Database } from '../types';
 export interface AdminAuditEntry {
   id: string;
   admin_email: string;
@@ -9,7 +10,7 @@ export interface AdminAuditEntry {
 }
 
 export class AdminAuditRepository {
-  constructor(private db: D1Database) {}
+  constructor(private db: Database) {}
 
   public async recordLog(entry: {
     adminEmail: string;

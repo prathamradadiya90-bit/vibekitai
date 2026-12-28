@@ -43,17 +43,17 @@ Write-Host "Cloudflare Wrangler authenticated successfully." -ForegroundColor Gr
 
 # 3. Apply Remote D1 Database Migrations
 Write-Host "`n[4/5] Applying remote D1 database migrations (vibekit-prod)..." -ForegroundColor Yellow
-npx wrangler d1 migrations apply vibekit-prod --remote
+npx wrangler d1 migrations apply vibekit-prod --remote --env production
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Warning: Remote migration returned non-zero exit code. Ensure database 'vibekit-prod' exists in your Cloudflare account." -ForegroundColor Yellow
-    Write-Host "Create it if needed using: npx wrangler d1 create vibekit-prod" -ForegroundColor Yellow
+    exit $LASTEXITCODE
 } else {
     Write-Host "Remote D1 migrations applied successfully." -ForegroundColor Green
 }
 
 # 4. Deploy Cloudflare Worker
 Write-Host "`n[5/5] Deploying Cloudflare Worker to production..." -ForegroundColor Yellow
-npx wrangler deploy
+npm run deploy
 if ($LASTEXITCODE -eq 0) {
     Write-Host "`n Deployment successful!" -ForegroundColor Green
     Write-Host "Your VibeKit AI edge backend is live." -ForegroundColor Green

@@ -21,12 +21,10 @@ fi
 echo "Cloudflare Wrangler authenticated successfully."
 
 echo -e "\n[4/5] Applying remote D1 database migrations (vibekit-prod)..."
-npx wrangler d1 migrations apply vibekit-prod --remote || {
-    echo "Warning: Ensure database 'vibekit-prod' exists: npx wrangler d1 create vibekit-prod"
-}
+npx wrangler d1 migrations apply vibekit-prod --remote --env production
 
 echo -e "\n[5/5] Deploying Cloudflare Worker..."
-npx wrangler deploy
+npm run deploy
 
 echo -e "\n Deployment successful! Copy the live endpoint URL and pass it to Flutter release build:"
 echo "  flutter build appbundle --release --dart-define=API_URL=https://<your-worker>.workers.dev"

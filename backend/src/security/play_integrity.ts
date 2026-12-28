@@ -1,3 +1,4 @@
+import type { Database } from '../types';
 // Google Play Integrity API Helper & Anonymous Abuse Signal Accounting
 // Zero raw IP addresses or device serials are ever persisted.
 
@@ -167,7 +168,7 @@ export async function verifyPlayIntegrityToken(
 
 // Log an anonymous abuse signal (hashed IP only, zero raw IP)
 export async function recordAbuseSignal(params: {
-  db?: D1Database;
+  db?: Database;
   clientIp: string;
   deviceToken?: string;
 }): Promise<void> {
@@ -185,7 +186,7 @@ export async function recordAbuseSignal(params: {
         `INSERT INTO abuse_signals (id, ip_hash, device_integrity_hash, request_count, window_start, updated_at)
          VALUES (?, ?, ?, 1, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
-           request_count = request_count + 1,
+           request_count = abuse_signals.request_count + 1,
            updated_at = excluded.updated_at`
       )
       .bind(id, ipHash, deviceHash, windowStart, now.toISOString())

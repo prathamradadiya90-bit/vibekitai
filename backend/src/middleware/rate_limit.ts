@@ -86,7 +86,7 @@ export function rateLimiterMiddleware(options?: {
           c.env.DB.prepare(
             `INSERT INTO rate_limit_counters (key, count, window_start, expires_at)
              VALUES (?, 1, ?, ?)
-             ON CONFLICT(key) DO UPDATE SET count = count + 1
+             ON CONFLICT(key) DO UPDATE SET count = rate_limit_counters.count + 1
              RETURNING count`
           )
             .bind(installKey, windowStart, expiresAt)
@@ -94,7 +94,7 @@ export function rateLimiterMiddleware(options?: {
           c.env.DB.prepare(
             `INSERT INTO rate_limit_counters (key, count, window_start, expires_at)
              VALUES (?, 1, ?, ?)
-             ON CONFLICT(key) DO UPDATE SET count = count + 1
+             ON CONFLICT(key) DO UPDATE SET count = rate_limit_counters.count + 1
              RETURNING count`
           )
             .bind(ipKey, windowStart, expiresAt)

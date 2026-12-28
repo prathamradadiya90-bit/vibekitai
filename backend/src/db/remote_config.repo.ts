@@ -1,3 +1,4 @@
+import type { Database } from '../types';
 export interface RemoteConfigVersionRecord {
   id: string;
   config_key: string;
@@ -14,7 +15,7 @@ const configCache = new Map<
 const CONFIG_CACHE_TTL_MS = 60_000;
 
 export class RemoteConfigRepository {
-  constructor(private db?: D1Database) {}
+  constructor(private db?: Database) {}
 
   public async getLatestConfig<T = any>(
     key: string

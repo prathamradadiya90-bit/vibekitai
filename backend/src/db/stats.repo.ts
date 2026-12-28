@@ -1,3 +1,4 @@
+import type { Database } from '../types';
 import { AnalyticsRepository } from './analytics.repo';
 
 export interface DashboardSummary {
@@ -52,7 +53,7 @@ export interface DashboardSummary {
 }
 
 export class StatsRepository {
-  constructor(private db: D1Database) {}
+  constructor(private db: Database) {}
 
   public async getDashboardSummary(): Promise<DashboardSummary> {
     const today = new Date().toISOString().substring(0, 10);

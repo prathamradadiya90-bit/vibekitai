@@ -1,3 +1,4 @@
+import type { Database } from '../types';
 export interface BanRecord {
   installation_id: string;
   reason: string;
@@ -28,7 +29,7 @@ function setBannedCache(installationId: string, banned: boolean, now: number = D
 }
 
 export class BansRepository {
-  constructor(private db: D1Database) {}
+  constructor(private db: Database) {}
 
   public async isBanned(installationId: string): Promise<boolean> {
     const cached = bannedCache.get(installationId);

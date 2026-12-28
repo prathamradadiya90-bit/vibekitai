@@ -1,3 +1,4 @@
+import type { Database } from '../types';
 import { Env } from '../types';
 
 export interface QuotaStatus {
@@ -38,7 +39,7 @@ function pruneMemoryUsageStore(today: string): void {
 }
 
 export class QuotaManager {
-  private db?: D1Database;
+  private db?: Database;
   private maxDailyFree: number;
   private maxDailyRewards: number;
   private creditsPerReward: number;
@@ -340,7 +341,7 @@ export class QuotaManager {
               `INSERT INTO daily_usage (id, installation_id, usage_date, pro_credits_used, updated_at)
                VALUES (?, ?, ?, 1, ?)
                ON CONFLICT(installation_id, usage_date) DO UPDATE SET
-                 pro_credits_used = pro_credits_used + 1,
+                 pro_credits_used = daily_usage.pro_credits_used + 1,
                  updated_at = excluded.updated_at`
             )
             .bind(`${installationId}_${today}`, installationId, today, proNowIso)
@@ -472,7 +473,7 @@ export class QuotaManager {
             `INSERT INTO daily_usage (id, installation_id, usage_date, rewarded_credits_earned, updated_at)
              VALUES (?, ?, ?, 1, ?)
              ON CONFLICT(installation_id, usage_date) DO UPDATE SET
-               rewarded_credits_earned = rewarded_credits_earned + 1,
+               rewarded_credits_earned = daily_usage.rewarded_credits_earned + 1,
                updated_at = excluded.updated_at`
           )
           .bind(`${installationId}_${targetDate}`, installationId, targetDate, nowIso)
@@ -503,7 +504,7 @@ export class QuotaManager {
         `INSERT INTO daily_usage (id, installation_id, usage_date, rewarded_credits_earned, updated_at)
          VALUES (?, ?, ?, ?, ?)
          ON CONFLICT(installation_id, usage_date) DO UPDATE SET
-           rewarded_credits_earned = rewarded_credits_earned + excluded.rewarded_credits_earned,
+           rewarded_credits_earned = daily_usage.rewarded_credits_earned + excluded.rewarded_credits_earned,
            updated_at = excluded.updated_at`
       )
       .bind(`${installationId}_${today}`, installationId, today, credits, nowIso)
@@ -590,7 +591,7 @@ export class QuotaManager {
     const statements = [
       this.db.prepare(
         `INSERT INTO installations (id, created_at, last_active_at)
-         VALUES (?, ?, ?) ON CONFLICT(id) DO NOTHING`
+         VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET last_active_at = excluded.last_active_at`
       ).bind(installationId, nowIso, nowIso),
       this.db.prepare(
         `INSERT INTO admob_ssv_transactions
@@ -608,8 +609,8 @@ export class QuotaManager {
            (id, installation_id, usage_date, rewarded_credits_earned, rewarded_ads_watched, updated_at)
          SELECT ?, ?, ?, ?, 1, ? WHERE changes() = 1
          ON CONFLICT(installation_id, usage_date) DO UPDATE SET
-           rewarded_credits_earned = rewarded_credits_earned + excluded.rewarded_credits_earned,
-           rewarded_ads_watched = rewarded_ads_watched + 1,
+           rewarded_credits_earned = daily_usage.rewarded_credits_earned + excluded.rewarded_credits_earned,
+           rewarded_ads_watched = daily_usage.rewarded_ads_watched + 1,
            updated_at = excluded.updated_at`
       ).bind(`${installationId}_${today}`, installationId, today,
         params.isStreakFreeze ? 0 : this.creditsPerReward, nowIso),

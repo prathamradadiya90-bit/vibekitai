@@ -26,18 +26,20 @@ if ($d1List -notmatch "vibekit-prod") {
 }
 
 # 3. Apply D1 Migrations
-Write-Host "`n[3/5] Applying All 9 Production D1 Migrations..." -ForegroundColor Yellow
-npx wrangler d1 migrations apply vibekit-prod --remote
+Write-Host "`n[3/5] Applying Production D1 Migrations..." -ForegroundColor Yellow
+npx wrangler d1 migrations apply vibekit-prod --remote --env production
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 # 4. Secrets Setup Reminder
 Write-Host "`n[4/5] Production Secrets Configuration" -ForegroundColor Yellow
 Write-Host "Ensure the following secrets are configured:" -ForegroundColor Gray
-Write-Host "  - GEMINI_API_KEY:                     npx wrangler secret put GEMINI_API_KEY" -ForegroundColor White
-Write-Host "  - GOOGLE_PLAY_SERVICE_ACCOUNT_JSON:   npx wrangler secret put GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" -ForegroundColor White
+Write-Host "  - GEMINI_API_KEY:                     npx wrangler secret put GEMINI_API_KEY --env production" -ForegroundColor White
+Write-Host "  - GOOGLE_PLAY_SERVICE_ACCOUNT_JSON:   npx wrangler secret put GOOGLE_PLAY_SERVICE_ACCOUNT_JSON --env production" -ForegroundColor White
 
 # 5. Deploy Worker
 Write-Host "`n[5/5] Deploying Edge Worker to Cloudflare Global Edge..." -ForegroundColor Yellow
-npx wrangler deploy
+npm run deploy
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host "`n==========================================================" -ForegroundColor Green
 Write-Host "  DEPLOYMENT COMPLETE!" -ForegroundColor Green

@@ -1,3 +1,4 @@
+import type { Database } from '../types';
 export interface IdempotencyRecord {
   idempotency_key: string;
   installation_id: string;
@@ -10,7 +11,7 @@ export interface IdempotencyRecord {
 }
 
 export class IdempotencyRepository {
-  constructor(private db: D1Database) {}
+  constructor(private db: Database) {}
 
   public async getValidResponse(
     key: string,

@@ -1,3 +1,4 @@
+import type { Database } from '../types';
 export interface GenerationMetadataRecord {
   id: string;
   requestId: string;
@@ -10,7 +11,7 @@ export interface GenerationMetadataRecord {
 }
 
 export class GenerationsRepository {
-  constructor(private db?: D1Database) {}
+  constructor(private db?: Database) {}
 
   async insertMetadata(record: GenerationMetadataRecord): Promise<void> {
     if (!this.db) return;
