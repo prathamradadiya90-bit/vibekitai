@@ -8,6 +8,7 @@ import '../../core/config/app_config.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/services/analytics_service.dart';
+import '../../core/services/pip_service.dart';
 import '../../core/services/share_service.dart';
 import '../../core/widgets/app_bottom_nav.dart';
 import '../../core/widgets/language_picker.dart';
@@ -559,6 +560,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     subtitle: 'Open ReplyVibe while messaging',
                     trailing: const Icon(Icons.chevron_right_rounded, size: 20),
                     onTap: _showKeyboardSetup,
+                  ),
+                  _buildDivider(borderCol),
+                ],
+                if (ref.watch(pipServiceProvider).isSupported) ...[
+                  _buildSettingTile(
+                    icon: Icons.picture_in_picture_alt_rounded,
+                    iconColor: AppColors.primary,
+                    title: 'Mini window (Picture-in-Picture)',
+                    subtitle: 'Pin your latest reply beside messaging apps',
+                    trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                    onTap: () async {
+                      final entered =
+                          await ref.read(pipServiceProvider).enterPip();
+                      if (!entered && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Picture-in-Picture is unavailable right now.',
+                            ),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      }
+                    },
                   ),
                   _buildDivider(borderCol),
                 ],

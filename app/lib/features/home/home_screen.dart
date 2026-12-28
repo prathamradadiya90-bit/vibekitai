@@ -17,6 +17,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/services/achievement_service.dart';
+import '../../core/services/pip_service.dart';
 import '../../core/services/voice_profile_service.dart';
 import '../../core/utils/clipboard_parser.dart';
 import '../../core/widgets/adaptive_banner_widget.dart';
@@ -677,6 +678,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     if (success) {
       HapticFeedback.lightImpact();
+      final pipText = switch (tab) {
+        StudioTab.reply =>
+          ref.read(replyGenerationProvider).result?.suggestions.firstOrNull,
+        StudioTab.vibeCheck =>
+          ref.read(vibeCheckGenerationProvider).result?.rewrites.firstOrNull ??
+              ref.read(vibeCheckGenerationProvider).result?.verdict,
+        StudioTab.caption =>
+          ref.read(captionGenerationProvider).result?.captions.firstOrNull,
+        StudioTab.bio =>
+          ref.read(bioGenerationProvider).result?.bios.firstOrNull,
+      };
+      if (pipText != null && pipText.trim().isNotEmpty) {
+        final pipLabel = switch (tab) {
+          StudioTab.reply => 'Latest reply',
+          StudioTab.vibeCheck => 'Vibe check',
+          StudioTab.caption => 'Latest caption',
+          StudioTab.bio => 'Latest bio',
+        };
+        unawaited(
+          ref
+              .read(pipServiceProvider)
+              .updateContent(text: pipText, label: pipLabel),
+        );
+      }
       final prefs = ref.read(preferencesServiceProvider);
       unawaited(prefs.recordLanguageUsed(_selectedLanguage));
       unawaited(prefs.recordToneUsed(switch (tab) {
@@ -1608,6 +1633,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget _buildResultsStream(BuildContext context) {
     final referralCode =
         ref.read(preferencesServiceProvider).getReferralCode();
+    final pip = ref.watch(pipServiceProvider);
     final remixRow = Wrap(
       spacing: 8,
       runSpacing: 4,
@@ -1620,6 +1646,40 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ('retry', 'Retry'),
         ])
           ActionChip(label: Text(label), onPressed: () => _handleRemix(id)),
+        if (pip.isSupported)
+          ActionChip(
+            avatar: const Icon(Icons.picture_in_picture_alt_rounded, size: 15),
+            label: const Text('Pin'),
+            onPressed: () {
+              final currentText = switch (_activeTab) {
+                StudioTab.reply => ref
+                    .read(replyGenerationProvider)
+                    .result
+                    ?.suggestions
+                    .firstOrNull,
+                StudioTab.vibeCheck => ref
+                        .read(vibeCheckGenerationProvider)
+                        .result
+                        ?.rewrites
+                        .firstOrNull ??
+                    ref.read(vibeCheckGenerationProvider).result?.verdict,
+                StudioTab.caption => ref
+                    .read(captionGenerationProvider)
+                    .result
+                    ?.captions
+                    .firstOrNull,
+                StudioTab.bio =>
+                  ref.read(bioGenerationProvider).result?.bios.firstOrNull,
+              };
+              final currentLabel = switch (_activeTab) {
+                StudioTab.reply => 'Latest reply',
+                StudioTab.vibeCheck => 'Vibe check',
+                StudioTab.caption => 'Latest caption',
+                StudioTab.bio => 'Latest bio',
+              };
+              unawaited(pip.enterPip(text: currentText, label: currentLabel));
+            },
+          ),
       ],
     );
 

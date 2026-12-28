@@ -10,8 +10,10 @@ import 'core/services/analytics_service.dart';
 import 'core/storage/local_database.dart';
 import 'core/storage/preferences_service.dart';
 import 'core/services/crash_reporting_service.dart';
+import 'core/services/pip_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/launch_splash.dart';
+import 'core/widgets/pip_mini_view.dart';
 import 'features/streaks/providers/streak_provider.dart';
 import 'features/streaks/presentation/generation_streak_overlay.dart';
 import 'features/quick_reply/quick_reply_panel.dart';
@@ -208,6 +210,7 @@ class _VibeKitAppState extends ConsumerState<VibeKitApp>
 
       // Consume incoming Android ACTION_SEND text share intents (cold start & warm start)
       _initAndroidShareTarget();
+      unawaited(ref.read(pipServiceProvider).init());
     });
   }
 
@@ -277,6 +280,7 @@ class _VibeKitAppState extends ConsumerState<VibeKitApp>
       themeAnimationDuration: Duration.zero,
       builder: (context, child) {
         final isDark = Theme.of(context).brightness == Brightness.dark;
+        final pip = ref.watch(pipServiceProvider);
         final overlayStyle = SystemUiOverlayStyle(
           statusBarColor: Colors.transparent,
           statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
@@ -288,7 +292,20 @@ class _VibeKitAppState extends ConsumerState<VibeKitApp>
         );
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: overlayStyle,
-          child: GenerationStreakOverlay(child: child!),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Offstage(
+                offstage: pip.isInPipMode,
+                child: GenerationStreakOverlay(child: child!),
+              ),
+              if (pip.isInPipMode)
+                PipMiniView(
+                  label: pip.previewLabel,
+                  text: pip.previewText,
+                ),
+            ],
+          ),
         );
       },
       routerConfig: _router,
