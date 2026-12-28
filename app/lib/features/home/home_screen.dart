@@ -14,6 +14,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/providers/app_providers.dart';
+import '../../core/network/api_exception.dart';
 import '../../core/services/achievement_service.dart';
 import '../../core/services/voice_profile_service.dart';
 import '../../core/utils/clipboard_parser.dart';
@@ -610,6 +611,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     if (success) {
       HapticFeedback.lightImpact();
+      final isOffline = switch (tab) {
+        StudioTab.reply =>
+          ref.read(replyGenerationProvider).result?.isOfflineFallback ?? false,
+        StudioTab.vibeCheck =>
+          ref.read(vibeCheckGenerationProvider).result?.isOfflineFallback ??
+              false,
+        StudioTab.caption =>
+          ref.read(captionGenerationProvider).result?.isOfflineFallback ??
+              false,
+        StudioTab.bio =>
+          ref.read(bioGenerationProvider).result?.isOfflineFallback ?? false,
+      };
+      if (isOffline && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Offline preview — no credit used'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
       final prefs = ref.read(preferencesServiceProvider);
       unawaited(prefs.recordLanguageUsed(_selectedLanguage));
       unawaited(prefs.recordToneUsed(switch (tab) {
@@ -652,10 +673,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final quota = ref.read(quotaProvider);
     if (_isWatchingAd || quota.isPro || !quota.canWatchRewardedAd) return;
 
-    void notify(String message) {
+    void notify(String message, {SnackBarAction? action}) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
+        SnackBar(content: Text(message), action: action),
       );
     }
 
@@ -675,23 +696,44 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
       final timestamp = DateTime.now().millisecondsSinceEpoch;
       final rewardId = 'rew_$timestamp';
-      // Android's show() returns before the full-screen ad closes. Keep the
-      // button locked through dismissal and verify each earned reward once.
+      // Android's show() returns before the full-screen ad closes, and some
+      // creatives deliver onUserEarnedReward slightly after onAdDismissed.
+      // Never discard a late earned reward; verify each earned reward once.
       final closed = Completer<bool>();
       Future<bool>? verification;
+      bool notifiedReward = false;
+      void showRewardResult(bool verified) {
+        if (verified) {
+          notify('+3 credits added');
+        } else {
+          notify('Your ad reward hasn’t been confirmed yet.',
+              action: SnackBarAction(label: 'Check balance', onPressed: quotaNotifier.refresh));
+        }
+      }
+
+      void finishReward(Future<bool> task) {
+        if (notifiedReward) return;
+        notifiedReward = true;
+        unawaited(task.then(showRewardResult));
+      }
+
       final shown = await adMob.showRewardedAd(
         userId: userId,
         customData: jsonEncode({
           'userId': userId,
-          if (nonce != null) 'nonce': nonce,
+          'nonce': nonce,
           'rewardId': rewardId,
           'timestamp': timestamp,
         }),
         onRewardEarned: (_) {
-          if (closed.isCompleted) return;
-          verification ??= quotaNotifier
+          if (verification != null) return;
+          final task = quotaNotifier
               .grantRewardCredit(nonce: nonce, rewardId: rewardId)
               .catchError((_) => false);
+          verification = task;
+          if (closed.isCompleted) {
+            finishReward(task);
+          }
         },
         onAdClosed: () {
           if (!closed.isCompleted) closed.complete(true);
@@ -709,10 +751,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 : 'Ad is loading. Please try again in a moment.';
         notify(msg);
       } else if (verification != null) {
-        notify(await verification!
-            ? '+3 credits added'
-            : 'Could not verify reward. Please try again.');
+        final ok = await verification!;
+        if (!notifiedReward) {
+          notifiedReward = true;
+          showRewardResult(ok);
+        }
       }
+    } on ApiException catch (error) {
+      notify(error.message);
     } catch (_) {
       notify('Could not load the ad. Please try again.');
     } finally {

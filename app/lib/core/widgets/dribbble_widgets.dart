@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +12,8 @@ import 'nav_icons.dart';
 import 'quota_badge.dart';
 
 /// Subtle repeating dot-grid canvas texture matching the Dribbble reference.
+/// Uses a single batched [ui.PointMode.points] draw call isolated behind a
+/// [RepaintBoundary] so scrolling and animations never repaint the grid.
 class DotGridBackground extends StatelessWidget {
   const DotGridBackground({super.key, required this.child});
 
@@ -20,9 +23,22 @@ class DotGridBackground extends StatelessWidget {
   Widget build(BuildContext context) {
     return ColoredBox(
       color: context.scaffoldBg,
-      child: CustomPaint(
-        painter: _DotGridPainter(color: context.dotColor),
-        child: child,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  isComplex: true,
+                  willChange: false,
+                  painter: _DotGridPainter(color: context.dotColor),
+                ),
+              ),
+            ),
+          ),
+          child,
+        ],
       ),
     );
   }
@@ -32,18 +48,28 @@ class _DotGridPainter extends CustomPainter {
   _DotGridPainter({required this.color});
 
   final Color color;
+  Size? _cachedSize;
+  List<Offset> _cachedPoints = const [];
 
   @override
   void paint(Canvas canvas, Size size) {
-    const spacing = 20.0;
+    if (size.isEmpty) return;
+    const spacing = 22.0;
+    if (_cachedSize != size) {
+      _cachedSize = size;
+      final points = <Offset>[];
+      for (double y = spacing / 2; y < size.height; y += spacing) {
+        for (double x = spacing / 2; x < size.width; x += spacing) {
+          points.add(Offset(x, y));
+        }
+      }
+      _cachedPoints = points;
+    }
     final paint = Paint()
       ..color = color
-      ..style = PaintingStyle.fill;
-    for (double y = spacing / 2; y < size.height; y += spacing) {
-      for (double x = spacing / 2; x < size.width; x += spacing) {
-        canvas.drawCircle(Offset(x, y), 1.0, paint);
-      }
-    }
+      ..strokeWidth = 2.0
+      ..strokeCap = StrokeCap.round;
+    canvas.drawPoints(ui.PointMode.points, _cachedPoints, paint);
   }
 
   @override
@@ -806,8 +832,13 @@ Future<void> showAppNavigationSheet(BuildContext context) {
               const SizedBox(height: 18),
               Row(
                 children: [
-                  Image.asset('assets/art/chat-sculpture.png',
-                      width: 36, height: 36, excludeFromSemantics: true),
+                  Image.asset(
+                    'assets/art/chat-sculpture.png',
+                    width: 36,
+                    height: 36,
+                    cacheWidth: 108,
+                    excludeFromSemantics: true,
+                  ),
                   const SizedBox(width: 8),
                   const MixedWeightHeadline(
                     segments: [('Reply', false), ('Vibe', true)],

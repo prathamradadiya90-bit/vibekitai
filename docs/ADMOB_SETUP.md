@@ -30,6 +30,23 @@ This guide walks you through setting up real Google AdMob ads so you can earn re
 6. **Important:** Copy your **AdMob App ID**.
    - Format: `ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY` (Notice the tilde `~`).
 
+### Connect the production reward database
+
+The Android release defaults to `https://replyvibe-api.vercel.app`. The nonce,
+AdMob callback, verification, usage and generation requests must reach the same
+D1 database. For releases using that hostname:
+
+1. Set the production D1 database ID in `backend/wrangler.toml`. From `backend`,
+   apply the migrations with `npx wrangler d1 migrations apply vibekit-prod --remote --env production`
+   and deploy the configured Worker with `npx wrangler deploy --env production`.
+2. Copy `backend/vercel.json.example` to `backend/vercel.json`, replace the
+   destination hostname with the deployed Worker hostname, and redeploy the
+   Vercel project using `backend` as its root. The rewrite keeps the existing
+   Android API URL and AdMob callback URL working against the same balance.
+3. Set and verify the callback on the rewarded ad unit below. A completed test
+   on a registered test device should add three credits after the free balance
+   reaches zero. Generate a reply to confirm the balance drops to two.
+
 ### Step 3: Create the 3 Ad Units
 In the AdMob dashboard for your app, go to **Ad Units** &rarr; **Add Ad Unit**:
 

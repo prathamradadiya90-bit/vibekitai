@@ -48,23 +48,34 @@ class _LoadingShimmerState extends State<LoadingShimmer>
   Widget build(BuildContext context) {
     final baseColor = context.surfaceCard;
     final highlightColor = context.surfaceElevated;
+    final radius = widget.borderRadius ?? AppSpacing.roundedMd;
 
-    return AnimatedBuilder(
-      animation: _animation,
-      builder: (context, child) {
-        return Container(
-          width: widget.width ?? double.infinity,
-          height: widget.height,
-          decoration: BoxDecoration(
-            borderRadius: widget.borderRadius ?? AppSpacing.roundedMd,
-            gradient: LinearGradient(
-              begin: Alignment(_animation.value - 1, 0),
-              end: Alignment(_animation.value, 0),
-              colors: [baseColor, highlightColor, baseColor],
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return Container(
+        width: widget.width ?? double.infinity,
+        height: widget.height,
+        decoration: BoxDecoration(color: baseColor, borderRadius: radius),
+      );
+    }
+
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _animation,
+        builder: (context, child) {
+          return Container(
+            width: widget.width ?? double.infinity,
+            height: widget.height,
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              gradient: LinearGradient(
+                begin: Alignment(_animation.value - 1, 0),
+                end: Alignment(_animation.value, 0),
+                colors: [baseColor, highlightColor, baseColor],
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }

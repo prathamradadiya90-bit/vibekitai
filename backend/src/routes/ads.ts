@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { AppHonoEnv } from '../types';
+import { AppHonoEnv, Env } from '../types';
 import { AdMobSsvQuerySchema, RewardVerifySchema } from '../schemas/validation';
 import { QuotaManager } from '../quota/quota_manager';
 import { verifyAdMobSsvSignature } from '../security/admob_ssv';
@@ -7,16 +7,36 @@ import { AdsRepository } from '../db/ads.repo';
 
 export const adsRoute = new Hono<AppHonoEnv>();
 
+function acceptsTestRewards(env: Env): boolean {
+  return env.ENVIRONMENT === 'test' ||
+    (env.ENVIRONMENT === 'development' && env.SKIP_SSV_VERIFY_FOR_DEV === 'true');
+}
+
+const storageError = {
+  error: { code: 'REWARD_STORAGE_UNAVAILABLE', message: 'Ad rewards are temporarily unavailable.' },
+};
+
 // 1. Issue a cryptographically fresh single-use nonce for the client to pass in AdMob custom_data
 adsRoute.post('/ads/request-nonce', async (c) => {
   const installationId = c.get('installationId') || c.req.header('X-App-Instance-Id') || 'anonymous_default';
   const quotaManager = new QuotaManager(c.env);
+  if (!c.env.DB && !acceptsTestRewards(c.env)) return c.json(storageError, 503);
+  const request = await c.req.json<{ purpose?: string }>().catch(() => null);
+  if (request?.purpose === 'credits') {
+    const quota = await quotaManager.getQuotaStatus(installationId);
+    if (quota.rewarded_ads_watched_today >= quota.max_rewarded_ads_per_day) {
+      return c.json({
+        error: { code: 'DAILY_REWARD_LIMIT_REACHED', message: 'You have reached today’s rewarded ad limit.' },
+      }, 429);
+    }
+  }
   const nonce = await quotaManager.createAdNonce(installationId);
 
   return c.json({
     nonce,
     installation_id: installationId,
     expires_in_seconds: 600,
+    accepts_test_rewards: acceptsTestRewards(c.env),
   });
 });
 
@@ -39,10 +59,8 @@ adsRoute.get('/ads/ssv', async (c) => {
   } = queryResult.data;
 
   let isSignatureValid = false;
-  const isProd = c.env.ENVIRONMENT === 'production';
   const isDevOrTest = c.env.ENVIRONMENT === 'development' || c.env.ENVIRONMENT === 'test';
-  const allowBypass = !isProd && (c.env.SKIP_SSV_VERIFY_FOR_DEV === 'true' || c.env.ENVIRONMENT === 'test');
-  if (allowBypass) {
+  if (acceptsTestRewards(c.env)) {
     isSignatureValid = true;
   } else {
     isSignatureValid = await verifyAdMobSsvSignature(
@@ -58,6 +76,8 @@ adsRoute.get('/ads/ssv', async (c) => {
     console.warn(`AdMob SSV signature rejected for transaction ${transactionId}`);
     return c.text('Signature verification failed', 403);
   }
+
+  if (!c.env.DB && !acceptsTestRewards(c.env)) return c.json(storageError, 503);
 
   let nonce: string | undefined;
   let rewardId: string | undefined;
@@ -128,12 +148,10 @@ adsRoute.post('/ads/verify-reward', async (c) => {
   }
 
   const quotaManager = new QuotaManager(c.env);
-  const quota = await quotaManager.getQuotaStatus(installationId);
+  if (!c.env.DB && !acceptsTestRewards(c.env)) return c.json(storageError, 503);
   const creditsPerAd = parseInt(c.env.REWARD_CREDITS_PER_AD || '3', 10);
 
-  const isProd = c.env.ENVIRONMENT === 'production';
-  const allowBypass = !isProd && (c.env.SKIP_SSV_VERIFY_FOR_DEV === 'true' || c.env.ENVIRONMENT === 'test');
-  if (allowBypass) {
+  if (acceptsTestRewards(c.env)) {
     const rewardId = bodyResult.data.reward_id || `dev_reward_${Date.now()}`;
     const recordResult = await quotaManager.recordSsvReward({
       installationId,
@@ -150,6 +168,8 @@ adsRoute.post('/ads/verify-reward', async (c) => {
           credits_added: 0,
           already_processed: true,
           credits_remaining: updatedQuota.total_credits_remaining,
+          free_credits_remaining: updatedQuota.free_credits_remaining,
+          rewarded_credits_remaining: updatedQuota.rewarded_credits_remaining,
           rewarded_ads_watched_today: updatedQuota.rewarded_ads_watched_today,
           max_rewarded_ads_per_day: updatedQuota.max_rewarded_ads_per_day,
         });
@@ -162,6 +182,8 @@ adsRoute.post('/ads/verify-reward', async (c) => {
             message: 'Daily rewarded ads limit reached. Upgrade to Pro for 200 monthly AI credits.',
           },
           credits_remaining: updatedQuota.total_credits_remaining,
+          free_credits_remaining: updatedQuota.free_credits_remaining,
+          rewarded_credits_remaining: updatedQuota.rewarded_credits_remaining,
           rewarded_ads_watched_today: updatedQuota.rewarded_ads_watched_today,
           max_rewarded_ads_per_day: updatedQuota.max_rewarded_ads_per_day,
         },
@@ -173,6 +195,8 @@ adsRoute.post('/ads/verify-reward', async (c) => {
       verified: true,
       credits_added: creditsPerAd,
       credits_remaining: updatedQuota.total_credits_remaining,
+      free_credits_remaining: updatedQuota.free_credits_remaining,
+      rewarded_credits_remaining: updatedQuota.rewarded_credits_remaining,
       rewarded_ads_watched_today: updatedQuota.rewarded_ads_watched_today,
       max_rewarded_ads_per_day: updatedQuota.max_rewarded_ads_per_day,
     });
@@ -189,12 +213,14 @@ adsRoute.post('/ads/verify-reward', async (c) => {
     );
   }
 
-  const currentQuota = isVerified ? await quotaManager.getQuotaStatus(installationId) : quota;
+  const currentQuota = await quotaManager.getQuotaStatus(installationId);
 
   return c.json({
     verified: isVerified,
     credits_added: isVerified ? creditsPerAd : 0,
     credits_remaining: currentQuota.total_credits_remaining,
+    free_credits_remaining: currentQuota.free_credits_remaining,
+    rewarded_credits_remaining: currentQuota.rewarded_credits_remaining,
     rewarded_ads_watched_today: currentQuota.rewarded_ads_watched_today,
     max_rewarded_ads_per_day: currentQuota.max_rewarded_ads_per_day,
   });

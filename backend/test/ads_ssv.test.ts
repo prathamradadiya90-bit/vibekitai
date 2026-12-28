@@ -37,6 +37,15 @@ describe('Phase 8 - Backend AdMob SSV & Reward Verification', () => {
     expect(json1.verified).toBe(true);
     expect(json1.credits_added).toBe(3);
 
+    const retry = await app.request('/v1/ads/verify-reward', {
+      method: 'POST',
+      headers: { 'X-App-Instance-Id': 'ad_user_cap_test' },
+      body: JSON.stringify({ reward_id: 'rw_1' }),
+    }, env);
+    expect(await retry.json()).toMatchObject({
+      verified: true, credits_added: 0, rewarded_credits_remaining: 3, rewarded_ads_watched_today: 1,
+    });
+
     // 2nd rewarded ad
     const res2 = await app.request(
       '/v1/ads/verify-reward',

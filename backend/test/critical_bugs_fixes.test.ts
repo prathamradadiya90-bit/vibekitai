@@ -1049,9 +1049,9 @@ describe('Security & Consistency Audit Regression Tests (CRIT & HIGH fixes)', ()
       },
       prodEnv
     );
-    expect(verifyRes.status).toBe(200);
-    const json = (await verifyRes.json()) as { verified: boolean; credits_added: number };
-    expect(json.verified).toBe(false);
-    expect(json.credits_added).toBe(0);
+    expect(verifyRes.status).toBe(503);
+    expect(await verifyRes.json()).toMatchObject({ error: { code: 'REWARD_STORAGE_UNAVAILABLE' } });
+    const preflight = await appEntry.request('/v1/ads/request-nonce', { method: 'POST' }, prodEnv);
+    expect(preflight.status).toBe(503);
   });
 });

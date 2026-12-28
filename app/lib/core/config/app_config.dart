@@ -11,7 +11,7 @@ class AppConfig {
       'Create your next reply, caption and shareable card.';
   static const String appVersion = '1.1.1+12';
 
-  static bool get isDev => kDebugMode;
+  static bool get isDev => !kReleaseMode;
 
   // Production Backend API URL deployed on Vercel Edge
   static String get defaultApiUrl {
@@ -46,28 +46,28 @@ class AppConfig {
   static const String prodInterstitialAdUnitId =
       'ca-app-pub-2168884661772447/5718651834';
 
-  // Active AdMob Unit IDs (test IDs in debug/test mode, live IDs in release).
+  // Active AdMob Unit IDs (test IDs in debug/profile/test mode, live IDs in release).
   static String get bannerAdUnitId {
-    if (kDebugMode || forceTestAdsOnly) return testBannerAdUnitId;
+    if (!kReleaseMode || forceTestAdsOnly) return testBannerAdUnitId;
     const fromEnv = String.fromEnvironment('ADMOB_BANNER_ID');
     return fromEnv.isNotEmpty ? fromEnv : prodBannerAdUnitId;
   }
 
   static String get rewardedAdUnitId {
-    if (kDebugMode || forceTestAdsOnly) return testRewardedAdUnitId;
+    if (!kReleaseMode || forceTestAdsOnly) return testRewardedAdUnitId;
     const fromEnv = String.fromEnvironment('ADMOB_REWARDED_ID');
     return fromEnv.isNotEmpty ? fromEnv : prodRewardedAdUnitId;
   }
 
   static String get interstitialAdUnitId {
-    if (kDebugMode || forceTestAdsOnly) return testInterstitialAdUnitId;
+    if (!kReleaseMode || forceTestAdsOnly) return testInterstitialAdUnitId;
     const fromEnv = String.fromEnvironment('ADMOB_INTERSTITIAL_ID');
     return fromEnv.isNotEmpty ? fromEnv : prodInterstitialAdUnitId;
   }
 
-  /// Logs active AdMob mode (test ads in debug, live ads in release).
+  /// Logs active AdMob mode (test ads in debug/profile, live ads in release).
   static void validateAdEnvironment() {
-    if (kDebugMode || forceTestAdsOnly) {
+    if (!kReleaseMode || forceTestAdsOnly) {
       debugPrint(
         '[AdMob Test Mode] Serving Google Official Test Ads.',
       );

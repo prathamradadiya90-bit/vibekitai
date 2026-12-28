@@ -1,6 +1,6 @@
 # ReplyVibe AdMob test flow
 
-Run these commands from the Flutter app directory. All Android builds use
+Run these commands from the Flutter app directory. Debug and profile builds use
 [Google’s sample app ID](https://developers.google.com/admob/flutter/quick-start)
 and [official Android test units](https://developers.google.com/admob/android/test-ads).
 The existing `AdaptiveBannerWidget` uses the fixed-size `AdSize.banner` unit.
@@ -43,10 +43,14 @@ followed by no-fill. The browser test exercises the debug simulation.
    must leave the balance unchanged.
 
 Google's sample unit does not establish a production verification webhook for
-this app. Use the mocked tests above for a deterministic +3 check. For manual
-testing with a development backend, pass `--dart-define=API_URL=<test-api-url>`
-to `flutter run`. The existing debug-only local credit fallback does not prove
-that a production server verified a reward.
+this app. Use the mocked tests above for a deterministic +3 check. For a manual Android emulator test, set
+`SKIP_SSV_VERIFY_FOR_DEV=true` in `backend/.dev.vars`, run
+`npx wrangler d1 migrations apply vibekit-prod --local` and `npm run dev`
+from `backend`, then run
+`flutter run --dart-define=API_URL=http://10.0.2.2:8787` from `app`.
+The development server credits the completed sample ad against the same
+database used for generation. Production builds use the configured live
+rewarded unit and its signed callback.
 
 ## Browser
 

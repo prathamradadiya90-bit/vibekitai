@@ -99,44 +99,47 @@ class AppBottomNav extends StatelessWidget {
 
     return SafeArea(
       top: false,
-      child: Center(
-        heightFactor: 1,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-            child: Container(
-              height: 70,
-              padding: const EdgeInsets.all(7),
-              decoration: BoxDecoration(
-                color: context.surfaceBg,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(
-                    color: context.borderCol.withValues(alpha: 0.55)),
-                boxShadow: context.isDarkMode
-                    ? null
-                    : [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.05),
-                          blurRadius: 18,
-                          offset: const Offset(0, 6),
+      child: RepaintBoundary(
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: Container(
+                height: 70,
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  color: context.surfaceBg,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                      color: context.borderCol.withValues(alpha: 0.7)),
+                  boxShadow: context.isDarkMode
+                      ? null
+                      : [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.04),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    for (int i = 0; i < _mobileDestinations.length; i++)
+                      Expanded(
+                          child: _FloatingPillNavItem(
+                        entry: _mobileDestinations[i],
+                        selected:
+                            _mobileDestinations[i].route == selectedRoute,
+                        onTap: () => _navigateTo(
+                          context,
+                          _mobileDestinations[i].route,
                         ),
-                      ],
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  for (int i = 0; i < _mobileDestinations.length; i++)
-                    Expanded(
-                        child: _FloatingPillNavItem(
-                      entry: _mobileDestinations[i],
-                      selected: _mobileDestinations[i].route == selectedRoute,
-                      onTap: () => _navigateTo(
-                        context,
-                        _mobileDestinations[i].route,
-                      ),
-                    )),
-                ],
+                      )),
+                  ],
+                ),
               ),
             ),
           ),
@@ -568,46 +571,44 @@ class AppNavigationScaffold extends StatelessWidget {
         if (wide) Material(child: navigation.buildRail(context)),
         Expanded(
           key: const ValueKey('workspace'),
-          child: DotGridBackground(
-            child: Scaffold(
-              backgroundColor: backgroundColor ?? Colors.transparent,
-              appBar: appBar,
-              body: Stack(
-                fit: StackFit.expand,
-                children: [
-                  body,
-                  PositionedDirectional(
-                    start: 0,
-                    end: wide ? null : 0,
-                    top: wide ? 0 : null,
-                    bottom: 0,
-                    width: wide ? 24 : null,
-                    height: wide ? null : 18,
-                    child: IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: wide
-                                ? AlignmentDirectional.centerStart
-                                : Alignment.bottomCenter,
-                            end: wide
-                                ? AlignmentDirectional.centerEnd
-                                : Alignment.topCenter,
-                            colors: [
-                              edgeColor,
-                              edgeColor.withValues(alpha: 0),
-                            ],
-                          ),
+          child: Scaffold(
+            backgroundColor: backgroundColor ?? Colors.transparent,
+            appBar: appBar,
+            body: Stack(
+              fit: StackFit.expand,
+              children: [
+                body,
+                PositionedDirectional(
+                  start: 0,
+                  end: wide ? null : 0,
+                  top: wide ? 0 : null,
+                  bottom: 0,
+                  width: wide ? 24 : null,
+                  height: wide ? null : 18,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: wide
+                              ? AlignmentDirectional.centerStart
+                              : Alignment.bottomCenter,
+                          end: wide
+                              ? AlignmentDirectional.centerEnd
+                              : Alignment.topCenter,
+                          colors: [
+                            edgeColor,
+                            edgeColor.withValues(alpha: 0),
+                          ],
                         ),
                       ),
                     ),
                   ),
-                ],
-              ),
-              bottomNavigationBar: wide
-                  ? null
-                  : ColoredBox(color: context.scaffoldBg, child: navigation),
+                ),
+              ],
             ),
+            bottomNavigationBar: wide
+                ? null
+                : ColoredBox(color: context.scaffoldBg, child: navigation),
           ),
         ),
       ],

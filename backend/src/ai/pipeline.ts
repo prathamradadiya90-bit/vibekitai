@@ -231,6 +231,8 @@ export async function runGeneration<TInput, TOutput>(
     ...config.formatResponse(output, input, creditsRemaining, false),
     is_pro: quota.is_pro,
     pro_credits_remaining: quota.pro_credits_remaining,
+    free_credits_remaining: quota.free_credits_remaining,
+    rewarded_credits_remaining: quota.rewarded_credits_remaining,
     total_credits_remaining: quota.total_credits_remaining,
   };
 

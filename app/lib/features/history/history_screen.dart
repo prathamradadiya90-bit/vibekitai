@@ -42,6 +42,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
   final _timeFormat = DateFormat('MMM d, h:mm a');
   final _dateFormat = DateFormat('MMM d, y');
+  final Map<String, Uint8List> _thumbnailBytesCache = {};
   Timer? _debounceTimer;
 
   @override
@@ -99,6 +100,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   Future<void> _deleteItem(HistoryItem item) async {
     final db = ref.read(localDatabaseProvider);
     await db.deleteItem(item.id);
+    _thumbnailBytesCache.remove(item.id);
     if (!mounted) return;
     ref.read(historyRevisionProvider.notifier).state++;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -149,6 +151,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     if (confirmed == true && mounted) {
       final db = ref.read(localDatabaseProvider);
       await db.clearAll();
+      _thumbnailBytesCache.clear();
       if (mounted) {
         ref.read(historyRevisionProvider.notifier).state++;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -621,7 +624,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     const prefix = 'data:image/png;base64,';
     if (raw.startsWith(prefix)) {
       try {
-        final bytes = base64Decode(raw.substring(prefix.length));
+        final bytes = _thumbnailBytesCache.putIfAbsent(
+          item.id,
+          () => base64Decode(raw.substring(prefix.length)),
+        );
         return ClipRRect(
           borderRadius: BorderRadius.circular(10),
           child: Image.memory(
@@ -630,6 +636,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             width: 56,
             height: 56,
             fit: BoxFit.cover,
+            gaplessPlayback: true,
+            filterQuality: FilterQuality.low,
             errorBuilder: (_, __, ___) => const SizedBox.shrink(),
           ),
         );

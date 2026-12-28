@@ -86,9 +86,11 @@ void main() {
   late _Ads ads;
   late PreferencesService prefs;
   late Map<String, dynamic> verification;
+  http.Response? nonceResponse;
 
   setUp(() async {
     events.clear();
+    nonceResponse = null;
     ads = _Ads(events);
     SharedPreferences.setMockInitialValues(
         {'app_instance_id': 'test-installation'});
@@ -105,7 +107,8 @@ void main() {
                   '{"credits_remaining":0,"free_credits_remaining":0}', 200);
             case ApiEndpoints.requestAdNonce:
               events.add('nonce');
-              return http.Response('{"nonce":"test-nonce"}', 200);
+              return nonceResponse ??
+                  http.Response('{"nonce":"test-nonce","accepts_test_rewards":true}', 200);
             case ApiEndpoints.verifyReward:
               events.add('verify');
               verification = jsonDecode(request.body) as Map<String, dynamic>;
@@ -169,6 +172,18 @@ void main() {
     expect(verification['nonce'], 'test-nonce');
     expect(prefs.getCachedCredits(), 3);
     expect(find.text('+3 credits added'), findsOneWidget);
+  });
+
+  testWidgets('does not show an ad when the reward server is unavailable',
+      (tester) async {
+    nonceResponse = http.Response(
+        '{"error":{"code":"REWARD_STORAGE_UNAVAILABLE","message":"Ad rewards are temporarily unavailable."}}',
+        503);
+    await showHome(tester);
+    await watch(tester);
+    expect(events, ['nonce']);
+    expect(find.text('Ad rewards are temporarily unavailable.'), findsOneWidget);
+    expect(prefs.getCachedCredits(), 0);
   });
 
   testWidgets(

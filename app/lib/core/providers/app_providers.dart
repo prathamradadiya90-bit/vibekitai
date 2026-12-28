@@ -64,6 +64,8 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
   final ApiClient _apiClient;
   final PreferencesService _prefs;
 
+  int _refreshVersion = 0;
+
   QuotaNotifier(this._apiClient, this._prefs) : super(QuotaModel.initial()) {
     // Check and perform daily local reset immediately on initialization
     final didReset = _prefs.checkAndPerformDailyLocalReset();
@@ -87,6 +89,8 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
   }
 
   Future<void> refresh() async {
+    final version = ++_refreshVersion;
+    bool isCurrent() => mounted && version == _refreshVersion;
     try {
       if (_prefs.checkAndPerformDailyLocalReset()) {
         final rewarded = _prefs.getCachedRewardedCredits();
@@ -98,8 +102,8 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
           rewardedAdsWatchedToday: 0,
         );
       }
-      final quota = await _apiClient.getUsage();
-      if (!mounted) return;
+      final quota = await _apiClient.getUsage(isCurrent: isCurrent);
+      if (!isCurrent()) return;
       state = quota;
     } catch (_) {
       // Retain cached state on network failure
@@ -113,8 +117,8 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
       if (state.proCreditsRemaining > 0) {
         state = state.copyWith(proCreditsRemaining: clamped);
         _prefs.setCachedProCredits(clamped);
-      } else if (state.rewardedCreditsRemaining > 0) {
-        final newRewarded = clamped.clamp(0, state.rewardedCreditsRemaining);
+      } else {
+        final newRewarded = clamped.clamp(0, 9999);
         state = state.copyWith(
           rewardedCreditsRemaining: newRewarded,
           totalCreditsRemaining: clamped,
@@ -124,11 +128,19 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
       }
     } else {
       final delta = state.totalCreditsRemaining - clamped;
-      final newFree = delta > 0
-          ? (state.freeCreditsRemaining - delta)
-              .clamp(0, state.freeCreditsRemaining)
-          : state.freeCreditsRemaining.clamp(0, clamped);
-      final newRewarded = (clamped - newFree).clamp(0, 9999);
+      final int newFree;
+      final int newRewarded;
+      if (delta >= 0) {
+        newFree = (state.freeCreditsRemaining - delta)
+            .clamp(0, state.freeCreditsRemaining);
+        newRewarded = (clamped - newFree).clamp(0, 9999);
+      } else {
+        // Server balance increased (e.g. UTC day rollover or bonus credit);
+        // keep free credits capped at default daily allowance instead of
+        // misclassifying reset free credits as rewarded carryover.
+        newFree = clamped.clamp(0, AppConfig.defaultDailyCredits);
+        newRewarded = (clamped - newFree).clamp(0, 9999);
+      }
       state = state.copyWith(
         totalCreditsRemaining: clamped,
         freeCreditsRemaining: newFree,
@@ -188,12 +200,21 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
 
   Future<bool> grantRewardCredit(
       {String? nonce, String? transactionId, String? rewardId}) async {
-    if (!state.canWatchRewardedAd) return false;
+    // A resume refresh can already include the ad that just finished.
+    // The daily cap gates a new ad, while an earned receipt still needs checking.
+    if (!state.canWatchRewardedAd &&
+        nonce == null &&
+        rewardId == null &&
+        transactionId == null) {
+      return false;
+    }
     final effectiveRewardId =
         rewardId ?? 'rew_${DateTime.now().millisecondsSinceEpoch}';
 
-    // Poll up to 6 times (~15s) with progressive backoff to allow Google AdMob SSV webhook to arrive
-    for (int attempt = 0; attempt < 6; attempt++) {
+    // Poll up to 6 times (~15s) with progressive backoff to allow Google AdMob SSV webhook to arrive.
+    final maxAttempts =
+        (AppConfig.isDev && _apiClient.isLocalDevServer) ? 1 : 6;
+    for (int attempt = 0; attempt < maxAttempts; attempt++) {
       if (attempt > 0) {
         await Future.delayed(Duration(milliseconds: 1000 * attempt));
       }
@@ -207,23 +228,29 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
         );
         if (!mounted) return false;
         if (res['verified'] == true) {
+          // Discard any older usage response still in flight from app resume.
+          _refreshVersion++;
           final creditsAdded = (res['credits_added'] as num?)?.toInt() ?? 3;
           final remaining = (res['credits_remaining'] as num?)?.toInt() ??
               (state.totalCreditsRemaining + creditsAdded);
+          final serverFree = (res['free_credits_remaining'] as num?)?.toInt();
+          final serverRewarded =
+              (res['rewarded_credits_remaining'] as num?)?.toInt();
           final watched =
               (res['rewarded_ads_watched_today'] as num?)?.toInt() ??
                   (state.rewardedAdsWatchedToday + 1);
+          final free = serverFree ?? state.freeCreditsRemaining;
           final computedRewarded =
-              (remaining - state.freeCreditsRemaining).clamp(0, 9999);
+              serverRewarded ?? (remaining - free).clamp(0, 9999);
           final updated = state.copyWith(
+            freeCreditsRemaining: free,
             totalCreditsRemaining: remaining,
             rewardedCreditsRemaining: computedRewarded,
             rewardedAdsWatchedToday: watched,
           );
           state = updated;
           await _prefs.setCachedCredits(remaining);
-          await _prefs
-              .setCachedRewardedCredits(updated.rewardedCreditsRemaining);
+          await _prefs.setCachedRewardedCredits(computedRewarded);
           await _prefs.setCachedRewardedAdsWatchedToday(watched);
           return true;
         }
@@ -237,20 +264,6 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
       }
     }
 
-    // Debug-only offline fallback for local development when backend is unreachable
-    if (AppConfig.isDev && mounted && state.canWatchRewardedAd) {
-      final updated = state.copyWith(
-        totalCreditsRemaining: state.totalCreditsRemaining + 3,
-        rewardedCreditsRemaining: state.rewardedCreditsRemaining + 3,
-        rewardedAdsWatchedToday: state.rewardedAdsWatchedToday + 1,
-      );
-      state = updated;
-      await _prefs.setCachedCredits(updated.totalCreditsRemaining);
-      await _prefs.setCachedRewardedCredits(updated.rewardedCreditsRemaining);
-      await _prefs
-          .setCachedRewardedAdsWatchedToday(updated.rewardedAdsWatchedToday);
-      return true;
-    }
     return false;
   }
 

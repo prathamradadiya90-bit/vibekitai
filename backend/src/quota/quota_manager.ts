@@ -17,6 +17,7 @@ interface MemoryQuotaEntry {
   freeUsed: number;
   rewardedEarned: number;
   rewardedAdsWatched: number;
+  rewardReceipts?: Set<string>;
 }
 
 const memoryUsageStore = new Map<string, MemoryQuotaEntry>();
@@ -562,9 +563,17 @@ export class QuotaManager {
         entry = { date: today, freeUsed: 0, rewardedEarned: 0, rewardedAdsWatched: 0 };
         memoryUsageStore.set(params.installationId, entry);
       }
+      const receipts = entry.rewardReceipts ??= new Set<string>();
+      const transactionKey = `tx:${params.transactionId}`;
+      const rewardKey = params.rewardId ? `reward:${params.rewardId}` : undefined;
+      if (receipts.has(transactionKey) || (rewardKey && receipts.has(rewardKey))) {
+        return { success: false, reason: 'DUPLICATE_TRANSACTION' };
+      }
       if (entry.rewardedAdsWatched >= effectiveMaxRewards) {
         return { success: false, reason: 'DAILY_REWARD_LIMIT_REACHED' };
       }
+      receipts.add(transactionKey);
+      if (rewardKey) receipts.add(rewardKey);
       entry.rewardedAdsWatched += 1;
       if (!params.isStreakFreeze) {
         entry.rewardedEarned += this.creditsPerReward;
@@ -576,104 +585,54 @@ export class QuotaManager {
     const today = this.getTodayUtcString();
     const nowIso = new Date().toISOString();
 
-    // 1. Check transaction_id or reward_id idempotency before touching nonces or daily caps
-    const existingTx = await this.db
-      .prepare(
-        `SELECT transaction_id FROM admob_ssv_transactions
-         WHERE transaction_id = ? OR (installation_id = ? AND ? IS NOT NULL AND reward_id = ?)`
-      )
-      .bind(transactionId, installationId, rewardId || null, rewardId || null)
-      .first<{ transaction_id: string }>();
-
-    if (existingTx) {
-      return { success: false, reason: 'DUPLICATE_TRANSACTION' };
-    }
-
-    // 2. Enforce cap early
-    const quota = await this.getQuotaStatus(installationId);
-    if (quota.rewarded_ads_watched_today >= effectiveMaxRewards) {
-      return { success: false, reason: 'DAILY_REWARD_LIMIT_REACHED' };
-    }
-
-    // 3. Verify & consume nonce before granting
-    if (nonce) {
-      const consumeRes = await this.db
-        .prepare(
-          `UPDATE ad_nonces
-           SET used_at = ?
-           WHERE nonce = ? AND installation_id = ? AND used_at IS NULL AND expires_at >= ?`
-        )
-        .bind(nowIso, nonce, installationId, nowIso)
-        .run();
-
-      if ((consumeRes.meta?.changes ?? 0) === 0) {
-        return { success: false, reason: 'INVALID_OR_EXPIRED_NONCE' };
-      }
-    }
-
-    const creditsGrant = params.isStreakFreeze ? 0 : this.creditsPerReward;
-
-    // 4. Atomically reserve daily ad reward slot BEFORE persisting SSV transaction
-    const creditRes = await this.db
-      .prepare(
-        `INSERT INTO daily_usage (id, installation_id, usage_date, rewarded_credits_earned, rewarded_ads_watched, updated_at)
-         VALUES (?, ?, ?, ?, 1, ?)
+    // A callback may be retried or polled while it is arriving. Commit the
+    // receipt, spendable balance and nonce together so readers see all three.
+    const statements = [
+      this.db.prepare(
+        `INSERT INTO installations (id, created_at, last_active_at)
+         VALUES (?, ?, ?) ON CONFLICT(id) DO NOTHING`
+      ).bind(installationId, nowIso, nowIso),
+      this.db.prepare(
+        `INSERT INTO admob_ssv_transactions
+           (transaction_id, installation_id, reward_id, key_id, verified_at, ad_network)
+         SELECT ?, ?, ?, ?, ?, ?
+         WHERE COALESCE((SELECT rewarded_ads_watched FROM daily_usage
+                         WHERE installation_id = ? AND usage_date = ?), 0) < ?
+           AND (? IS NULL OR EXISTS (SELECT 1 FROM ad_nonces
+                WHERE nonce = ? AND installation_id = ? AND used_at IS NULL AND expires_at >= ?))
+         ON CONFLICT DO NOTHING`
+      ).bind(transactionId, installationId, rewardId ?? null, keyId, nowIso, adNetwork ?? 'admob',
+        installationId, today, effectiveMaxRewards, nonce ?? null, nonce ?? null, installationId, nowIso),
+      this.db.prepare(
+        `INSERT INTO daily_usage
+           (id, installation_id, usage_date, rewarded_credits_earned, rewarded_ads_watched, updated_at)
+         SELECT ?, ?, ?, ?, 1, ? WHERE changes() = 1
          ON CONFLICT(installation_id, usage_date) DO UPDATE SET
            rewarded_credits_earned = rewarded_credits_earned + excluded.rewarded_credits_earned,
            rewarded_ads_watched = rewarded_ads_watched + 1,
-           updated_at = excluded.updated_at
-         WHERE daily_usage.rewarded_ads_watched < ?`
-      )
-      .bind(`${installationId}_${today}`, installationId, today, creditsGrant, nowIso, effectiveMaxRewards)
-      .run();
-
-    if ((creditRes.meta?.changes ?? 0) === 0) {
-      if (nonce) {
-        await this.db
-          .prepare('UPDATE ad_nonces SET used_at = NULL WHERE nonce = ? AND installation_id = ?')
-          .bind(nonce, installationId)
-          .run()
-          .catch(() => {});
-      }
-      return { success: false, reason: 'DAILY_REWARD_LIMIT_REACHED' };
+           updated_at = excluded.updated_at`
+      ).bind(`${installationId}_${today}`, installationId, today,
+        params.isStreakFreeze ? 0 : this.creditsPerReward, nowIso),
+    ];
+    if (nonce) {
+      statements.push(this.db.prepare(
+        'UPDATE ad_nonces SET used_at = ? WHERE changes() = 1 AND nonce = ? AND installation_id = ?'
+      ).bind(nowIso, nonce, installationId));
     }
+    const [, receipt] = await this.db.batch(statements);
+    if (receipt?.meta.changes) return { success: true };
 
-    // 5. Persist SSV transaction; roll back daily reward increment if concurrent duplicate wins PK/unique constraint
-    try {
-      await this.db
-        .prepare(
-          `INSERT INTO admob_ssv_transactions (transaction_id, installation_id, reward_id, key_id, verified_at, ad_network)
-           VALUES (?, ?, ?, ?, ?, ?)`
-        )
-        .bind(transactionId, installationId, rewardId || null, keyId, nowIso, adNetwork || 'admob')
-        .run();
-    } catch (err: unknown) {
-      await this.db
-        .prepare(
-          `UPDATE daily_usage
-           SET rewarded_credits_earned = MAX(0, rewarded_credits_earned - ?),
-               rewarded_ads_watched = MAX(0, rewarded_ads_watched - 1),
-               updated_at = ?
-           WHERE installation_id = ? AND usage_date = ?`
-        )
-        .bind(creditsGrant, nowIso, installationId, today)
-        .run()
-        .catch(() => {});
-      const msg = err instanceof Error ? err.message : String(err);
-      if (/UNIQUE|CONSTRAINT|PRIMARY KEY/i.test(msg)) {
-        return { success: false, reason: 'DUPLICATE_TRANSACTION' };
-      }
-      if (nonce) {
-        await this.db
-          .prepare('UPDATE ad_nonces SET used_at = NULL WHERE nonce = ? AND installation_id = ?')
-          .bind(nonce, installationId)
-          .run()
-          .catch(() => {});
-      }
-      throw err;
-    }
+    const duplicate = await this.db.prepare(
+      `SELECT 1 FROM admob_ssv_transactions
+       WHERE transaction_id = ? OR (installation_id = ? AND reward_id = ?)`
+    ).bind(transactionId, installationId, rewardId ?? null).first();
+    if (duplicate) return { success: false, reason: 'DUPLICATE_TRANSACTION' };
 
-    return { success: true };
+    const quota = await this.getQuotaStatus(installationId);
+    const reason = quota.rewarded_ads_watched_today >= effectiveMaxRewards
+      ? 'DAILY_REWARD_LIMIT_REACHED'
+      : 'INVALID_OR_EXPIRED_NONCE';
+    return { success: false, reason };
   }
 
   /**

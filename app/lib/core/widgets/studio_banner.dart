@@ -64,8 +64,11 @@ class StudioBanner extends StatelessWidget {
                         color: AppColors.lime,
                         borderRadius: BorderRadius.circular(artSize * 0.28)),
                     child: icon == null
-                        ? Image.asset('assets/art/chat-sculpture.png',
-                            excludeFromSemantics: true)
+                        ? Image.asset(
+                            'assets/art/chat-sculpture.png',
+                            cacheWidth: (artSize * 3).ceil(),
+                            excludeFromSemantics: true,
+                          )
                         : Icon(icon,
                             color: AppColors.ink, size: artSize * 0.55),
                   )),

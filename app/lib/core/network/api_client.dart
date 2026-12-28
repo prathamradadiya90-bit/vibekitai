@@ -31,6 +31,12 @@ class ApiClient {
 
   String get baseUrl => _baseUrl;
 
+  /// True only when talking to a local dev server (never true for production Vercel/Workers).
+  bool get isLocalDevServer {
+    final host = Uri.tryParse(_baseUrl)?.host.toLowerCase() ?? '';
+    return host == 'localhost' || host == '127.0.0.1' || host == '10.0.2.2';
+  }
+
   void close() => _client.close();
 
   Map<String, String> _buildHeaders({String? idempotencyKey}) {
@@ -196,16 +202,19 @@ class ApiClient {
   // API Methods
 
   /// Fetches daily usage quota and subscription status
-  Future<QuotaModel> getUsage() async {
+  Future<QuotaModel> getUsage({bool Function()? isCurrent}) async {
     try {
       final res = await _get(ApiEndpoints.usage);
       final quota = QuotaModel.fromJson(res);
-      await _prefs.setCachedCredits(quota.totalCreditsRemaining);
-      await _prefs.setCachedRewardedCredits(quota.rewardedCreditsRemaining);
-      await _prefs.setCachedIsPro(quota.isPro);
-      await _prefs.setCachedProCredits(quota.proCreditsRemaining);
-      await _prefs
-          .setCachedRewardedAdsWatchedToday(quota.rewardedAdsWatchedToday);
+      if (isCurrent?.call() ?? true) {
+        await Future.wait([
+          _prefs.setCachedCredits(quota.totalCreditsRemaining),
+          _prefs.setCachedRewardedCredits(quota.rewardedCreditsRemaining),
+          _prefs.setCachedIsPro(quota.isPro),
+          _prefs.setCachedProCredits(quota.proCreditsRemaining),
+          _prefs.setCachedRewardedAdsWatchedToday(quota.rewardedAdsWatchedToday),
+        ]);
+      }
       return quota;
     } catch (e) {
       debugPrint('ApiClient.getUsage error ($e). Returning cached quota.');
@@ -254,10 +263,23 @@ class ApiClient {
       final res = await _post(endpoint, body);
       final parsed = fromJson(res);
       final remaining = getCreditsRemaining(parsed);
-      if (_prefs.getCachedIsPro() && _prefs.getCachedProCredits() > 0) {
-        await _prefs.setCachedProCredits(remaining);
-      } else {
+      if (res['is_pro'] is bool) {
+        await _prefs.setCachedIsPro(res['is_pro'] as bool);
+      }
+      if (res['pro_credits_remaining'] is num) {
+        await _prefs
+            .setCachedProCredits((res['pro_credits_remaining'] as num).toInt());
+      }
+      if (res['total_credits_remaining'] is num) {
+        await _prefs.setCachedCredits(
+            (res['total_credits_remaining'] as num).toInt());
+      } else if (!(_prefs.getCachedIsPro() &&
+          _prefs.getCachedProCredits() > 0)) {
         await _prefs.setCachedCredits(remaining);
+      }
+      if (res['rewarded_credits_remaining'] is num) {
+        await _prefs.setCachedRewardedCredits(
+            (res['rewarded_credits_remaining'] as num).toInt());
       }
       return parsed;
     } on ApiException catch (e) {
@@ -369,14 +391,23 @@ class ApiClient {
   }
 
   /// Requests a fresh single-use nonce for AdMob SSV custom_data
-  Future<String?> requestAdNonce() async {
-    try {
-      final res = await _post(ApiEndpoints.requestAdNonce, {});
-      return res['nonce'] as String?;
-    } catch (e) {
-      debugPrint('Error requesting ad nonce: $e');
-      return null;
+  Future<String> requestAdNonce() async {
+    final res = await _post(ApiEndpoints.requestAdNonce, {'purpose': 'credits'});
+    if (AppConfig.rewardedAdUnitId == AppConfig.testRewardedAdUnitId &&
+        res['accepts_test_rewards'] != true) {
+      throw const ApiException(
+        code: 'TEST_REWARDS_UNAVAILABLE',
+        message: 'This test ad needs a development server with test rewards enabled.',
+        statusCode: 400,
+      );
     }
+    final nonce = res['nonce'];
+    if (nonce is String && nonce.isNotEmpty) return nonce;
+    throw const ApiException(
+      code: 'REWARD_STORAGE_UNAVAILABLE',
+      message: 'Ad rewards are temporarily unavailable.',
+      statusCode: 503,
+    );
   }
 
   /// Verifies an AdMob rewarded ad completion callback with SSV
@@ -392,8 +423,19 @@ class ApiClient {
       if (nonce != null) 'nonce': nonce,
       if (adNetwork != null) 'ad_network': adNetwork,
     });
-    if (res['credits_remaining'] != null) {
-      await _prefs.setCachedCredits((res['credits_remaining'] as num).toInt());
+    if (res['verified'] == true) {
+      if (res['credits_remaining'] is num) {
+        await _prefs
+            .setCachedCredits((res['credits_remaining'] as num).toInt());
+      }
+      if (res['rewarded_credits_remaining'] is num) {
+        await _prefs.setCachedRewardedCredits(
+            (res['rewarded_credits_remaining'] as num).toInt());
+      }
+      if (res['rewarded_ads_watched_today'] is num) {
+        await _prefs.setCachedRewardedAdsWatchedToday(
+            (res['rewarded_ads_watched_today'] as num).toInt());
+      }
     }
     return res;
   }

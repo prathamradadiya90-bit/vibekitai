@@ -1,3 +1,4 @@
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import '../../core/constants/app_durations.dart';
 import 'card_templates.dart';
@@ -117,23 +118,34 @@ class CardCanvas extends StatelessWidget {
                     width: 1,
                   ),
                 ),
-                child: CustomPaint(
-                  painter: _CardDotPainter(
-                    color: template.isDark
-                        ? Colors.white.withValues(alpha: 0.055)
-                        : template.accentColor.withValues(alpha: 0.10),
-                  ),
-                  child: Padding(
-                    padding: EdgeInsets.all(cardPadding),
-                    child: AnimatedSwitcher(
-                      duration:
-                          reduceMotion ? Duration.zero : AppDurations.fast,
-                      child: KeyedSubtree(
-                        key: ValueKey<CardStyle>(style),
-                        child: _buildLayout(constraints),
+                child: Stack(
+                  fit: StackFit.passthrough,
+                  children: [
+                    Positioned.fill(
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          isComplex: true,
+                          willChange: false,
+                          painter: _CardDotPainter(
+                            color: template.isDark
+                                ? Colors.white.withValues(alpha: 0.055)
+                                : template.accentColor.withValues(alpha: 0.10),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                    Padding(
+                      padding: EdgeInsets.all(cardPadding),
+                      child: AnimatedSwitcher(
+                        duration:
+                            reduceMotion ? Duration.zero : AppDurations.fast,
+                        child: KeyedSubtree(
+                          key: ValueKey<CardStyle>(style),
+                          child: _buildLayout(constraints),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               );
             },
@@ -572,18 +584,28 @@ class _CardDotPainter extends CustomPainter {
   _CardDotPainter({required this.color});
 
   final Color color;
+  Size? _cachedSize;
+  List<Offset> _cachedPoints = const [];
 
   @override
   void paint(Canvas canvas, Size size) {
-    const spacing = 18.0;
+    if (size.isEmpty) return;
+    const spacing = 20.0;
+    if (_cachedSize != size) {
+      _cachedSize = size;
+      final points = <Offset>[];
+      for (double y = spacing / 2; y < size.height; y += spacing) {
+        for (double x = spacing / 2; x < size.width; x += spacing) {
+          points.add(Offset(x, y));
+        }
+      }
+      _cachedPoints = points;
+    }
     final paint = Paint()
       ..color = color
-      ..style = PaintingStyle.fill;
-    for (double y = spacing / 2; y < size.height; y += spacing) {
-      for (double x = spacing / 2; x < size.width; x += spacing) {
-        canvas.drawCircle(Offset(x, y), 0.9, paint);
-      }
-    }
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round;
+    canvas.drawPoints(ui.PointMode.points, _cachedPoints, paint);
   }
 
   @override
