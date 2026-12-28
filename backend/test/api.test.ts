@@ -23,7 +23,7 @@ describe('VibeKit AI Edge API - Test Suite', () => {
     expect(res.status).toBe(200);
     const json = (await res.json()) as any;
     expect(json.status).toBe('healthy');
-    expect(json.version).toBe('1.0.0');
+    expect(json.version).toBe('1.1.1');
   });
 
   it('GET /v1/config returns valid pricing and quota configuration', async () => {

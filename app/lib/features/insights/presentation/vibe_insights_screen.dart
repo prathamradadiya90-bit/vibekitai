@@ -20,10 +20,14 @@ class VibeInsightsScreen extends ConsumerWidget {
     final totalCap = quota.isPro
         ? AppConfig.monthlyProCreditAllowance
         : AppConfig.defaultDailyCredits;
-    final remaining =
-        quota.isPro ? quota.proCreditsRemaining : quota.totalCreditsRemaining;
+    final remaining = quota.isPro
+        ? quota.proCreditsRemaining
+        : quota.freeCreditsRemaining;
     final totalUsed = (totalCap - remaining).clamp(0, totalCap);
     final pct = totalCap == 0 ? 0 : ((totalUsed / totalCap) * 100).round();
+    final bonusLabel = quota.rewardedCreditsRemaining > 0
+        ? ' (+${quota.rewardedCreditsRemaining} bonus)'
+        : '';
 
     return AppNavigationScaffold(
       currentIndex: 1,
@@ -63,7 +67,7 @@ class VibeInsightsScreen extends ConsumerWidget {
                           title: 'Credits used',
                           badgeLabel: '$pct% Used',
                           value: '$totalUsed',
-                          totalLabel: '/ $totalCap',
+                          totalLabel: '/ $totalCap$bonusLabel',
                           progress: totalCap == 0 ? 0 : totalUsed / totalCap,
                           meterColor: AppColors.periwinkle,
                         ),

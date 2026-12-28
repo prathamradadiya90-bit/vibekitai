@@ -107,3 +107,5 @@ old_releases/
 firebase-debug.log*
 
 deploy_privacy/
+.neon
+node_modules/

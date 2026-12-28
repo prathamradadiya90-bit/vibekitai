@@ -226,7 +226,7 @@ export class GeminiProvider {
       throw new Error('GEMINI_API_KEY is not configured on the server.');
     }
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent`;
 
     const payload = {
       systemInstruction: {

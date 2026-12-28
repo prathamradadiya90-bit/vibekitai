@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { Hono } from 'hono';
+import { app } from '../src/index';
 import { OpenAICompatibleProvider } from '../src/ai/openai_compatible';
 import { handleScheduledTask } from '../src/cron/nightly_stats';
 import { AdsRepository } from '../src/db/ads.repo';
@@ -268,9 +269,11 @@ describe('Critical Bug Fixes & Regression Test Suite', () => {
     app.get('/test-rate', (c) => c.text('ok'));
 
     const req = (ip: string) =>
-      app.request('/test-rate', {
-        headers: { 'CF-Connecting-IP': ip, 'X-App-Instance-Id': 'rate_user_1' },
-      });
+      app.request(
+        '/test-rate',
+        { headers: { 'CF-Connecting-IP': ip, 'X-App-Instance-Id': 'rate_user_1' } },
+        { ENVIRONMENT: 'test' }
+      );
 
     // 3 allowed requests
     const res1 = await req('1.2.3.4');
@@ -1053,5 +1056,555 @@ describe('Security & Consistency Audit Regression Tests (CRIT & HIGH fixes)', ()
     const json = (await verifyRes.json()) as { verified: boolean; credits_added: number };
     expect(json.verified).toBe(false);
     expect(json.credits_added).toBe(0);
+  });
+
+  it('REQUIRE_SESSION_TOKEN=true enforces X-Session-Token on protected routes', async () => {
+    const strictEnv = {
+      ENVIRONMENT: 'production',
+      SESSION_SECRET: 'test-secret-for-session-check-123456',
+      REQUIRE_SESSION_TOKEN: 'true',
+      DB: undefined as any,
+    };
+    const res = await app.request(
+      '/v1/usage',
+      { method: 'GET', headers: { 'X-App-Instance-Id': 'strict_user_1' } },
+      strictEnv
+    );
+    expect(res.status).toBe(401);
+  });
+
+  it('POST /v1/ads/verify-reward rejects malformed JSON with 400 MALFORMED_JSON', async () => {
+    const res = await app.request(
+      '/v1/ads/verify-reward',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-App-Instance-Id': 'ad_json_user_1',
+        },
+        body: '{invalid-json',
+      },
+      { ENVIRONMENT: 'test', DB: undefined as any }
+    );
+    expect(res.status).toBe(400);
+    const json = (await res.json()) as { error?: { code?: string } };
+    expect(json.error?.code).toBe('MALFORMED_JSON');
+  });
+
+  it('GET /v1/config returns version 1.1.1, maintenance_mode, and lifetime pricing', async () => {
+    const res = await app.request(
+      '/v1/config',
+      { method: 'GET', headers: { 'X-App-Instance-Id': 'cfg_user_1' } },
+      { ENVIRONMENT: 'test', DB: undefined as any }
+    );
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as any;
+    expect(json.version).toBe('1.1.1');
+    expect(json.maintenance_mode).toBe(false);
+    expect(json.pricing?.lifetime?.id).toBe('vibekit_pro_lifetime');
+  });
+
+  it('demo_ui preserves score 0 and escapes single quotes in escapeHtml', async () => {
+    const { getWebDemoHtml } = await import('../src/web/demo_ui');
+    const html = getWebDemoHtml();
+    expect(html).not.toContain('Number(data.score ?? 42) || 42');
+    expect(html).toContain('&#39;');
+  });
+
+  it('GET /v1/admin/ai-health recognizes NVIDIA_API_KEY fallback', async () => {
+    const res = await app.request(
+      '/v1/admin/ai-health',
+      {
+        method: 'GET',
+        headers: { Authorization: 'Bearer admin-test-secret' },
+      },
+      {
+        ENVIRONMENT: 'test',
+        ADMIN_SECRET: 'admin-test-secret',
+        GEMINI_API_KEY: 'gem_test_key',
+        NVIDIA_API_KEY: 'nvapi_test_key',
+        DB: {
+          prepare: () => ({
+            bind: () => ({ all: async () => ({ results: [] }) }),
+          }),
+        } as any,
+      }
+    );
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as { primaryProvider: string; fallbackProvider: string };
+    expect(json.primaryProvider).toBe('gemini');
+    expect(json.fallbackProvider).toBe('nvidia');
+  });
+
+  it('POST /v1/admin/installations/:id/resync returns 502 when Play verification fails', async () => {
+    const res = await app.request(
+      '/v1/admin/installations/u_resync_1/resync',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer admin-test-secret',
+          'X-Admin-Action': 'true',
+        },
+      },
+      {
+        ENVIRONMENT: 'production',
+        ADMIN_SECRET: 'admin-test-secret',
+        DB: {
+          prepare: (sql: string) => ({
+            bind: () => ({
+              all: async () =>
+                sql.includes('subscription_entitlements')
+                  ? {
+                      results: [
+                        {
+                          id: 'ent_1',
+                          product_id: 'vibekit_pro_monthly',
+                          status: 'ACTIVE',
+                          purchase_token: 'tok_resync_123456',
+                          order_id: 'ord_1',
+                        },
+                      ],
+                    }
+                  : { results: [] },
+              run: async () => ({ meta: { changes: 1 } }),
+            }),
+          }),
+        } as any,
+      }
+    );
+    expect(res.status).toBe(502);
+    const json = (await res.json()) as { success: boolean };
+    expect(json.success).toBe(false);
+  });
+
+  it('createAIProvider auto-detects NVIDIA_API_KEY when AI_PROVIDER and GEMINI_API_KEY are unset', async () => {
+    const { createAIProvider } = await import('../src/ai/factory');
+    const originalFetch = globalThis.fetch;
+    let calledUrl = '';
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      calledUrl = typeof input === 'string' ? input : input.toString();
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              finish_reason: 'stop',
+              message: { content: JSON.stringify({ suggestions: ['hey there'] }) },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as any;
+    try {
+      const provider = createAIProvider({
+        ENVIRONMENT: 'test',
+        NVIDIA_API_KEY: 'nvapi-auto-detect-test',
+        DB: undefined as any,
+      });
+      const out = await provider.generateReplies({
+        message: 'hi',
+        tone: 'Friendly',
+        language: 'English',
+        length: 'short',
+        count: 1,
+      });
+      expect(out).toEqual(['hey there']);
+      expect(calledUrl).toContain('integrate.api.nvidia.com');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('translateSqliteToPostgres translates DATE(\'now\') and GET /v1/admin/installations binds UTC date', async () => {
+    const { translateSqliteToPostgres } = await import('../src/db/neon_d1_adapter');
+    expect(translateSqliteToPostgres("WHERE u.usage_date = DATE('now')")).toContain(
+      "(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date::text"
+    );
+
+    let capturedSql = '';
+    let capturedArgs: unknown[] = [];
+    const mockDb = {
+      prepare: (sql: string) => ({
+        bind: (...args: unknown[]) => {
+          capturedSql = sql;
+          capturedArgs = args;
+          return {
+            all: async () => ({ results: [], success: true, meta: { changes: 0 } }),
+            first: async () => null,
+            run: async () => ({ success: true, meta: { changes: 0 } }),
+          };
+        },
+        all: async () => ({ results: [], success: true, meta: { changes: 0 } }),
+      }),
+    };
+
+    const res = await app.request(
+      '/v1/admin/installations',
+      { method: 'GET', headers: { Authorization: 'Bearer admin-test-secret' } },
+      { ENVIRONMENT: 'test', ADMIN_SECRET: 'admin-test-secret', DB: mockDb as any }
+    );
+    expect(res.status).toBe(200);
+    expect(capturedSql).not.toContain("DATE('now')");
+    expect(capturedArgs[0]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('fail-closed security guards reject unset ENVIRONMENT for SSV, RTDN, and referrals', async () => {
+    const unsetEnv: any = {
+      SKIP_SSV_VERIFY_FOR_DEV: 'true',
+      DB: undefined,
+    };
+
+    const verifyRes = await app.request(
+      '/v1/ads/verify-reward',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-App-Instance-Id': 'unset_env_user_1' },
+        body: JSON.stringify({ reward_id: 'rw_unset_1' }),
+      },
+      unsetEnv
+    );
+    expect(verifyRes.status).toBe(200);
+    const verifyJson = (await verifyRes.json()) as { verified: boolean; credits_added: number };
+    expect(verifyJson.verified).toBe(false);
+    expect(verifyJson.credits_added).toBe(0);
+
+    const rtdnRes = await app.request(
+      '/v1/purchases/rtdn',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: { data: btoa('{}') } }),
+      },
+      unsetEnv
+    );
+    expect(rtdnRes.status).toBe(401);
+
+    // Live Play Store Android clients do not yet send integrity_token on referral claim;
+    // keep referrals working unless REQUIRE_PLAY_INTEGRITY_FOR_REFERRALS=true is enabled.
+    const referralRes = await app.request(
+      '/v1/referrals/claim',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-App-Instance-Id': 'ref_unset_user_1' },
+        body: JSON.stringify({ referrer_code: 'RVOTHERUSER1' }),
+      },
+      { ...unsetEnv, REQUIRE_PLAY_INTEGRITY_FOR_REFERRALS: 'true' }
+    );
+    expect(referralRes.status).toBe(403);
+  });
+
+  it('QuotaManager deduplicates in-memory SSV rewards and isolates streak-freeze ad slots', async () => {
+    const { QuotaManager } = await import('../src/quota/quota_manager');
+    const qm = new QuotaManager({
+      ENVIRONMENT: 'test',
+      MAX_DAILY_REWARDS: '2',
+      REWARD_CREDITS_PER_AD: '3',
+      DB: undefined as any,
+    });
+    const instId = `inst_mem_ssv_${Date.now()}`;
+
+    // Freeze ad watched FIRST must not eat the 2 normal credit-ad slots
+    const freeze1 = await qm.recordSsvReward({
+      installationId: instId,
+      transactionId: `tx_f1_${instId}`,
+      rewardId: `rf_1_${instId}`,
+      keyId: 1,
+      isStreakFreeze: true,
+    });
+    expect(freeze1.success).toBe(true);
+
+    // Duplicate freeze tx rejected
+    const freezeDup = await qm.recordSsvReward({
+      installationId: instId,
+      transactionId: `tx_f1_${instId}`,
+      rewardId: `rf_1_${instId}`,
+      keyId: 1,
+      isStreakFreeze: true,
+    });
+    expect(freezeDup).toEqual({ success: false, reason: 'DUPLICATE_TRANSACTION' });
+
+    // Both credit ads still succeed
+    const credit1 = await qm.recordSsvReward({
+      installationId: instId,
+      transactionId: `tx_c1_${instId}`,
+      rewardId: `rc_1_${instId}`,
+      keyId: 1,
+    });
+    const credit1Dup = await qm.recordSsvReward({
+      installationId: instId,
+      transactionId: `tx_c1_retry_${instId}`,
+      rewardId: `rc_1_${instId}`,
+      keyId: 1,
+    });
+    const credit2 = await qm.recordSsvReward({
+      installationId: instId,
+      transactionId: `tx_c2_${instId}`,
+      rewardId: `rc_2_${instId}`,
+      keyId: 1,
+    });
+    const credit3 = await qm.recordSsvReward({
+      installationId: instId,
+      transactionId: `tx_c3_${instId}`,
+      rewardId: `rc_3_${instId}`,
+      keyId: 1,
+    });
+    expect(credit1.success).toBe(true);
+    expect(credit1Dup).toEqual({ success: false, reason: 'DUPLICATE_TRANSACTION' });
+    expect(credit2.success).toBe(true);
+    expect(credit3).toEqual({ success: false, reason: 'DAILY_REWARD_LIMIT_REACHED' });
+
+    const status = await qm.getQuotaStatus(instId);
+    expect(status.rewarded_credits_remaining).toBe(6);
+    expect(status.rewarded_ads_watched_today).toBe(2);
+    expect(await qm.getTotalRewardedAdsWatchedToday(instId)).toBe(3);
+  });
+
+  it('GET /v1/config keeps credit_packs false when ENABLE_CREDIT_PACKS is not true', async () => {
+    const mockDb = {
+      prepare: () => ({
+        bind: () => ({
+          first: async () => ({
+            config_key: 'app_remote_config',
+            value_json: JSON.stringify({ feature_flags: { credit_packs: true } }),
+            version: 1,
+            updated_by: 'admin@test',
+            created_at: new Date().toISOString(),
+          }),
+        }),
+      }),
+    };
+
+    const resOff = await app.request(
+      '/v1/config',
+      { method: 'GET', headers: { 'X-App-Instance-Id': 'cfg_pack_off' } },
+      { ENVIRONMENT: 'test', ENABLE_CREDIT_PACKS: 'false', DB: mockDb as any }
+    );
+    expect(resOff.status).toBe(200);
+    const jsonOff = (await resOff.json()) as any;
+    expect(jsonOff.feature_flags.credit_packs).toBe(false);
+
+    const resOn = await app.request(
+      '/v1/config',
+      { method: 'GET', headers: { 'X-App-Instance-Id': 'cfg_pack_on' } },
+      { ENVIRONMENT: 'test', ENABLE_CREDIT_PACKS: 'true', DB: mockDb as any }
+    );
+    expect(resOn.status).toBe(200);
+    const jsonOn = (await resOn.json()) as any;
+    expect(jsonOn.feature_flags.credit_packs).toBe(true);
+  });
+
+  it('rateLimiterMiddleware ignores spoofed forwarding headers when socket IP header is set', async () => {
+    const limitedApp = new Hono<any>();
+    limitedApp.use('*', rateLimiterMiddleware({ generalLimit: 2, windowSeconds: 60 }));
+    limitedApp.get('/ping', (c) => c.text('pong'));
+
+    const hit = (spoofedIp: string) =>
+      limitedApp.request(
+        '/ping',
+        {
+          headers: {
+            'x-replyvibe-client-ip': '203.0.113.10',
+            'X-Forwarded-For': spoofedIp,
+            'CF-Connecting-IP': spoofedIp,
+            'X-App-Instance-Id': 'same_user_spoof_test',
+          },
+        },
+        { ENVIRONMENT: 'production' }
+      );
+
+    expect((await hit('198.51.100.1')).status).toBe(200);
+    expect((await hit('198.51.100.2')).status).toBe(200);
+    expect((await hit('198.51.100.3')).status).toBe(429);
+  });
+
+  it('QuotaManager Neon SSV branch locks installation row and uses typed NULL checks in a batch', async () => {
+    const { QuotaManager } = await import('../src/quota/quota_manager');
+    let batchSqls: string[] = [];
+    const mockNeonDb = {
+      [Symbol.for('replyvibe.neon_d1_adapter')]: true,
+      prepare: (sql: string) => ({
+        _sql: sql,
+        bind: () => ({ _sql: sql, first: async () => null }),
+      }),
+      batch: async (stmts: Array<{ _sql: string }>) => {
+        batchSqls = stmts.map((s) => s._sql);
+        return [
+          { results: [], success: true, meta: { changes: 1 } },
+          { results: [{ inserted: 1 }], success: true, meta: { changes: 1 } },
+        ];
+      },
+    };
+    const qm = new QuotaManager({
+      ENVIRONMENT: 'test',
+      MAX_DAILY_REWARDS: '2',
+      REWARD_CREDITS_PER_AD: '3',
+      DB: mockNeonDb as any,
+    });
+    const res = await qm.recordSsvReward({
+      installationId: 'inst_neon_ssv',
+      transactionId: 'tx_neon_1',
+      keyId: 1,
+    });
+    expect(res).toEqual({ success: true });
+    expect(batchSqls).toHaveLength(2);
+    expect(batchSqls[0]).toContain('INSERT INTO installations');
+    expect(batchSqls[1]).toContain('?::text IS NULL');
+    expect(batchSqls[1]).toContain('?::text IS NOT NULL');
+  });
+
+  it('nightly cron endpoint fails closed without CRON_SECRET and runs maintenance with valid secret', async () => {
+    const mockDb = {
+      prepare: () => {
+        const stmt = {
+          run: async () => ({ success: true, meta: { changes: 0 } }),
+          first: async () => null,
+          all: async () => ({ results: [], success: true }),
+          bind: () => stmt,
+        };
+        return stmt;
+      },
+    };
+
+    const unauth = await app.request(
+      '/v1/internal/cron/nightly',
+      { method: 'POST' },
+      { ENVIRONMENT: 'production', DB: mockDb as any }
+    );
+    expect(unauth.status).toBe(401);
+
+    const wrong = await app.request(
+      '/v1/internal/cron/nightly',
+      { method: 'POST', headers: { Authorization: 'Bearer wrong' } },
+      { ENVIRONMENT: 'production', CRON_SECRET: 'super-cron-secret', DB: mockDb as any }
+    );
+    expect(wrong.status).toBe(401);
+
+    const ok = await app.request(
+      '/v1/internal/cron/nightly',
+      { method: 'GET', headers: { Authorization: 'Bearer super-cron-secret' } },
+      { ENVIRONMENT: 'production', CRON_SECRET: 'super-cron-secret', DB: mockDb as any }
+    );
+    expect(ok.status).toBe(200);
+    const json = (await ok.json()) as { success: boolean; purgedTables: string[] };
+    expect(json.success).toBe(true);
+    expect(json.purgedTables).toContain('rate_limit_counters');
+    expect(json.purgedTables).toContain('idempotency_keys');
+  });
+
+  it('concurrent duplicate Idempotency-Key returns 409 IDEMPOTENCY_IN_PROGRESS instead of double-charging', async () => {
+    const { IdempotencyRepository } = await import('../src/db/idempotency.repo');
+    const store = new Map<string, any>();
+    const mockDb = {
+      prepare: (sql: string) => ({
+        bind: (...args: unknown[]) => ({
+          first: async () => {
+            const [key, instId, endpoint] = args as string[];
+            const rec = store.get(`${instId}:${endpoint}:${key}`);
+            return rec ?? null;
+          },
+          run: async () => {
+            const s = sql.toLowerCase();
+            if (s.includes('insert into idempotency_keys')) {
+              const [key, instId, endpoint, reqHash, statusCode, createdAt, expiresAt] = args as any[];
+              const k = `${instId}:${endpoint}:${key}`;
+              const existing = store.get(k);
+              if (existing && existing.expires_at > createdAt) {
+                return { success: true, meta: { changes: 0 } };
+              }
+              store.set(k, {
+                idempotency_key: key,
+                installation_id: instId,
+                endpoint,
+                request_hash: reqHash,
+                response_json: '{"in_progress":true}',
+                status_code: statusCode,
+                created_at: createdAt,
+                expires_at: expiresAt,
+              });
+              return { success: true, meta: { changes: 1 } };
+            }
+            if (s.includes('delete from idempotency_keys')) {
+              const [key, instId, endpoint] = args as string[];
+              store.delete(`${instId}:${endpoint}:${key}`);
+              return { success: true, meta: { changes: 1 } };
+            }
+            return { success: true, meta: { changes: 0 } };
+          },
+        }),
+      }),
+    };
+
+    const repo = new IdempotencyRepository(mockDb as any);
+    const first = await repo.tryClaimInProgress({
+      key: 'idem_lock_1',
+      installationId: 'inst_1',
+      endpoint: '/v1/generations/reply',
+      requestHash: 'hash_a',
+    });
+    const second = await repo.tryClaimInProgress({
+      key: 'idem_lock_1',
+      installationId: 'inst_1',
+      endpoint: '/v1/generations/reply',
+      requestHash: 'hash_a',
+    });
+    const inFlight = await repo.getValidResponse('idem_lock_1', 'inst_1', '/v1/generations/reply');
+
+    expect(first).toBe('claimed');
+    expect(second).toBe('conflict');
+    expect(inFlight?.inProgress).toBe(true);
+
+    await repo.releaseClaim({
+      key: 'idem_lock_1',
+      installationId: 'inst_1',
+      endpoint: '/v1/generations/reply',
+    });
+    const afterRelease = await repo.getValidResponse('idem_lock_1', 'inst_1', '/v1/generations/reply');
+    expect(afterRelease).toBeNull();
+  });
+
+  it('ReferralsRepository.recordReferralAndAwardCredits commits referral and both credits atomically', async () => {
+    let batchSqls: string[] = [];
+    const mockD1 = {
+      prepare: (sql: string) => ({
+        _sql: sql,
+        bind: () => ({ _sql: sql }),
+      }),
+      batch: async (stmts: Array<{ _sql: string }>) => {
+        batchSqls = stmts.map((s) => s._sql);
+        return [
+          { results: [], success: true, meta: { changes: 1 } },
+          { results: [], success: true, meta: { changes: 1 } },
+          { results: [], success: true, meta: { changes: 1 } },
+          { results: [], success: true, meta: { changes: 1 } },
+        ];
+      },
+    };
+    const d1Repo = new ReferralsRepository(mockD1 as any);
+    expect(await d1Repo.recordReferralAndAwardCredits('referrer_1', 'referred_1', 2)).toBe('rewarded');
+    expect(batchSqls).toHaveLength(4);
+    expect(batchSqls[1]).toContain('INSERT INTO referrals');
+    expect(batchSqls[2]).toContain('WHERE changes() = 1');
+    expect(batchSqls[3]).toContain('WHERE changes() = 1');
+
+    let neonSqls: string[] = [];
+    const mockNeon = {
+      [Symbol.for('replyvibe.neon_d1_adapter')]: true,
+      prepare: (sql: string) => ({
+        _sql: sql,
+        bind: () => ({ _sql: sql }),
+      }),
+      batch: async (stmts: Array<{ _sql: string }>) => {
+        neonSqls = stmts.map((s) => s._sql);
+        return [
+          { results: [], success: true, meta: { changes: 1 } },
+          { results: [{ inserted: 0 }], success: true, meta: { changes: 1 } },
+        ];
+      },
+    };
+    const neonRepo = new ReferralsRepository(mockNeon as any);
+    expect(await neonRepo.recordReferralAndAwardCredits('referrer_1', 'referred_2', 2)).toBe('limit_reached');
+    expect(neonSqls).toHaveLength(2);
+    expect(neonSqls[0]).toContain('INSERT INTO installations');
+    expect(neonSqls[1]).toContain('WITH ref_inst AS');
   });
 });

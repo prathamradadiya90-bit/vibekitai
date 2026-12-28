@@ -118,7 +118,7 @@ class AchievementService {
       AchievementModel(
         id: 'vip_creator',
         title: 'VIP Creator',
-        description: 'Upgrade to VibeKit Pro or Lifetime VIP status.',
+        description: 'Upgrade to ReplyVibe Pro or Lifetime VIP status.',
         icon: 'vip_creator',
         xpReward: 500,
         bonusCredits: 0,

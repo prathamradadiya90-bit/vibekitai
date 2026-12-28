@@ -206,7 +206,7 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
                         ),
                       ),
                       Text(
-                        '${((unlockedCount / totalCount) * 100).round()}% Completed',
+                        '${((unlockedCount / totalCount) * 100).round()}% Badges',
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,

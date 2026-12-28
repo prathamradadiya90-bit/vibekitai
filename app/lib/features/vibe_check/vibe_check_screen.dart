@@ -225,6 +225,7 @@ class _VibeCheckScreenState extends ConsumerState<VibeCheckScreen> {
               request: request,
               caller: () => ref.read(apiClientProvider).checkVibe(request),
               getCreditsRemaining: (res) => res.creditsRemaining,
+      isOfflineFallback: (res) => res.isOfflineFallback,
               buildHistoryItems: (res) => [
                 HistoryItem(
                   id: const Uuid().v4(),
@@ -265,7 +266,7 @@ class _VibeCheckScreenState extends ConsumerState<VibeCheckScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Daily Credits Used'),
         content: const Text(
-          'You have reached your daily free generation limit. Upgrade to VibeKit Pro or watch a rewarded video ad to continue.',
+          'You have reached your daily free generation limit. Upgrade to ReplyVibe Pro or watch a rewarded video ad to continue.',
         ),
         actions: [
           TextButton(

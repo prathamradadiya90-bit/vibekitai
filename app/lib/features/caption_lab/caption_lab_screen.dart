@@ -120,6 +120,7 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
           request: request,
           caller: () => ref.read(apiClientProvider).generateCaption(request),
           getCreditsRemaining: (res) => res.creditsRemaining,
+      isOfflineFallback: (res) => res.isOfflineFallback,
           buildHistoryItems: (res) {
             final items = <HistoryItem>[];
             if (res.captions.isNotEmpty) {
@@ -167,7 +168,7 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Daily Credits Used'),
         content: const Text(
-          'You have reached your daily free generation limit. Upgrade to VibeKit Pro or watch a rewarded video ad to continue.',
+          'You have reached your daily free generation limit. Upgrade to ReplyVibe Pro or watch a rewarded video ad to continue.',
         ),
         actions: [
           TextButton(

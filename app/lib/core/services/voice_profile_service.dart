@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import '../../models/generation_models.dart';
 import '../../models/voice_profile.dart';
 
@@ -15,6 +16,16 @@ class VoiceProfileService {
     r'\b(AI|DM|DMS|OK|ID|VIP|CEO|HR|PR|UK|US|USA|TV|FYI|RSVP|ASAP|IRL|FAQ)\b',
   );
 
+  static String _safeTruncateUtf16(String input, int maxCodeUnits) {
+    if (input.length <= maxCodeUnits) return input;
+    final buf = StringBuffer();
+    for (final char in input.characters) {
+      if (buf.length + char.length > maxCodeUnits) break;
+      buf.write(char);
+    }
+    return buf.toString();
+  }
+
   /// Prepends a concise voice framing tag when space within [maxLength] allows.
   static String applyToInputPrompt(
     String rawPrompt, {
@@ -23,25 +34,19 @@ class VoiceProfileService {
   }) {
     final trimmed = rawPrompt.trim();
     if (!profile.enabled || trimmed.isEmpty) {
-      return trimmed.length > maxLength
-          ? trimmed.substring(0, maxLength)
-          : trimmed;
+      return _safeTruncateUtf16(trimmed, maxLength);
     }
 
     final note = profile.personaNote.trim();
     if (note.isEmpty) {
-      return trimmed.length > maxLength
-          ? trimmed.substring(0, maxLength)
-          : trimmed;
+      return _safeTruncateUtf16(trimmed, maxLength);
     }
 
     final prefix = '[Voice: $note] ';
     if (trimmed.length + prefix.length <= maxLength) {
       return '$prefix$trimmed';
     }
-    return trimmed.length > maxLength
-        ? trimmed.substring(0, maxLength)
-        : trimmed;
+    return _safeTruncateUtf16(trimmed, maxLength);
   }
 
   /// Applies casing and emoji cleanup rules deterministically across any text output.

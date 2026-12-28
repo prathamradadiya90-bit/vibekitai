@@ -7,6 +7,7 @@ healthRoute.get('/health', (c) => {
   return c.json({
     status: 'healthy',
     timestamp: new Date().toISOString(),
-    version: '1.0.0',
+    version: '1.1.1',
+    database: c.env.DB || c.env.DATABASE_URL ? 'configured' : 'unconfigured',
   });
 });

@@ -55,12 +55,14 @@ void main() {
       expect(CardStyle.minimalNote.label, 'Note');
     });
 
-    test('CardFontFamily enum defines 4 versatile typography presets', () {
-      expect(CardFontFamily.values.length, 4);
+    test('CardFontFamily enum defines 6 versatile typography presets', () {
+      expect(CardFontFamily.values.length, 6);
       expect(CardFontFamily.modernSans.label, 'Modern Sans');
       expect(CardFontFamily.editorialSerif.label, 'Editorial Serif');
       expect(CardFontFamily.boldImpact.label, 'Bold Impact');
       expect(CardFontFamily.techMono.label, 'Cyber Mono');
+      expect(CardFontFamily.cleanOutfit.label, 'Clean Outfit');
+      expect(CardFontFamily.spaceGrotesk.label, 'Space Grotesk');
     });
 
     testWidgets('CardCanvas renders quote layout cleanly', (tester) async {

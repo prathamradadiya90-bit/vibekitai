@@ -48,6 +48,7 @@ class _BioLabScreenState extends ConsumerState<BioLabScreen> {
     'WhatsApp',
     'LinkedIn',
     'Twitter/X',
+    'Dating App',
     'General Profile',
   ];
 
@@ -100,6 +101,7 @@ class _BioLabScreenState extends ConsumerState<BioLabScreen> {
           request: req,
           caller: () => ref.read(apiClientProvider).generateBio(req),
           getCreditsRemaining: (res) => res.creditsRemaining,
+      isOfflineFallback: (res) => res.isOfflineFallback,
           buildHistoryItems: (res) {
             final items = <HistoryItem>[];
             for (final bio in res.bios) {

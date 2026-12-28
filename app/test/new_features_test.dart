@@ -145,14 +145,11 @@ Delivered
       await tester.pumpAndSettle();
 
       expect(find.text('Paste text'), findsOneWidget);
-      await tester.ensureVisible(find.text('Writing options'));
-      await tester.tap(find.text('Writing options'));
-      await tester.pumpAndSettle();
-      expect(find.text('Texting voice'), findsOneWidget);
+      expect(find.text('Voice'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Texting voice'));
+      await tester.ensureVisible(find.text('Voice'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Texting voice'));
+      await tester.tap(find.text('Voice'));
       await tester.pumpAndSettle();
 
       expect(find.text('My Texting Voice'), findsOneWidget);
@@ -166,7 +163,7 @@ Delivered
       await tester.tap(find.text('Apply Texting Voice'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Texting voice on'), findsOneWidget);
+      expect(find.text('Voice On'), findsOneWidget);
       expect(prefs.getVoiceProfileJson(), contains('lowercase'));
     });
 

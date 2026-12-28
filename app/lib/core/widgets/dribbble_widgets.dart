@@ -90,7 +90,7 @@ class MixedWeightHeadline extends StatelessWidget {
   }
 }
 
-/// A message bubble with menu lines opens the ReplyVibe navigation.
+/// A pill menu button opens the ReplyVibe navigation sheet.
 class CircularMenuButton extends StatelessWidget {
   const CircularMenuButton({super.key, required this.onTap});
 
@@ -98,14 +98,37 @@ class CircularMenuButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton.filled(
-      tooltip: 'Open navigation',
-      onPressed: onTap,
-      icon: const Icon(Icons.chat_outlined),
-      style: IconButton.styleFrom(
-        backgroundColor: context.activeInk,
-        foregroundColor: context.activeOnInk,
-        minimumSize: const Size.square(48),
+    return Tooltip(
+      message: 'Open navigation',
+      child: Material(
+        color: context.activeInk,
+        borderRadius: BorderRadius.circular(999),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(999),
+          child: SizedBox(
+            height: 42,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 11),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.menu_rounded,
+                      size: 18, color: context.activeOnInk),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Menu',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: context.activeOnInk,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

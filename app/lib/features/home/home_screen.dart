@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:vibekit_ai/core/constants/writing_languages.dart';
 import 'package:vibekit_ai/core/widgets/language_picker.dart';
 import '../studio/widgets/voice_profile_sheet.dart';
+import '../referrals/presentation/referral_modal.dart';
 import '../../core/widgets/studio_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +14,7 @@ import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../../core/network/api_exception.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/services/achievement_service.dart';
 import '../../core/services/voice_profile_service.dart';
@@ -72,7 +74,9 @@ enum StudioTab {
 class _VibeModeOption {
   final String id;
   final String label;
-  const _VibeModeOption(this.id, this.label);
+  final IconData icon;
+  final String hint;
+  const _VibeModeOption(this.id, this.label, this.icon, this.hint);
 }
 
 class _QuickStarter {
@@ -155,14 +159,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   ];
 
   static const _vibeModes = [
-    _VibeModeOption('flags', 'Flag Scanner'),
-    _VibeModeOption('decoder', 'Text Decrypter'),
-    _VibeModeOption('roast', 'Roast Me'),
-    _VibeModeOption('polish', 'Vibe Polish'),
-    _VibeModeOption('dating', 'Date Doctor'),
-    _VibeModeOption('chemistry', 'Chemistry Match'),
-    _VibeModeOption('work', 'Boss Mode'),
-    _VibeModeOption('overthinking', 'Overthinking Fix'),
+    _VibeModeOption('flags', 'Flag Scanner', Icons.flag_outlined,
+        'Spot green, yellow & red flags'),
+    _VibeModeOption('decoder', 'Text Decrypter', Icons.search_rounded,
+        'Decode what they really meant'),
+    _VibeModeOption('roast', 'Roast Me', Icons.local_fire_department_outlined,
+        'Playful, brutally honest take'),
+    _VibeModeOption('polish', 'Vibe Polish', Icons.auto_awesome_outlined,
+        'Smooth out tone & warmth'),
+    _VibeModeOption('dating', 'Date Doctor', Icons.favorite_border_rounded,
+        'Flirty check, zero cringe'),
+    _VibeModeOption('chemistry', 'Chemistry Match', Icons.bolt_rounded,
+        'Read mutual effort & spark'),
+    _VibeModeOption('story', 'Story Slider', Icons.camera_alt_outlined,
+        'Smooth replies to any story'),
+    _VibeModeOption('revival', 'Ghost Revival', Icons.replay_rounded,
+        'Restart a faded chat cleanly'),
+    _VibeModeOption('excuse', 'Graceful Bail', Icons.event_busy_outlined,
+        'Cancel plans without guilt'),
+    _VibeModeOption('apology', 'Mature Apology', Icons.handshake_outlined,
+        'Own it without overdoing it'),
+    _VibeModeOption('work', 'Boss Mode', Icons.work_outline_rounded,
+        'Sharp, calm & professional'),
+    _VibeModeOption('overthinking', 'Overthinking Fix',
+        Icons.psychology_outlined, 'Calm down a spiral draft'),
   ];
 
   static const _captionVibes = [
@@ -174,6 +194,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     'Humorous',
     'Savage',
     'Poetic',
+    'Professional',
+    'Inspirational',
+    'Chill',
+    'Hustle',
   ];
 
   static const _bioVibes = [
@@ -268,8 +292,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       };
 
   String get _placeholder => switch (_activeTab) {
-        StudioTab.reply => 'Paste a message to reply to...',
-        StudioTab.vibeCheck => 'Paste a chat or draft to analyze...',
+        StudioTab.reply => switch (_replyTone) {
+            'Savage' => 'Paste what they dared to text you...',
+            'Flirty' => 'Drop the text or opener you\'re hesitating on...',
+            'Rizz' => 'Paste their message — let\'s cook a comeback...',
+            'Opener' => 'Describe their bio, prompt, or vibe...',
+            'Unbothered' => 'Paste the drama you want to calmly close...',
+            'Professional' => 'Paste the email, Slack, or client message...',
+            _ => 'Paste a message to reply to...',
+          },
+        StudioTab.vibeCheck => switch (_vibeMode) {
+            'revival' => 'Paste the last message before the chat went quiet...',
+            'excuse' => 'Describe the plan you need to gracefully cancel...',
+            'apology' => 'Share what happened and who you\'re apologizing to...',
+            'story' => 'Describe their story photo, song, or caption...',
+            _ => 'Paste a chat or draft to analyze...',
+          },
         StudioTab.caption => 'Describe your photo or reel...',
         StudioTab.bio => 'Share your vibe, role, or interests...',
       };
@@ -391,6 +429,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _inputFocusNode.requestFocus();
   }
 
+  String _safeTruncate(String input, int maxCodeUnits) {
+    if (input.length <= maxCodeUnits) return input;
+    final buf = StringBuffer();
+    for (final ch in input.characters) {
+      if (buf.length + ch.length > maxCodeUnits) break;
+      buf.write(ch);
+    }
+    return buf.toString();
+  }
+
   Future<void> _toggleFavorite(String text) async {
     final db = ref.read(localDatabaseProvider);
     final category = switch (_activeTab) {
@@ -403,7 +451,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       content: text,
       type: _activeTab.id,
       category: category,
-      title: text.length > 40 ? '${text.substring(0, 40)}...' : text,
+      title: text.length > 40 ? '${_safeTruncate(text, 40)}...' : text,
     );
     if (!mounted) return;
     ref.read(historyRevisionProvider.notifier).state++;
@@ -416,12 +464,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     });
   }
 
-  Future<void> _handleGenerate() async {
+  Future<void> _handleGenerate({String? replyLengthOverride}) async {
     final text = _textController.text.trim();
     if (text.isEmpty) {
       _inputFocusNode.requestFocus();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Type a prompt or tap a starter below')),
+      );
+      return;
+    }
+
+    if (text.length > _maxChars) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Please shorten your ${_activeTab.label.toLowerCase()} input to $_maxChars characters.',
+          ),
+        ),
       );
       return;
     }
@@ -434,17 +493,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     switch (tab) {
       case StudioTab.reply:
         final contextual = '[Context: $_replyContext] $text';
+        final contextFits =
+            _replyContext.isNotEmpty && contextual.length <= _maxChars;
+        if (_replyContext.isNotEmpty && !contextFits && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Message is near the limit; context tag omitted.'),
+              duration: Duration(seconds: 2),
+            ),
+          );
+        }
         final req = ReplyRequest(
           message: VoiceProfileService.applyToInputPrompt(
-            _replyContext.isNotEmpty && contextual.length <= _maxChars
-                ? contextual
-                : text,
+            contextFits ? contextual : text,
             profile: voiceProfile,
             maxLength: _maxChars,
           ),
           tone: _replyTone,
           language: _selectedLanguage,
-          length: _replyLength,
+          length: replyLengthOverride ?? _replyLength,
           count: 3,
         );
         success = await ref.read(replyGenerationProvider.notifier).execute(
@@ -464,7 +531,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     (s) => HistoryItem(
                       id: const Uuid().v4(),
                       title: text.length > 40
-                          ? '${text.substring(0, 40)}...'
+                          ? '${_safeTruncate(text, 40)}...'
                           : text,
                       content: s,
                       type: 'reply',
@@ -543,7 +610,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     (c) => HistoryItem(
                       id: const Uuid().v4(),
                       title: text.length > 40
-                          ? '${text.substring(0, 40)}...'
+                          ? '${_safeTruncate(text, 40)}...'
                           : text,
                       content: res.hashtags.isEmpty
                           ? c
@@ -635,9 +702,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   void _handleRemix(String preset) {
+    String? replyLengthOverride;
     setState(() {
       if (preset == 'shorter' && _activeTab == StudioTab.reply) {
-        _replyLength = 'short';
+        replyLengthOverride = 'short';
       } else if (preset == 'bolder') {
         if (_activeTab == StudioTab.reply) _replyTone = 'Savage';
         if (_activeTab == StudioTab.caption) _captionVibe = 'Confident';
@@ -645,7 +713,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         if (_activeTab == StudioTab.vibeCheck) _vibeMode = 'roast';
       }
     });
-    _handleGenerate();
+    _handleGenerate(replyLengthOverride: replyLengthOverride);
   }
 
   Future<void> _watchRewardedAd() async {
@@ -670,7 +738,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final apiClient = ref.read(apiClientProvider);
       final quotaNotifier = ref.read(quotaProvider.notifier);
       final userId = ref.read(preferencesServiceProvider).getAppInstanceId();
-      final nonce = await apiClient.requestAdNonce();
+      String? nonce;
+      try {
+        nonce = await apiClient.requestAdNonce(purpose: 'credits');
+      } on ApiException catch (e) {
+        if (e.statusCode == 429 || e.code == 'DAILY_REWARD_LIMIT_REACHED') {
+          notify(e.message);
+          return;
+        }
+      }
       if (!mounted || ref.read(quotaProvider).isPro) return;
 
       final timestamp = DateTime.now().millisecondsSinceEpoch;
@@ -781,20 +857,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   bool get _hasActiveResult => switch (_activeTab) {
-        StudioTab.reply => ref.read(replyGenerationProvider).result != null ||
-            ref.read(replyGenerationProvider).isGenerating ||
-            ref.read(replyGenerationProvider).errorMessage != null,
+        StudioTab.reply => ref.watch(replyGenerationProvider).result != null ||
+            ref.watch(replyGenerationProvider).isGenerating ||
+            ref.watch(replyGenerationProvider).errorMessage != null,
         StudioTab.vibeCheck =>
-          ref.read(vibeCheckGenerationProvider).result != null ||
-              ref.read(vibeCheckGenerationProvider).isGenerating ||
-              ref.read(vibeCheckGenerationProvider).errorMessage != null,
+          ref.watch(vibeCheckGenerationProvider).result != null ||
+              ref.watch(vibeCheckGenerationProvider).isGenerating ||
+              ref.watch(vibeCheckGenerationProvider).errorMessage != null,
         StudioTab.caption =>
-          ref.read(captionGenerationProvider).result != null ||
-              ref.read(captionGenerationProvider).isGenerating ||
-              ref.read(captionGenerationProvider).errorMessage != null,
-        StudioTab.bio => ref.read(bioGenerationProvider).result != null ||
-            ref.read(bioGenerationProvider).isGenerating ||
-            ref.read(bioGenerationProvider).errorMessage != null,
+          ref.watch(captionGenerationProvider).result != null ||
+              ref.watch(captionGenerationProvider).isGenerating ||
+              ref.watch(captionGenerationProvider).errorMessage != null,
+        StudioTab.bio => ref.watch(bioGenerationProvider).result != null ||
+            ref.watch(bioGenerationProvider).isGenerating ||
+            ref.watch(bioGenerationProvider).errorMessage != null,
       };
 
   bool get _isGenerating => switch (_activeTab) {
@@ -898,7 +974,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                         : context.textPrimary),
                                 onSelected: (_) {
                                   HapticFeedback.selectionClick();
-                                  setState(() => _activeTab = tab);
+                                  setState(() {
+                                    _activeTab = tab;
+                                    if (_textController.text.length >
+                                        _maxChars) {
+                                      final trimmed = _safeTruncate(
+                                          _textController.text, _maxChars);
+                                      _textController.value = TextEditingValue(
+                                        text: trimmed,
+                                        selection: TextSelection.collapsed(
+                                            offset: trimmed.length),
+                                      );
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                              'Shortened draft to $_maxChars chars for ${tab.label}.'),
+                                          duration: const Duration(seconds: 2),
+                                        ),
+                                      );
+                                    }
+                                  });
                                 },
                               ),
                           ]),
@@ -986,11 +1082,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             const SizedBox(height: 22),
                             _buildResultsStream(context),
                           ],
-                          const SizedBox(height: 36),
+                          const SizedBox(height: 16),
+                          const AdaptiveBannerWidget(),
+                          const SizedBox(height: 16),
+                          _buildDiscoveryStrip(context),
+                          const SizedBox(height: 52),
                         ],
                       ),
                     ),
-                    const AdaptiveBannerWidget(),
                   ],
                 ),
               ),
@@ -1057,9 +1156,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         maxLines: 2, overflow: TextOverflow.ellipsis),
                     trailing: const Icon(Icons.arrow_forward_rounded, size: 18),
                     onTap: () {
-                      final text = prompt.length > _maxChars
-                          ? prompt.substring(0, _maxChars)
-                          : prompt;
+                      final text = _safeTruncate(prompt, _maxChars);
                       setState(() => _textController.value = TextEditingValue(
                             text: text,
                             selection:
@@ -1195,6 +1292,58 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ),
 
+          if (_activeTab == StudioTab.vibeCheck) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 36,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                itemCount: _vibeModes.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 6),
+                itemBuilder: (context, idx) {
+                  final mode = _vibeModes[idx];
+                  final selected = mode.id == _vibeMode;
+                  return ChoiceChip(
+                    avatar: Icon(
+                      mode.icon,
+                      size: 14,
+                      color: selected
+                          ? context.activeOnInk
+                          : context.textSecondary,
+                    ),
+                    label: Text(mode.label),
+                    showCheckmark: false,
+                    selected: selected,
+                    selectedColor: context.activeInk,
+                    backgroundColor: context.surfaceBg,
+                    visualDensity: VisualDensity.compact,
+                    labelStyle: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: selected
+                          ? context.activeOnInk
+                          : context.textPrimary,
+                    ),
+                    onSelected: (_) {
+                      HapticFeedback.selectionClick();
+                      setState(() => _vibeMode = mode.id);
+                    },
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              _vibeModes.firstWhere((m) => m.id == _vibeMode).hint,
+              style: TextStyle(
+                fontSize: 12,
+                color: context.textSecondary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+
           const SizedBox(height: 14),
 
           Wrap(
@@ -1202,13 +1351,38 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               runSpacing: 6,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                _buildPrimaryModePicker(),
+                if (_activeTab != StudioTab.vibeCheck) _buildPrimaryModePicker(),
                 LanguagePicker(
                   selectedLanguage: _selectedLanguage,
                   onChanged: (l) {
                     setState(() => _selectedLanguage = l);
                     ref.read(languageProvider.notifier).setLanguage(l);
                   },
+                ),
+                ActionChip(
+                  avatar: Icon(
+                    Icons.record_voice_over_outlined,
+                    size: 15,
+                    color: ref.watch(voiceProfileProvider).enabled
+                        ? context.activeOnInk
+                        : context.textPrimary,
+                  ),
+                  label: Text(
+                    ref.watch(voiceProfileProvider).enabled
+                        ? 'Voice On'
+                        : 'Voice',
+                  ),
+                  backgroundColor: ref.watch(voiceProfileProvider).enabled
+                      ? context.activeInk
+                      : context.surfaceBg,
+                  labelStyle: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: ref.watch(voiceProfileProvider).enabled
+                        ? context.activeOnInk
+                        : context.textPrimary,
+                  ),
+                  onPressed: () => VoiceProfileSheet.show(context),
                 ),
                 TextButton.icon(
                   onPressed: _pasteFromClipboard,
@@ -1286,9 +1460,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     PopupMenuButton<String>(
                       tooltip: 'Use a saved prompt',
                       onSelected: (prompt) {
-                        final text = prompt.length > _maxChars
-                            ? prompt.substring(0, _maxChars)
-                            : prompt;
+                        final text = _safeTruncate(prompt, _maxChars);
                         setState(() => _textController.value = TextEditingValue(
                             text: text,
                             selection:
@@ -1312,9 +1484,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       options: _activeTab == StudioTab.caption
                           ? const [
                               'Instagram',
+                              'Instagram Reels',
+                              'Instagram Post',
                               'TikTok',
                               'WhatsApp Status',
-                              'YouTube Shorts'
+                              'YouTube Shorts',
+                              'Threads & X',
+                              'General Social Media'
                             ]
                           : const [
                               'Instagram',
@@ -1333,17 +1509,70 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         }
                       }),
                     ),
-                  ActionChip(
-                    avatar:
-                        const Icon(Icons.record_voice_over_outlined, size: 16),
-                    label: Text(ref.watch(voiceProfileProvider).enabled
-                        ? 'Texting voice on'
-                        : 'Texting voice'),
-                    onPressed: () => VoiceProfileSheet.show(context),
-                  ),
                 ]),
         ],
       ),
+    );
+  }
+
+  Widget _buildDiscoveryStrip(BuildContext context) {
+    final auraId = ref.watch(auraArchetypeProvider);
+    final auraInfo = AuraArchetypeInfo.fromId(auraId);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final auraCard = _DiscoveryCard(
+          backgroundColor: context.blushCard,
+          icon: Icons.radar_rounded,
+          badge: auraInfo != null ? 'YOUR AURA' : '60S QUIZ',
+          title: auraInfo != null ? auraInfo.shortTitle : 'Aura Quiz',
+          subtitle: auraInfo != null
+              ? 'Tap to view radar or use ${auraInfo.defaultTone} tone'
+              : 'Find your texting archetype & unlock voice preset',
+          onTap: () => context.push('/aura-radar'),
+        );
+        final sparkCard = _DiscoveryCard(
+          backgroundColor: context.mistCard,
+          icon: Icons.lightbulb_outline_rounded,
+          badge: '+25 XP',
+          title: 'Daily Spark',
+          subtitle: 'Try today’s prompt challenge & grow your streak',
+          onTap: () => context.push('/challenge'),
+        );
+        final inviteCard = _DiscoveryCard(
+          backgroundColor: context.lavenderCard,
+          icon: Icons.card_giftcard_rounded,
+          badge: '+2 CREDITS',
+          title: 'Invite Friends',
+          subtitle: 'Share your code — you both earn 2 free credits',
+          onTap: () => ReferralModal.show(context),
+        );
+
+        if (constraints.maxWidth < 520) {
+          return Column(
+            children: [
+              auraCard,
+              const SizedBox(height: 10),
+              sparkCard,
+              const SizedBox(height: 10),
+              inviteCard,
+            ],
+          );
+        }
+        return Column(
+          children: [
+            Row(
+              children: [
+                Expanded(child: auraCard),
+                const SizedBox(width: 12),
+                Expanded(child: sparkCard),
+              ],
+            ),
+            const SizedBox(height: 12),
+            inviteCard,
+          ],
+        );
+      },
     );
   }
 
@@ -1377,6 +1606,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Widget _buildResultsStream(BuildContext context) {
+    final referralCode =
+        ref.read(preferencesServiceProvider).getReferralCode();
     final remixRow = Wrap(
       spacing: 8,
       runSpacing: 4,
@@ -1407,6 +1638,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 content: res.suggestions[i],
                 subtitle: 'Option 0${i + 1}',
                 category: 'reply',
+                referralCode: referralCode,
                 isFavorite: _favoritedTexts.contains(res.suggestions[i]),
                 onFavoriteToggle: () => _toggleFavorite(res.suggestions[i]),
               ),
@@ -1487,6 +1719,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 content: res.rewrites[i],
                 subtitle: 'Rewrite 0${i + 1}',
                 category: 'vibe_check',
+                referralCode: referralCode,
                 isFavorite: _favoritedTexts.contains(res.rewrites[i]),
                 onFavoriteToggle: () => _toggleFavorite(res.rewrites[i]),
               ),
@@ -1507,6 +1740,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 content: res.captions[i],
                 subtitle: 'Caption 0${i + 1}',
                 category: 'caption',
+                referralCode: referralCode,
                 isFavorite: _favoritedTexts.contains(res.captions[i]),
                 onFavoriteToggle: () => _toggleFavorite(res.captions[i]),
               ),
@@ -1574,6 +1808,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 content: res.bios[i],
                 subtitle: 'Bio 0${i + 1}',
                 category: 'bio',
+                referralCode: referralCode,
                 isFavorite: _favoritedTexts.contains(res.bios[i]),
                 onFavoriteToggle: () => _toggleFavorite(res.bios[i]),
               ),
@@ -1601,6 +1836,81 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
+class _DiscoveryCard extends StatelessWidget {
+  const _DiscoveryCard({
+    required this.backgroundColor,
+    required this.icon,
+    required this.badge,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final Color backgroundColor;
+  final IconData icon;
+  final String badge;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: backgroundColor,
+      borderRadius: BorderRadius.circular(22),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(22),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: context.surfaceBg,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(icon, size: 17, color: context.textPrimary),
+                  ),
+                  const Spacer(),
+                  BlackStatPill(label: badge),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: context.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                subtitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.35,
+                  color: context.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _PillDropdown<T> extends StatelessWidget {
   const _PillDropdown({
     required this.value,
@@ -1620,12 +1930,17 @@ class _PillDropdown<T> extends StatelessWidget {
       onSelected: onSelected,
       color: context.surfaceBg,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      elevation: 8,
+      constraints: const BoxConstraints(maxHeight: 300, minWidth: 168),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: context.borderCol),
+      ),
       itemBuilder: (ctx) => options
           .map(
             (opt) => PopupMenuItem<T>(
               value: opt,
-              height: 38,
+              height: 40,
               child: Row(
                 children: [
                   Expanded(
@@ -1633,8 +1948,9 @@ class _PillDropdown<T> extends StatelessWidget {
                       labelBuilder(opt),
                       style: TextStyle(
                         fontSize: 13,
+                        color: context.textPrimary,
                         fontWeight:
-                            opt == value ? FontWeight.w700 : FontWeight.w400,
+                            opt == value ? FontWeight.w700 : FontWeight.w500,
                       ),
                     ),
                   ),

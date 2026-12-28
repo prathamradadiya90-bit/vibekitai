@@ -24,20 +24,19 @@ class ReviewPromptService {
       _instance ??= ReviewPromptService._();
   ReviewPromptService._();
 
-  /// Increments successful generation counter and checks if review should be prompted.
+  /// Called when user completes a generation. Prompts on/after 2nd generation when eligible.
   Future<void> onGenerationCompleted(BuildContext context) async {
     final prefs = await SharedPreferences.getInstance();
     final count = (prefs.getInt(_kKeyTotalGenerations) ?? 0) + 1;
     await prefs.setInt(_kKeyTotalGenerations, count);
 
-    // Prompt specifically on the 2nd successful generation
-    if (count == 2) {
+    if (count >= 2) {
       final shouldPrompt = await _canPrompt(prefs);
       if (shouldPrompt && context.mounted) {
         // Small delay so user sees their output first
         await Future.delayed(const Duration(milliseconds: 600));
         if (context.mounted) {
-          await showReviewDialog(context, source: '2nd_generation');
+          await showReviewDialog(context, source: 'generation_$count');
         }
       }
     }
@@ -70,7 +69,9 @@ class ReviewPromptService {
   /// Displays the review prompt modal.
   Future<void> showReviewDialog(BuildContext context,
       {required String source}) async {
+    if (!context.mounted) return;
     final prefs = await SharedPreferences.getInstance();
+    if (!context.mounted) return;
     await prefs.setInt(
         _kKeyLastPromptTime, DateTime.now().millisecondsSinceEpoch);
 

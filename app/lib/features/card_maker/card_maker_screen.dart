@@ -1,4 +1,5 @@
 import '../../core/widgets/workspace_title.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
@@ -16,6 +17,7 @@ import '../../core/services/share_service.dart';
 import '../../core/services/analytics_service.dart';
 import '../../core/services/achievement_service.dart';
 import '../../core/utils/clipboard_parser.dart';
+import '../../core/widgets/adaptive_banner_widget.dart';
 import '../../core/widgets/app_bottom_nav.dart';
 import '../../core/widgets/motion_widgets.dart';
 import '../../models/history_item.dart';
@@ -51,6 +53,9 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
   double _fontSize = 20.0;
   bool _isExporting = false;
   bool _isSavingFavorite = false;
+  bool _challengeAwarded = false;
+  bool _watermarkUnlockedForSession = false;
+  bool _isLoadingRewardAd = false;
   int _activeEditorTab =
       0; // 0: Content, 1: Style & Templates, 2: Typography & Ratio
 
@@ -163,7 +168,165 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
     if (template.id == 'cyberpunk_neon' && streak.isMilestoneClaimed(14)) {
       return true;
     }
-    return false;
+    return ref
+        .read(preferencesServiceProvider)
+        .isTemplateTempUnlocked(template.id);
+  }
+
+  Future<void> _showUnlockTemplateSheet(CardTemplate template) async {
+    const canOfferAd = !kIsWeb || kDebugMode;
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Unlock ${template.name}',
+                style: Theme.of(sheetCtx).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                canOfferAd
+                    ? 'Watch a short ad to unlock this template for 24 hours, or upgrade to Pro for every template forever.'
+                    : 'Upgrade to Pro in the Android app to unlock every premium template forever.',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: context.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 18),
+              if (canOfferAd) ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: _isLoadingRewardAd
+                        ? null
+                        : () {
+                            Navigator.pop(sheetCtx);
+                            _watchAdForTemplateUnlock(template);
+                          },
+                    icon: const Icon(Icons.play_circle_outline_rounded),
+                    label: const Text('Watch ad · Unlock for 24h'),
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(sheetCtx);
+                    context.push('/paywall');
+                  },
+                  icon: const Icon(Icons.workspace_premium_outlined),
+                  label: const Text('Upgrade to Pro'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _watchAdForTemplateUnlock(CardTemplate template) async {
+    if (_isLoadingRewardAd) return;
+    setState(() => _isLoadingRewardAd = true);
+    final adMob = ref.read(adMobServiceProvider);
+    final prefs = ref.read(preferencesServiceProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    var earned = false;
+    final closed = Completer<void>();
+    try {
+      final shown = await adMob.showRewardedAd(
+        onRewardEarned: (_) => earned = true,
+        onAdClosed: () {
+          if (!closed.isCompleted) closed.complete();
+        },
+        onAdFailed: () {
+          if (!closed.isCompleted) closed.complete();
+        },
+      );
+      if (shown) await closed.future;
+      if (earned) {
+        await prefs.grantTemplateTempUnlock(template.id);
+        if (mounted) {
+          setState(() => _selectedTemplate = template);
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text('${template.name} unlocked for 24 hours!'),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      } else {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Ad unavailable right now. Please try again shortly.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Could not load ad right now. Please try again.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoadingRewardAd = false);
+    }
+  }
+
+  Future<void> _watchAdForWatermarkRemoval() async {
+    if (_isLoadingRewardAd) return;
+    setState(() => _isLoadingRewardAd = true);
+    final adMob = ref.read(adMobServiceProvider);
+    final messenger = ScaffoldMessenger.of(context);
+    var earned = false;
+    final closed = Completer<void>();
+    try {
+      final shown = await adMob.showRewardedAd(
+        onRewardEarned: (_) => earned = true,
+        onAdClosed: () {
+          if (!closed.isCompleted) closed.complete();
+        },
+        onAdFailed: () {
+          if (!closed.isCompleted) closed.complete();
+        },
+      );
+      if (shown) await closed.future;
+      if (earned && mounted) {
+        setState(() => _watermarkUnlockedForSession = true);
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Watermark removed for your next export!'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      } else if (!earned) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Ad unavailable right now. Please try again shortly.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Could not load ad right now. Please try again.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoadingRewardAd = false);
+    }
   }
 
   void _shuffleInspiration() {
@@ -213,9 +376,19 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
       return;
     }
     final cleaned = ClipboardParser.cleanChatSnippet(raw);
-    final bounded = cleaned.length > 300 ? cleaned.substring(0, 300) : cleaned;
+    final bounded = _safeTruncate(cleaned, 300);
     HapticFeedback.selectionClick();
     _textController.text = bounded;
+  }
+
+  String _safeTruncate(String input, int maxCodeUnits) {
+    if (input.length <= maxCodeUnits) return input;
+    final buf = StringBuffer();
+    for (final ch in input.characters) {
+      if (buf.length + ch.length > maxCodeUnits) break;
+      buf.write(ch);
+    }
+    return buf.toString();
   }
 
   Future<void> _copyTextToClipboard() async {
@@ -259,7 +432,7 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
         await db.insertItem(
           HistoryItem(
             id: const Uuid().v4(),
-            title: text.length > 30 ? '${text.substring(0, 30)}...' : text,
+            title: text.length > 30 ? '${_safeTruncate(text, 30)}...' : text,
             content: text,
             type: 'card',
             category: _selectedTemplate.name,
@@ -274,13 +447,14 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
         await ShareService.shareImage(
           filePath ?? '',
           text: text,
-          installationId: publicReferralCode,
+          referralCode: publicReferralCode,
           imageBytes: pngBytes,
         );
         if (!mounted) return;
         AnalyticsService.instance.logShareCard();
         ref.read(streakProvider.notifier).recordAction('card_export');
-        if (widget.fromChallenge) {
+        if (widget.fromChallenge && !_challengeAwarded) {
+          _challengeAwarded = true;
           await prefs.incrementChallengesSolved();
           if (mounted) {
             ref.read(streakProvider.notifier).recordAction('challenge');
@@ -294,6 +468,9 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
               .checkAndUnlockAchievements(context: context);
         }
 
+        if (_watermarkUnlockedForSession && mounted) {
+          setState(() => _watermarkUnlockedForSession = false);
+        }
         if (mounted) ref.read(adMobServiceProvider).showInterstitialAd();
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -383,7 +560,7 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
   Widget build(BuildContext context) {
     final quota = ref.watch(quotaProvider);
     final streak = ref.watch(streakProvider);
-    final showWatermark = !quota.isPro;
+    final showWatermark = !quota.isPro && !_watermarkUnlockedForSession;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return AppNavigationScaffold(
@@ -426,7 +603,7 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                   ),
                 ),
                 Container(
-                  constraints: const BoxConstraints(maxHeight: 440),
+                  constraints: BoxConstraints(maxHeight: wide ? 440 : 300),
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
                     color: context.editorialAccentSoft,
@@ -507,11 +684,13 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
 
                     const SizedBox(height: 16),
                     _buildBottomActionBar(isDark),
+                    const SizedBox(height: 12),
+                    const AdaptiveBannerWidget(),
                   ],
                 ));
 
             return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+              padding: EdgeInsets.fromLTRB(20, 16, 20, wide ? 36 : 48),
               child: wide
                   ? Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -790,7 +969,9 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
             ),
             if (!isPro)
               Text(
-                'Pro unlocks more templates',
+                (!kIsWeb || kDebugMode)
+                    ? 'Tap locked palettes to unlock 24h via ad'
+                    : 'Pro unlocks more templates',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
           ],
@@ -811,7 +992,7 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                 child: InkWell(
                   onTap: () {
                     if (!isUnlocked) {
-                      context.push('/paywall');
+                      _showUnlockTemplateSheet(t);
                       return;
                     }
                     HapticFeedback.selectionClick();
@@ -913,6 +1094,17 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
           fontSize: 10.5,
           fontWeight: weight,
           color: color),
+      CardFontFamily.cleanOutfit => TextStyle(
+          fontFamily: 'Outfit',
+          fontSize: 11,
+          fontWeight: weight,
+          color: color),
+      CardFontFamily.spaceGrotesk => TextStyle(
+          fontFamily: 'Space Grotesk',
+          fontSize: 10.5,
+          fontWeight: weight,
+          color: color,
+          letterSpacing: -0.2),
     };
   }
 
@@ -932,43 +1124,46 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        Row(
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
           children: CardFontFamily.values.map((font) {
             final isSelected = _selectedFont == font;
-            return Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3),
-                child: TactileScale(
-                  child: InkWell(
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      setState(() => _selectedFont = font);
-                    },
-                    borderRadius: BorderRadius.circular(12),
-                    child: AnimatedContainer(
-                      duration: AppDurations.fast,
-                      curve: AppCurves.espressoPour,
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      decoration: BoxDecoration(
+            return SizedBox(
+              width: 96,
+              child: TactileScale(
+                child: InkWell(
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _selectedFont = font);
+                  },
+                  borderRadius: BorderRadius.circular(12),
+                  child: AnimatedContainer(
+                    duration: AppDurations.fast,
+                    curve: AppCurves.espressoPour,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? context.activeInk
+                          : (isDark
+                              ? AppColors.surfaceCardDark
+                              : AppColors.surfaceCardLight),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
                         color: isSelected
                             ? context.activeInk
                             : (isDark
-                                ? AppColors.surfaceCardDark
-                                : AppColors.surfaceCardLight),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: isSelected
-                              ? context.activeInk
-                              : (isDark
-                                  ? AppColors.borderDark
-                                  : AppColors.borderLight),
-                        ),
+                                ? AppColors.borderDark
+                                : AppColors.borderLight),
                       ),
-                      child: Center(
-                        child: Text(
-                          font.label.split(' ').last,
-                          style: _previewFontStyle(font, isSelected, isDark),
-                        ),
+                    ),
+                    child: Center(
+                      child: Text(
+                        font.label.split(' ').last,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _previewFontStyle(font, isSelected, isDark),
                       ),
                     ),
                   ),
@@ -1177,7 +1372,9 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                 child: Text(
                   isPro
                       ? 'Pro Active: Export cards in crisp high-dpi without watermarks.'
-                      : 'Free exports include subtle watermark. Upgrade to Pro for watermark-free cards.',
+                      : _watermarkUnlockedForSession
+                          ? 'Watermark removed for your next export!'
+                          : 'Free exports include subtle watermark. Watch an ad to remove it once, or go Pro.',
                   style: TextStyle(
                     fontSize: 11,
                     color: isDark
@@ -1186,6 +1383,19 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                   ),
                 ),
               ),
+              if (!isPro &&
+                  !_watermarkUnlockedForSession &&
+                  (!kIsWeb || kDebugMode))
+                TextButton.icon(
+                  onPressed:
+                      _isLoadingRewardAd ? null : _watchAdForWatermarkRemoval,
+                  icon: const Icon(Icons.play_circle_outline_rounded, size: 15),
+                  label: const Text('Remove'),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                ),
             ],
           ),
         ),

@@ -66,7 +66,9 @@ adminRoute.get('/me', (c) => {
 // 2. Dashboard Analytics & KPIs
 adminRoute.get('/dashboard', async (c) => {
   const statsRepo = new StatsRepository(c.env.DB);
-  const summary = await statsRepo.getDashboardSummary();
+  const rawFree = parseInt(c.env.MAX_DAILY_FREE_CREDITS ?? '3', 10);
+  const maxDailyFree = Number.isFinite(rawFree) && rawFree > 0 ? rawFree : 3;
+  const summary = await statsRepo.getDashboardSummary(maxDailyFree);
   return c.json(summary);
 });
 
@@ -100,6 +102,7 @@ adminRoute.get('/installations', async (c) => {
   const limit = parseBoundedInt(c.req.query('limit'), 50, 1, 100);
   const offset = parseBoundedInt(c.req.query('offset'), 0, 0, 100000);
 
+  const todayUtc = new Date().toISOString().slice(0, 10);
   let query = `
     SELECT i.id, i.created_at, i.last_active_at, i.is_pro, i.pro_expires_at,
            b.reason as ban_reason, b.created_at as banned_at,
@@ -108,15 +111,16 @@ adminRoute.get('/installations', async (c) => {
            COALESCE(s.current_streak, 0) as streak
     FROM installations i
     LEFT JOIN bans b ON i.id = b.installation_id
-    LEFT JOIN daily_usage u ON i.id = u.installation_id AND u.usage_date = DATE('now')
+    LEFT JOIN daily_usage u ON i.id = u.installation_id AND u.usage_date = ?
     LEFT JOIN streaks s ON i.id = s.installation_id
     WHERE 1=1
   `;
-  const binds: (string | number)[] = [];
+  const binds: (string | number)[] = [todayUtc];
 
   if (search.length > 0) {
-    query += ' AND i.id LIKE ?';
-    binds.push(`%${search}%`);
+    const escapedSearch = search.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_');
+    query += " AND i.id LIKE ? ESCAPE '\\'";
+    binds.push(`%${escapedSearch}%`);
   }
 
   if (isPro === 'true' || isPro === '1') {
@@ -284,43 +288,58 @@ adminRoute.post('/installations/:id/ban', async (c) => {
   });
 });
 
-// 7. Force-Resync Entitlement from Google Play
+// 7. Force-Resync Entitlements from Google Play
 adminRoute.post('/installations/:id/resync', async (c) => {
   const adminUser = c.get('adminUser')!;
   const id = c.req.param('id');
 
-  const ent = await c.env.DB
-    .prepare('SELECT * FROM subscription_entitlements WHERE installation_id = ? ORDER BY verified_at DESC LIMIT 1')
+  const entsRes = await c.env.DB
+    .prepare('SELECT * FROM subscription_entitlements WHERE installation_id = ? ORDER BY verified_at DESC')
     .bind(id)
-    .first<{ id: string; product_id: string; status: string; purchase_token: string; order_id: string | null }>();
+    .all<{ id: string; product_id: string; status: string; purchase_token: string; order_id: string | null }>();
 
-  let syncedStatus = ent?.status || 'NO_SUBSCRIPTION';
-  if (ent) {
+  const ents = entsRes.results ?? [];
+  let syncedStatus = ents[0]?.status || 'NO_SUBSCRIPTION';
+  let syncedCount = 0;
+  let failedCount = 0;
+  const errors: string[] = [];
+
+  if (ents.length > 0) {
     const quotaManager = new QuotaManager(c.env);
-    if (LIFETIME_PRODUCTS.has(ent.product_id)) {
-      const v = await verifyProductPurchase(c.env, ent.product_id, ent.purchase_token, { acknowledge: true });
-      if (v.ok) {
-        if (v.purchased) {
-          await quotaManager.activatePro(id, ent.product_id, ent.purchase_token, v.orderId ?? ent.order_id, null, 'ACTIVE');
-          syncedStatus = 'ACTIVE';
+    for (const ent of ents) {
+      if (LIFETIME_PRODUCTS.has(ent.product_id)) {
+        const v = await verifyProductPurchase(c.env, ent.product_id, ent.purchase_token, { acknowledge: true });
+        if (v.ok) {
+          syncedCount++;
+          if (v.purchased) {
+            await quotaManager.activatePro(id, ent.product_id, ent.purchase_token, v.orderId ?? ent.order_id, null, 'ACTIVE');
+            syncedStatus = 'ACTIVE';
+          } else {
+            await quotaManager.handleSubscriptionLifecycleUpdate({
+              purchaseToken: ent.purchase_token,
+              status: 'REVOKED',
+              expiresAt: new Date().toISOString(),
+            });
+            if (syncedCount === 1) syncedStatus = 'REVOKED';
+          }
         } else {
+          failedCount++;
+          errors.push(`${ent.product_id}: ${v.reason}`);
+        }
+      } else {
+        const v = await verifySubscriptionPurchase(c.env, ent.product_id, ent.purchase_token);
+        if (v.ok) {
+          syncedCount++;
           await quotaManager.handleSubscriptionLifecycleUpdate({
             purchaseToken: ent.purchase_token,
-            status: 'REVOKED',
-            expiresAt: new Date().toISOString(),
+            status: v.status,
+            expiresAt: v.expiresAt ?? undefined,
           });
-          syncedStatus = 'REVOKED';
+          if (syncedCount === 1 || v.status === 'ACTIVE') syncedStatus = v.status;
+        } else {
+          failedCount++;
+          errors.push(`${ent.product_id}: ${v.reason}`);
         }
-      }
-    } else {
-      const v = await verifySubscriptionPurchase(c.env, ent.product_id, ent.purchase_token);
-      if (v.ok) {
-        await quotaManager.handleSubscriptionLifecycleUpdate({
-          purchaseToken: ent.purchase_token,
-          status: v.status,
-          expiresAt: v.expiresAt ?? undefined,
-        });
-        syncedStatus = v.status;
       }
     }
   }
@@ -330,13 +349,29 @@ adminRoute.post('/installations/:id/resync', async (c) => {
     adminEmail: adminUser.email,
     action: 'RESYNC_ENTITLEMENT',
     targetId: id,
-    details: { hasEntitlement: Boolean(ent), productId: ent?.product_id, syncedStatus },
+    details: { hasEntitlement: ents.length > 0, syncedCount, failedCount, syncedStatus, errors },
   });
+
+  if (failedCount > 0 && syncedCount === 0) {
+    return c.json(
+      {
+        success: false,
+        message: `Failed to resynchronize entitlements for ${id}.`,
+        status: syncedStatus,
+        errors,
+      },
+      502
+    );
+  }
 
   return c.json({
     success: true,
-    message: `Entitlements for ${id} re-synchronized.`,
+    message:
+      failedCount > 0
+        ? `Partially synchronized entitlements for ${id} (${syncedCount} ok, ${failedCount} failed).`
+        : `Entitlements for ${id} re-synchronized.`,
     status: syncedStatus,
+    ...(errors.length > 0 ? { errors } : {}),
   });
 });
 
@@ -539,14 +574,43 @@ adminRoute.get('/ai-health', async (c) => {
 
   const successRate = total > 0 ? Math.round((successes / total) * 100) : 100;
 
-  const activeFallback = c.env.FALLBACK_AI_PROVIDER || 'groq';
+  const primaryProvider =
+    c.env.AI_PROVIDER?.toLowerCase().trim() ||
+    (c.env.GEMINI_API_KEY
+      ? 'gemini'
+      : c.env.NVIDIA_API_KEY
+      ? 'nvidia'
+      : c.env.GROQ_API_KEY
+      ? 'groq'
+      : c.env.OPENROUTER_API_KEY
+      ? 'openrouter'
+      : c.env.OPENAI_API_KEY
+      ? 'openai'
+      : 'gemini');
+
+  const activeFallback =
+    c.env.FALLBACK_AI_PROVIDER?.toLowerCase().trim() ||
+    (primaryProvider !== 'nvidia' && c.env.NVIDIA_API_KEY
+      ? 'nvidia'
+      : primaryProvider !== 'groq' && c.env.GROQ_API_KEY
+      ? 'groq'
+      : primaryProvider !== 'openrouter' && c.env.OPENROUTER_API_KEY
+      ? 'openrouter'
+      : primaryProvider !== 'openai' && c.env.OPENAI_API_KEY
+      ? 'openai'
+      : '');
   const fallbackConfigured = Boolean(
-    (activeFallback === 'openrouter' && c.env.OPENROUTER_API_KEY) ||
-    (activeFallback === 'groq' && c.env.GROQ_API_KEY)
+    activeFallback &&
+      (c.env.FALLBACK_AI_API_KEY ||
+        (activeFallback === 'nvidia' && c.env.NVIDIA_API_KEY) ||
+        (activeFallback === 'groq' && c.env.GROQ_API_KEY) ||
+        (activeFallback === 'openrouter' && c.env.OPENROUTER_API_KEY) ||
+        (activeFallback === 'openai' && c.env.OPENAI_API_KEY) ||
+        (activeFallback === 'gemini' && c.env.GEMINI_API_KEY))
   );
 
   return c.json({
-    primaryProvider: c.env.AI_PROVIDER || 'gemini',
+    primaryProvider,
     fallbackProvider: fallbackConfigured ? activeFallback : 'none',
     todayMetrics: {
       totalCalls: total,

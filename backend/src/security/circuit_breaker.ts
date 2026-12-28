@@ -51,8 +51,8 @@ export class AICircuitBreaker {
         `INSERT INTO ai_daily_budget (stat_date, total_spend_usd, max_budget_usd, is_tripped, updated_at)
          VALUES (?, ?, ?, CASE WHEN ? >= ? THEN 1 ELSE 0 END, ?)
          ON CONFLICT(stat_date) DO UPDATE SET
-           total_spend_usd = total_spend_usd + excluded.total_spend_usd,
-           is_tripped = CASE WHEN (total_spend_usd + excluded.total_spend_usd) >= max_budget_usd THEN 1 ELSE 0 END,
+           total_spend_usd = ai_daily_budget.total_spend_usd + excluded.total_spend_usd,
+           is_tripped = CASE WHEN (ai_daily_budget.total_spend_usd + excluded.total_spend_usd) >= ai_daily_budget.max_budget_usd THEN 1 ELSE 0 END,
            updated_at = excluded.updated_at`
       )
       .bind(today, actualCostUsd, this.defaultMaxBudgetUsd, actualCostUsd, this.defaultMaxBudgetUsd, now)

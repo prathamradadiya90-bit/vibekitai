@@ -76,7 +76,7 @@ Future<bool> showReportAiContentDialog(
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Help keep VibeKit safe. Select why this AI response is inappropriate:',
+                    'Help keep ReplyVibe safe. Select why this AI response is inappropriate:',
                     style: TextStyle(fontSize: 13, color: textSecCol),
                   ),
                   const SizedBox(height: 14),

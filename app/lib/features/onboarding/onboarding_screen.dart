@@ -23,12 +23,35 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   int _currentPage = 0;
 
   String _selectedTone = 'Witty';
+  int _selectedVibeSample = 0;
 
   static const _repliesByTone = {
     'Witty': 'Depends — does this conversation come with a good story?',
     'Warm': 'I would love that. Tell me what time works best for you.',
     'Savage': 'Not ignoring, just maintaining an aura of mystery.',
     'Direct': 'Free after 7 PM. Let me know the place.',
+  };
+
+  static const _vibeSamples = [
+    (
+      text: 'hey u up?',
+      score: 34,
+      badge: 'Low Effort',
+      verdict: 'Reads vague and last-minute. Give yourself a better opening line.',
+    ),
+    (
+      text: 'That cafe you mentioned is stuck in my head. Free Thursday?',
+      score: 92,
+      badge: 'Green Flag',
+      verdict: 'Specific, warm, and confident. Easy to say yes to.',
+    ),
+  ];
+
+  static const _languagePreviews = {
+    'English': 'Smooth move — coffee on you this Friday?',
+    'Hinglish': 'Smooth move yaar — is Friday coffee tumhari taraf se?',
+    'Hindi': 'बढ़िया चाल है — इस शुक्रवार कॉफी तुम्हारी तरफ से?',
+    'Gujarati': 'મસ્ત વાત છે — આ શુક્રવારે કોફી તારા તરફથી?',
   };
 
   Future<void> _completeOnboarding() async {
@@ -98,16 +121,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   _buildPage(
                     title: 'Keep track of your credits.',
                     description:
-                        'Your credits show how many more times you can ask for suggestions.',
+                        'Tap a draft to preview Vibe Check. Daily credits reset free every day.',
                     icon: Icons.bolt_rounded,
-                    child: Card(
-                        child: ListTile(
-                      leading: Icon(Icons.account_circle_outlined,
-                          color: context.editorialAccent),
-                      title: const Text('Account'),
-                      subtitle: const Text(
-                          'See your balance and daily streak in your account.'),
-                    )),
+                    child: _buildVibeDemoCard(),
                   ),
                   _buildPage(
                     title: 'Write in your natural voice.',
@@ -268,11 +284,197 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
   }
 
+  Widget _buildVibeDemoCard() {
+    final sample = _vibeSamples[_selectedVibeSample];
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: context.blushCard,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: context.surfaceBg,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.radar_rounded,
+                    size: 19, color: context.textPrimary),
+              ),
+              const SizedBox(width: 10),
+              BlackStatPill(label: '${sample.score}/100 · ${sample.badge}'),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (int i = 0; i < _vibeSamples.length; i++)
+                ChoiceChip(
+                  label: Text(i == 0 ? 'Dry draft' : 'Confident draft'),
+                  showCheckmark: false,
+                  selected: _selectedVibeSample == i,
+                  selectedColor: context.activeInk,
+                  backgroundColor: context.surfaceBg,
+                  labelStyle: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: _selectedVibeSample == i
+                        ? context.activeOnInk
+                        : context.textPrimary,
+                  ),
+                  onSelected: (_) => setState(() => _selectedVibeSample = i),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: context.surfaceBg,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 180),
+              child: Column(
+                key: ValueKey(_selectedVibeSample),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '“${sample.text}”',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: context.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SegmentedPillMeter(
+                    progress: sample.score / 100,
+                    activeColor: sample.score >= 70
+                        ? AppColors.periwinkle
+                        : AppColors.blushPink,
+                    segments: 8,
+                    height: 14,
+                    gap: 4,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    sample.verdict,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.4,
+                      color: context.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Icon(Icons.bolt_rounded, size: 16, color: context.editorialAccent),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  '3 free AI generations daily + build streaks for bonus rewards.',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: context.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildLanguageChoice() {
     final currentLanguage = ref.watch(languageProvider);
-    return LanguagePicker(
-        selectedLanguage: currentLanguage,
-        onChanged: (language) =>
-            ref.read(languageProvider.notifier).setLanguage(language));
+    final previewText = _languagePreviews[currentLanguage] ??
+        'Write naturally in $currentLanguage — replies stay effortless.';
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: context.mistCard,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const BlackStatPill(label: '95 Languages'),
+              const Spacer(),
+              LanguagePicker(
+                selectedLanguage: currentLanguage,
+                onChanged: (language) =>
+                    ref.read(languageProvider.notifier).setLanguage(language),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: _languagePreviews.keys.map((lang) {
+              final selected = lang == currentLanguage;
+              return ChoiceChip(
+                label: Text(lang),
+                showCheckmark: false,
+                selected: selected,
+                selectedColor: context.activeInk,
+                backgroundColor: context.surfaceBg,
+                labelStyle: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? context.activeOnInk : context.textPrimary,
+                ),
+                onSelected: (_) =>
+                    ref.read(languageProvider.notifier).setLanguage(lang),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: context.surfaceBg,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 180),
+              child: Text(
+                previewText,
+                key: ValueKey(currentLanguage),
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w600,
+                  height: 1.45,
+                  color: context.textPrimary,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Tap the language pill above anytime to search all 95 languages.',
+            style: TextStyle(fontSize: 12, color: context.textSecondary),
+          ),
+        ],
+      ),
+    );
   }
 }

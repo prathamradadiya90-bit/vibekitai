@@ -144,10 +144,10 @@ purchasesRoute.get('/subscription/status', async (c) => {
 
 // 3. Google Play Real-Time Developer Notifications (RTDN) via Cloud Pub/Sub
 purchasesRoute.post('/purchases/rtdn', async (c) => {
-  // Cloud Pub/Sub push token authentication (required in production; optional in dev/test)
-  const isProd = c.env.ENVIRONMENT === 'production';
+  // Cloud Pub/Sub push token authentication (required outside explicit dev/test)
+  const isDevOrTest = c.env.ENVIRONMENT === 'development' || c.env.ENVIRONMENT === 'test';
   const expectedToken = c.env.RTDN_WEBHOOK_TOKEN;
-  if (isProd && !expectedToken) {
+  if (!isDevOrTest && !expectedToken) {
     return c.json(
       { error: { code: 'UNAUTHORIZED', message: 'RTDN webhook authentication is not configured.' } },
       401

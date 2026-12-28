@@ -29,7 +29,9 @@ referralsRoute.post('/referrals/claim', async (c) => {
     return c.json({ error: { code: 'SELF_REFERRAL', message: 'Cannot refer your own installation' } }, 400);
   }
 
-  // Enforce Play Integrity strictly whenever a token is provided or explicitly required by env
+  // Enforce Play Integrity strictly whenever a token is provided or explicitly required.
+  // Keep REQUIRE_PLAY_INTEGRITY_FOR_REFERRALS opt-in until the live Play Store Android
+  // client ships Play Integrity token generation so active users are never locked out.
   const requireIntegrity = c.env.REQUIRE_PLAY_INTEGRITY_FOR_REFERRALS === 'true';
   if (integrity_token || requireIntegrity) {
     const packageName = c.env.GOOGLE_PLAY_PACKAGE_NAME || 'com.vibekit.vibekit_ai';

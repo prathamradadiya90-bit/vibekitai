@@ -228,8 +228,11 @@ class BillingService extends ChangeNotifier {
         notifyListeners();
         onSubscriptionStateChanged?.call(SubscriptionState.inactive);
         onProStatusChanged?.call(false);
-        onBillingMessage
-            ?.call('Subscription is canceled or expired in Google Play.');
+        // Only surface a snackbar for active purchases, not background restore checks on every resume
+        if (purchase.status == PurchaseStatus.purchased) {
+          onBillingMessage
+              ?.call('Subscription is canceled or expired in Google Play.');
+        }
       }
       return _isPermanentRejection(e);
     }

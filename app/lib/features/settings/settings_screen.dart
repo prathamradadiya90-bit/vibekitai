@@ -13,6 +13,7 @@ import '../../core/widgets/app_bottom_nav.dart';
 import '../../core/widgets/language_picker.dart';
 import '../../core/widgets/motion_widgets.dart';
 import '../streaks/providers/streak_provider.dart';
+import '../referrals/presentation/referral_modal.dart';
 import '../studio/widgets/voice_profile_sheet.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -25,6 +26,14 @@ class SettingsScreen extends ConsumerStatefulWidget {
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   int _versionTapCount = 0;
   bool _developerModeUnlocked = false;
+  late final Future<bool> _privacyOptionsRequiredFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _privacyOptionsRequiredFuture =
+        ref.read(adMobServiceProvider).isPrivacyOptionsRequired();
+  }
 
   Future<void> _showKeyboardSetup() async {
     final openSettings = await showDialog<bool>(
@@ -124,6 +133,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await ref.read(voiceProfileProvider.notifier).reset();
       await ref.read(languageProvider.notifier).setLanguage('English');
       await ref.read(themeModeProvider.notifier).setTheme(ThemeMode.light);
+      ref.read(notificationEnabledProvider.notifier).state = true;
       ref.read(historyRevisionProvider.notifier).state++;
 
       if (mounted) {
@@ -374,6 +384,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
+  Future<void> _setNotificationsEnabled(bool enabled) async {
+    final prefs = ref.read(preferencesServiceProvider);
+    final notifications = ref.read(notificationServiceProvider);
+    if (enabled) {
+      final granted = await notifications.requestPermission();
+      if (!mounted) return;
+      if (!granted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+                'Enable notification permission in device settings to turn on reminders.'),
+          ),
+        );
+        return;
+      }
+      await notifications.scheduleDailyStreakReminder();
+    } else {
+      await notifications.cancelAll();
+    }
+    await prefs.setNotificationsEnabled(enabled);
+    if (!mounted) return;
+    ref.read(notificationEnabledProvider.notifier).state = enabled;
+  }
+
   Future<void> _showLanguagePickerModal(String current) async {
     final language = await chooseWritingLanguage(context, current);
     if (mounted && language != null) {
@@ -490,7 +524,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(quota.isPro ? 'VibeKit Pro' : 'Free Member',
+                      Text(quota.isPro ? 'ReplyVibe Pro' : 'Free Member',
                           style: Theme.of(context)
                               .textTheme
                               .headlineSmall
@@ -582,53 +616,40 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   icon: Icons.notifications_active_outlined,
                   iconColor: const Color(0xFFE11D48),
                   title: 'Daily Streak Reminders',
-                  subtitle: ref
-                          .watch(preferencesServiceProvider)
-                          .getNotificationsEnabled()
+                  subtitle: ref.watch(notificationEnabledProvider)
                       ? 'Scheduled daily to protect your streak'
                       : 'Paused',
                   trailing: Switch.adaptive(
-                    value: ref
-                        .watch(preferencesServiceProvider)
-                        .getNotificationsEnabled(),
+                    value: ref.watch(notificationEnabledProvider),
                     onChanged: (enabled) async {
                       HapticFeedback.selectionClick();
-                      final prefs = ref.read(preferencesServiceProvider);
-                      final notifications =
-                          ref.read(notificationServiceProvider);
-                      await prefs.setNotificationsEnabled(enabled);
-                      if (enabled) {
-                        await notifications.requestPermission();
-                        await notifications.scheduleDailyStreakReminder();
-                      } else {
-                        await notifications.cancelAll();
-                      }
-                      if (mounted) setState(() {});
+                      await _setNotificationsEnabled(enabled);
                     },
                   ),
-                  onTap: () async {
-                    final prefs = ref.read(preferencesServiceProvider);
-                    final next = !prefs.getNotificationsEnabled();
-                    final notifications = ref.read(notificationServiceProvider);
-                    await prefs.setNotificationsEnabled(next);
-                    if (next) {
-                      await notifications.requestPermission();
-                      await notifications.scheduleDailyStreakReminder();
-                    } else {
-                      await notifications.cancelAll();
-                    }
-                    if (mounted) setState(() {});
-                  },
+                  onTap: () => _setNotificationsEnabled(
+                    !ref.read(notificationEnabledProvider),
+                  ),
                 ),
                 _buildDivider(borderCol),
                 _buildSettingTile(
                   icon: Icons.restore_rounded,
                   iconColor: const Color(0xFF0284C7),
                   title: 'Restore Purchases',
-                  subtitle: 'Sync previous Google Play Pro subscription',
+                  subtitle: kIsWeb
+                      ? 'Available in the Android app via Google Play'
+                      : 'Sync previous Google Play Pro subscription',
                   trailing: const Icon(Icons.chevron_right_rounded, size: 20),
                   onTap: () async {
                     HapticFeedback.lightImpact();
+                    if (kIsWeb) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                              'Purchase restore is available on the Android app.'),
+                        ),
+                      );
+                      return;
+                    }
                     final billing = ref.read(billingServiceProvider);
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
@@ -649,6 +670,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               isDark: isDark,
               borderCol: borderCol,
               children: [
+                _buildSettingTile(
+                  icon: Icons.card_giftcard_rounded,
+                  iconColor: const Color(0xFFDB2777),
+                  title: 'Refer & Earn Credits',
+                  subtitle: 'Enter a friend\'s code or view your invite stats',
+                  trailing: const Icon(Icons.chevron_right_rounded, size: 20),
+                  onTap: () => ReferralModal.show(context),
+                ),
+                _buildDivider(borderCol),
                 _buildSettingTile(
                   icon: Icons.share_rounded,
                   iconColor: const Color(0xFFD97706),
@@ -720,7 +750,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   onTap: () => context.push('/privacy-policy'),
                 ),
                 FutureBuilder<bool>(
-                  future: ref.read(adMobServiceProvider).isPrivacyOptionsRequired(),
+                  future: _privacyOptionsRequiredFuture,
                   builder: (context, snapshot) {
                     if (snapshot.data != true) return const SizedBox.shrink();
                     return Column(

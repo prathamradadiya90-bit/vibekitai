@@ -13,8 +13,9 @@ configRoute.get('/config', async (c) => {
   const baseConfig = {
     app_name: 'VibeKit AI',
     display_name: 'ReplyVibe AI',
-    version: '1.1.0',
+    version: '1.1.1',
     model: cfg.geminiModel,
+    maintenance_mode: false,
     daily_free_credits: cfg.maxDailyFreeCredits,
     reward_credits_per_ad: cfg.rewardCreditsPerAd,
     max_daily_rewards: cfg.maxDailyRewards,
@@ -23,6 +24,7 @@ configRoute.get('/config', async (c) => {
       weekly: { id: 'vibekit_pro_weekly', default_inr: 49 },
       monthly: { id: 'vibekit_pro_monthly', default_inr: 99 },
       yearly: { id: 'vibekit_pro_yearly', default_inr: 699, trial_days: 3 },
+      lifetime: { id: 'vibekit_pro_lifetime', default_inr: 1499 },
     },
     feature_flags: {
       bio_lab: true,
@@ -62,28 +64,35 @@ configRoute.get('/config', async (c) => {
       };
 
       const safeTopLevel = pick<typeof baseConfig>(ov, [
+        'maintenance_mode',
         'daily_free_credits',
         'reward_credits_per_ad',
         'max_daily_rewards',
         'monthly_pro_credits',
       ]);
 
+      const remoteFlags = pick<typeof baseConfig.feature_flags>(ov.feature_flags, [
+        'bio_lab',
+        'streaks_and_rewards',
+        'interstitial_ads',
+        'referrals',
+        'credit_packs',
+      ]);
+      // Env flag ENABLE_CREDIT_PACKS is the authoritative master switch so clients never
+      // purchase a credit pack that POST /v1/purchases/credit-pack would reject with 403.
+      const envCreditPacksEnabled = c.env.ENABLE_CREDIT_PACKS === 'true';
+
       return c.json({
         ...baseConfig,
         ...safeTopLevel,
         pricing: {
           ...baseConfig.pricing,
-          ...pick<typeof baseConfig.pricing>(ov.pricing, ['weekly', 'monthly', 'yearly']),
+          ...pick<typeof baseConfig.pricing>(ov.pricing, ['weekly', 'monthly', 'yearly', 'lifetime']),
         },
         feature_flags: {
           ...baseConfig.feature_flags,
-          ...pick<typeof baseConfig.feature_flags>(ov.feature_flags, [
-            'bio_lab',
-            'streaks_and_rewards',
-            'interstitial_ads',
-            'referrals',
-            'credit_packs',
-          ]),
+          ...remoteFlags,
+          credit_packs: envCreditPacksEnabled && (remoteFlags.credit_packs ?? true),
         },
         ad_settings: {
           ...baseConfig.ad_settings,

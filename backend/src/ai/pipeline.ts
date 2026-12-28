@@ -1,7 +1,7 @@
 import { Context } from 'hono';
 import { z } from 'zod';
 import { AppHonoEnv } from '../types';
-import { ValidationError, QuotaExceededError, ProviderError } from '../errors/app_error';
+import { AppError, ValidationError, QuotaExceededError, ProviderError } from '../errors/app_error';
 import { QuotaManager } from '../quota/quota_manager';
 import { createAIProvider } from './factory';
 import { getCachedChallengeResponse, setCachedChallengeResponse } from './challenge_cache';
@@ -43,9 +43,10 @@ export async function runGeneration<TInput, TOutput>(
   const input = parsed.data;
   const payloadHash = await sha256Hex(JSON.stringify(input));
 
-  // 3. Idempotency Key Check (24-hour deduplication; rejects parameter swaps under the same key)
+  // 3. Idempotency Key Check & Atomic In-Progress Claim (24-hour dedup; prevents concurrent double-charge)
   const idempotencyKey = c.req.header('Idempotency-Key')?.trim() || c.req.header('X-Idempotency-Key')?.trim();
   let idempotencyRepo: IdempotencyRepository | undefined;
+  let claimedIdempotency = false;
   if (idempotencyKey && c.env?.DB) {
     idempotencyRepo = new IdempotencyRepository(c.env.DB);
     const cachedResponse = await idempotencyRepo.getValidResponse(idempotencyKey, installation.id, c.req.path);
@@ -53,14 +54,58 @@ export async function runGeneration<TInput, TOutput>(
       if (cachedResponse.requestHash && cachedResponse.requestHash !== payloadHash) {
         throw new ValidationError('Idempotency-Key cannot be reused with different request parameters.');
       }
+      if (cachedResponse.inProgress) {
+        throw new AppError(
+          'A request with this Idempotency-Key is already in progress. Please wait a moment and retry.',
+          'IDEMPOTENCY_IN_PROGRESS',
+          409
+        );
+      }
       return c.json(cachedResponse.data as any, cachedResponse.statusCode as any);
     }
+
+    const claim = await idempotencyRepo.tryClaimInProgress({
+      key: idempotencyKey,
+      installationId: installation.id,
+      endpoint: c.req.path,
+      requestHash: payloadHash,
+      ttlSeconds: 60,
+    });
+    if (claim === 'conflict') {
+      const winner = await idempotencyRepo.getValidResponse(idempotencyKey, installation.id, c.req.path);
+      if (winner) {
+        if (winner.requestHash && winner.requestHash !== payloadHash) {
+          throw new ValidationError('Idempotency-Key cannot be reused with different request parameters.');
+        }
+        if (!winner.inProgress) {
+          return c.json(winner.data as any, winner.statusCode as any);
+        }
+      }
+      throw new AppError(
+        'A request with this Idempotency-Key is already in progress. Please wait a moment and retry.',
+        'IDEMPOTENCY_IN_PROGRESS',
+        409
+      );
+    }
+    claimedIdempotency = true;
   }
+
+  const releaseIdempotencyClaim = async () => {
+    if (claimedIdempotency && idempotencyRepo && idempotencyKey) {
+      claimedIdempotency = false;
+      await idempotencyRepo.releaseClaim({
+        key: idempotencyKey,
+        installationId: installation.id,
+        endpoint: c.req.path,
+      });
+    }
+  };
 
   // 4. Atomically Reserve Credit Before Calling Upstream AI (with debited UTC date tracking)
   const quotaManager = new QuotaManager(c.env);
   const reserved = await quotaManager.reserveCreditWithDate(installation.id);
   if (!reserved) {
+    await releaseIdempotencyClaim();
     throw new QuotaExceededError();
   }
 
@@ -106,6 +151,7 @@ export async function runGeneration<TInput, TOutput>(
         }
 
         if (idempotencyRepo && idempotencyKey) {
+          claimedIdempotency = false;
           await idempotencyRepo.storeResponse({
             key: idempotencyKey,
             installationId: installation.id,
@@ -120,6 +166,7 @@ export async function runGeneration<TInput, TOutput>(
       }
     } catch (cacheErr) {
       await quotaManager.refundCredit(installation.id, reserved.bucket, reserved.usageDate);
+      await releaseIdempotencyClaim();
       throw cacheErr;
     }
   }
@@ -141,7 +188,7 @@ export async function runGeneration<TInput, TOutput>(
       }
     };
 
-    const rawResult = await aiGenerationWithTimeout(ai, input, config.generate, 20000);
+    const rawResult = await aiGenerationWithTimeout(ai, input, config.generate, 32000);
     // Narrow prompt-injection leak guard (avoid false-positives on normal prose discussing prompts)
     checkPromptLeak(rawResult);
 
@@ -151,7 +198,8 @@ export async function runGeneration<TInput, TOutput>(
     } else {
       console.warn(`[Pipeline] Output schema validation mismatch for ${config.category}, attempting repair retry.`);
       await circuitBreaker.recordSpend(0.0001).catch(() => {});
-      const retryResult = await aiGenerationWithTimeout(ai, input, config.generate, 15000);
+      // Match primary (15s) + fallback (15s) budget so repair retries are not cut off early
+      const retryResult = await aiGenerationWithTimeout(ai, input, config.generate, 32000);
       checkPromptLeak(retryResult);
       const retryValidated = config.outputSchema.safeParse(retryResult);
       if (retryValidated.success) {
@@ -162,6 +210,7 @@ export async function runGeneration<TInput, TOutput>(
     }
   } catch (err: unknown) {
     await quotaManager.refundCredit(installation.id, reserved.bucket, reserved.usageDate);
+    await releaseIdempotencyClaim();
     await circuitBreaker.recordSpend(0.0001).catch(() => {});
     const errMessage = err instanceof Error ? err.message : 'AI generation error';
     const isSafety = errMessage.toUpperCase().includes('SAFETY');
@@ -236,6 +285,7 @@ export async function runGeneration<TInput, TOutput>(
 
   if (idempotencyRepo && idempotencyKey) {
     try {
+      claimedIdempotency = false;
       await idempotencyRepo.storeResponse({
         key: idempotencyKey,
         installationId: installation.id,

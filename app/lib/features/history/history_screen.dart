@@ -11,6 +11,7 @@ import 'package:intl/intl.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/services/share_service.dart';
+import '../../core/widgets/adaptive_banner_widget.dart';
 import '../../core/widgets/app_bottom_nav.dart';
 import '../../core/widgets/dribbble_widgets.dart';
 import '../../core/widgets/loading_shimmer.dart';
@@ -172,7 +173,13 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       buffer.writeln(item.content.trim());
       buffer.writeln();
     }
-    await ShareService.shareText(buffer.toString().trim());
+    final code = ref.read(preferencesServiceProvider).getReferralCode();
+    await ShareService.shareText(
+      ShareService.formatShareText(
+        buffer.toString().trim(),
+        referralCode: code,
+      ),
+    );
   }
 
   @override
@@ -598,6 +605,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           },
                         ),
             ),
+            const AdaptiveBannerWidget(),
           ],
         ),
       ),

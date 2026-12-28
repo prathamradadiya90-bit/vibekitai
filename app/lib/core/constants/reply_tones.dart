@@ -1,10 +1,15 @@
 const replyTones = [
+  'Witty',
   'Funny',
   'Friendly',
   'Flirty',
   'Confident',
+  'Savage',
+  'Unbothered',
+  'Chill',
   'Professional',
   'Polite',
   'Supportive',
-  'Witty',
+  'Rizz',
+  'Opener',
 ];

@@ -59,10 +59,16 @@ final notificationServiceProvider = Provider<NotificationService>((ref) {
 /// Incremented whenever LocalDatabase history items are added, modified, or cleared.
 final historyRevisionProvider = StateProvider<int>((ref) => 0);
 
+/// Shared persistent toggle for daily streak reminder notifications.
+final notificationEnabledProvider = StateProvider<bool>((ref) {
+  return ref.read(preferencesServiceProvider).getNotificationsEnabled();
+});
+
 // Quota State Notifier
 class QuotaNotifier extends StateNotifier<QuotaModel> {
   final ApiClient _apiClient;
   final PreferencesService _prefs;
+  int _refreshVersion = 0;
 
   QuotaNotifier(this._apiClient, this._prefs) : super(QuotaModel.initial()) {
     // Check and perform daily local reset immediately on initialization
@@ -87,10 +93,12 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
   }
 
   Future<void> refresh() async {
+    final version = ++_refreshVersion;
+    bool isCurrent() => mounted && version == _refreshVersion;
     try {
       if (_prefs.checkAndPerformDailyLocalReset()) {
         final rewarded = _prefs.getCachedRewardedCredits();
-        if (!mounted) return;
+        if (!isCurrent()) return;
         state = state.copyWith(
           totalCreditsRemaining: AppConfig.defaultDailyCredits + rewarded,
           freeCreditsRemaining: AppConfig.defaultDailyCredits,
@@ -98,28 +106,86 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
           rewardedAdsWatchedToday: 0,
         );
       }
-      final quota = await _apiClient.getUsage();
-      if (!mounted) return;
-      state = quota;
+      final quota = await _apiClient.getUsage(isCurrent: isCurrent);
+      if (!isCurrent()) return;
+      if (quota.isCachedFallback) {
+        // Keep existing authoritative resetAtUtc / proCycleResetsAt on transient network failure
+        state = state.copyWith(
+          totalCreditsRemaining: quota.totalCreditsRemaining,
+          freeCreditsRemaining: quota.freeCreditsRemaining,
+          rewardedCreditsRemaining: quota.rewardedCreditsRemaining,
+          isPro: quota.isPro,
+          proCreditsRemaining: quota.proCreditsRemaining,
+          rewardedAdsWatchedToday: quota.rewardedAdsWatchedToday,
+          isCachedFallback: true,
+        );
+      } else {
+        state = quota;
+      }
     } catch (_) {
       // Retain cached state on network failure
     }
   }
 
-  void syncCredits(int remaining) {
+  void syncCredits(
+    int remaining, {
+    bool? isPro,
+    int? proCreditsRemaining,
+    int? totalCreditsRemaining,
+  }) {
     if (!mounted) return;
+    _refreshVersion++;
+    final effectiveIsPro = isPro ?? state.isPro;
+    if (isPro != null &&
+        proCreditsRemaining != null &&
+        totalCreditsRemaining != null) {
+      final clampedPro = proCreditsRemaining.clamp(0, 99999);
+      final clampedTotal = totalCreditsRemaining.clamp(0, 9999);
+      final delta = state.totalCreditsRemaining - clampedTotal;
+      final newFree = delta >= 0
+          ? (state.freeCreditsRemaining - delta)
+              .clamp(0, state.freeCreditsRemaining)
+          : state.freeCreditsRemaining.clamp(0, clampedTotal);
+      final newRewarded = (clampedTotal - newFree).clamp(0, 9999);
+      state = state.copyWith(
+        isPro: effectiveIsPro,
+        proCreditsRemaining: effectiveIsPro ? clampedPro : 0,
+        totalCreditsRemaining: clampedTotal,
+        freeCreditsRemaining: newFree,
+        rewardedCreditsRemaining: newRewarded,
+      );
+      _prefs.setCachedIsPro(effectiveIsPro);
+      _prefs.setCachedProCredits(effectiveIsPro ? clampedPro : 0);
+      _prefs.setCachedCredits(clampedTotal);
+      _prefs.setCachedRewardedCredits(newRewarded);
+      if (delta < 0 && state.freeCreditsRemaining == 0) {
+        refresh();
+      }
+      return;
+    }
+
     final clamped = remaining.clamp(0, 9999);
-    if (state.isPro) {
+    if (effectiveIsPro) {
       if (state.proCreditsRemaining > 0) {
-        state = state.copyWith(proCreditsRemaining: clamped);
-        _prefs.setCachedProCredits(clamped);
+        // If Pro user had bonus credits and crossed 0 Pro credits, backend returns
+        // rewarded_credits_remaining which can exceed the previous proCreditsRemaining.
+        if (state.rewardedCreditsRemaining > 0 &&
+            clamped >= state.proCreditsRemaining) {
+          state = state.copyWith(proCreditsRemaining: 0);
+          _prefs.setCachedProCredits(0);
+          refresh();
+        } else {
+          state = state.copyWith(proCreditsRemaining: clamped);
+          _prefs.setCachedProCredits(clamped);
+        }
       } else if (state.rewardedCreditsRemaining > 0) {
         final newRewarded = clamped.clamp(0, state.rewardedCreditsRemaining);
         state = state.copyWith(
           rewardedCreditsRemaining: newRewarded,
-          totalCreditsRemaining: clamped,
+          totalCreditsRemaining: (state.freeCreditsRemaining + newRewarded)
+              .clamp(0, 9999),
         );
-        _prefs.setCachedCredits(clamped);
+        _prefs.setCachedCredits(state.totalCreditsRemaining);
         _prefs.setCachedRewardedCredits(newRewarded);
       }
     } else {
@@ -136,11 +202,16 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
       );
       _prefs.setCachedCredits(clamped);
       _prefs.setCachedRewardedCredits(newRewarded);
+      if (delta < 0 && state.freeCreditsRemaining == 0) {
+        // Server balance increased (e.g. UTC midnight reset); fetch exact split
+        refresh();
+      }
     }
   }
 
   void consumeOneCredit() {
     if (!mounted) return;
+    _refreshVersion++;
     if (state.isPro) {
       if (state.proCreditsRemaining > 0) {
         final remaining = (state.proCreditsRemaining - 1).clamp(0, 9999);
@@ -174,11 +245,13 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
 
   void reset() {
     if (!mounted) return;
+    _refreshVersion++;
     state = QuotaModel.initial();
   }
 
   void updateLocally(QuotaModel updated) {
     if (!mounted) return;
+    _refreshVersion++;
     state = updated;
     _prefs.setCachedCredits(updated.totalCreditsRemaining);
     _prefs.setCachedRewardedCredits(updated.rewardedCreditsRemaining);
@@ -188,7 +261,11 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
 
   Future<bool> grantRewardCredit(
       {String? nonce, String? transactionId, String? rewardId}) async {
-    if (!state.canWatchRewardedAd) return false;
+    // A resume refresh can already include the ad that just finished.
+    // The daily cap gates starting a new ad, while an earned receipt must still be verified.
+    final hasReceipt =
+        nonce != null || transactionId != null || rewardId != null;
+    if (!state.canWatchRewardedAd && !hasReceipt) return false;
     final effectiveRewardId =
         rewardId ?? 'rew_${DateTime.now().millisecondsSinceEpoch}';
 
@@ -207,23 +284,28 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
         );
         if (!mounted) return false;
         if (res['verified'] == true) {
+          _refreshVersion++;
           final creditsAdded = (res['credits_added'] as num?)?.toInt() ?? 3;
           final remaining = (res['credits_remaining'] as num?)?.toInt() ??
               (state.totalCreditsRemaining + creditsAdded);
+          final serverFree = (res['free_credits_remaining'] as num?)?.toInt();
+          final serverRewarded =
+              (res['rewarded_credits_remaining'] as num?)?.toInt();
           final watched =
               (res['rewarded_ads_watched_today'] as num?)?.toInt() ??
                   (state.rewardedAdsWatchedToday + 1);
+          final free = serverFree ?? state.freeCreditsRemaining.clamp(0, remaining);
           final computedRewarded =
-              (remaining - state.freeCreditsRemaining).clamp(0, 9999);
+              serverRewarded ?? (remaining - free).clamp(0, 9999);
           final updated = state.copyWith(
+            freeCreditsRemaining: free,
             totalCreditsRemaining: remaining,
             rewardedCreditsRemaining: computedRewarded,
             rewardedAdsWatchedToday: watched,
           );
           state = updated;
           await _prefs.setCachedCredits(remaining);
-          await _prefs
-              .setCachedRewardedCredits(updated.rewardedCreditsRemaining);
+          await _prefs.setCachedRewardedCredits(computedRewarded);
           await _prefs.setCachedRewardedAdsWatchedToday(watched);
           return true;
         }
@@ -353,6 +435,111 @@ final voiceProfileProvider =
     StateNotifierProvider<VoiceProfileNotifier, VoiceProfile>((ref) {
   final prefs = ref.watch(preferencesServiceProvider);
   return VoiceProfileNotifier(prefs);
+});
+
+/// Metadata linking an Aura Radar archetype to default studio behavior.
+class AuraArchetypeInfo {
+  final String id;
+  final String title;
+  final String shortTitle;
+  final String defaultTone;
+  final VoiceProfile recommendedVoice;
+
+  const AuraArchetypeInfo({
+    required this.id,
+    required this.title,
+    required this.shortTitle,
+    required this.defaultTone,
+    required this.recommendedVoice,
+  });
+
+  static const Map<String, AuraArchetypeInfo> all = {
+    'rizz': AuraArchetypeInfo(
+      id: 'rizz',
+      title: 'The Magnetic Rizzler',
+      shortTitle: 'Magnetic Rizzler',
+      defaultTone: 'Rizz',
+      recommendedVoice: VoiceProfile(
+        enabled: true,
+        casing: VoiceCasing.lowercase,
+        emojiHabit: VoiceEmojiHabit.clean,
+        personaNote: 'relaxed, unbothered, natural texting',
+      ),
+    ),
+    'unbothered': AuraArchetypeInfo(
+      id: 'unbothered',
+      title: 'The Unbothered CEO',
+      shortTitle: 'Unbothered CEO',
+      defaultTone: 'Unbothered',
+      recommendedVoice: VoiceProfile(
+        enabled: true,
+        casing: VoiceCasing.crisp,
+        emojiHabit: VoiceEmojiHabit.clean,
+        personaNote: 'concise, confident, clear boundaries',
+      ),
+    ),
+    'golden': AuraArchetypeInfo(
+      id: 'golden',
+      title: 'The Golden Retriever',
+      shortTitle: 'Golden Retriever',
+      defaultTone: 'Friendly',
+      recommendedVoice: VoiceProfile(
+        enabled: true,
+        casing: VoiceCasing.natural,
+        emojiHabit: VoiceEmojiHabit.clean,
+        personaNote: 'warm, approachable, thoughtful tone',
+      ),
+    ),
+    'mystic': AuraArchetypeInfo(
+      id: 'mystic',
+      title: 'The Mystic Ghost',
+      shortTitle: 'Mystic Ghost',
+      defaultTone: 'Chill',
+      recommendedVoice: VoiceProfile(
+        enabled: true,
+        casing: VoiceCasing.lowercase,
+        emojiHabit: VoiceEmojiHabit.clean,
+        personaNote: 'calm, minimal, intriguing, few words',
+      ),
+    ),
+    'savage': AuraArchetypeInfo(
+      id: 'savage',
+      title: 'The Savage Virtuoso',
+      shortTitle: 'Savage Virtuoso',
+      defaultTone: 'Savage',
+      recommendedVoice: VoiceProfile(
+        enabled: true,
+        casing: VoiceCasing.natural,
+        emojiHabit: VoiceEmojiHabit.keep,
+        personaNote: 'punchy banter, sharp creator rhythm',
+      ),
+    ),
+  };
+
+  static AuraArchetypeInfo? fromId(String? id) =>
+      id == null ? null : all[id.toLowerCase()];
+}
+
+class AuraArchetypeNotifier extends StateNotifier<String?> {
+  final PreferencesService _prefs;
+
+  AuraArchetypeNotifier(this._prefs) : super(_prefs.getAuraArchetype());
+
+  Future<void> save(String archetypeId) async {
+    state = archetypeId;
+    await _prefs.setAuraArchetype(archetypeId);
+  }
+
+  Future<void> clear() async {
+    state = null;
+    await _prefs.setAuraArchetype(null);
+  }
+}
+
+final auraArchetypeProvider =
+    StateNotifierProvider<AuraArchetypeNotifier, String?>((ref) {
+  final prefs = ref.watch(preferencesServiceProvider);
+  return AuraArchetypeNotifier(prefs);
 });
 
 // Auto-dispose Generic Generation Providers

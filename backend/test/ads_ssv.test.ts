@@ -36,6 +36,8 @@ describe('Phase 8 - Backend AdMob SSV & Reward Verification', () => {
     const json1 = (await res1.json()) as any;
     expect(json1.verified).toBe(true);
     expect(json1.credits_added).toBe(3);
+    expect(json1.free_credits_remaining).toBe(3);
+    expect(json1.rewarded_credits_remaining).toBe(3);
 
     // 2nd rewarded ad
     const res2 = await app.request(
@@ -50,10 +52,32 @@ describe('Phase 8 - Backend AdMob SSV & Reward Verification', () => {
     expect(res2.status).toBe(200);
     const json2 = (await res2.json()) as any;
     expect(json2.verified).toBe(true);
+    expect(json2.rewarded_credits_remaining).toBe(6);
 
-    // 3rd rewarded ad should be rejected with DAILY_REWARD_LIMIT_REACHED (cap = 2)
-    // Note: in mock test env without D1, quota status returns mocked state, but handler handles responses cleanly
+    // 3rd nonce request for credits should be rejected upfront with 429 (cap = 2)
     expect(json2.max_rewarded_ads_per_day).toBe(2);
+    const nonceBlocked = await app.request(
+      '/v1/ads/request-nonce',
+      {
+        method: 'POST',
+        headers: { 'X-App-Instance-Id': 'ad_user_cap_test' },
+        body: JSON.stringify({ purpose: 'credits' }),
+      },
+      env
+    );
+    expect(nonceBlocked.status).toBe(429);
+
+    // Streak freeze nonce remains allowed even after credit-ad cap is reached
+    const freezeNonce = await app.request(
+      '/v1/ads/request-nonce',
+      {
+        method: 'POST',
+        headers: { 'X-App-Instance-Id': 'ad_user_cap_test' },
+        body: JSON.stringify({ purpose: 'streak_freeze' }),
+      },
+      env
+    );
+    expect(freezeNonce.status).toBe(200);
   });
 
   it('GET /v1/ads/ssv rejects missing or invalid query parameters', async () => {

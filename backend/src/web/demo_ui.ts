@@ -626,7 +626,10 @@ export function getWebDemoHtml(): string {
         if (!res.ok) {
           renderErrorCard(resContainer, data?.error?.message || 'Analysis failed');
         } else {
-          const score = Math.max(0, Math.min(100, Number(data.score ?? 42) || 42));
+          const parsedScore = Number(data.score);
+          const score = Number.isFinite(parsedScore)
+            ? Math.max(0, Math.min(100, Math.round(parsedScore)))
+            : 42;
           resContainer.innerHTML = \`
             <div class="result-card" style="text-align: center;">
               <div class="score-circle" style="--score: \${score};" data-score="\${score}"></div>
@@ -690,7 +693,7 @@ export function getWebDemoHtml(): string {
     }
 
     function escapeHtml(str) {
-      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
   </script>
 </body>

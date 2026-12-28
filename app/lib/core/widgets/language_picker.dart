@@ -63,13 +63,21 @@ class LanguagePicker extends StatelessWidget {
       {super.key, required this.selectedLanguage, required this.onChanged});
 
   @override
-  Widget build(BuildContext context) => OutlinedButton.icon(
-        icon: const Icon(Icons.translate_rounded, size: 18),
-        label: Text(selectedLanguage),
+  Widget build(BuildContext context) => OutlinedButton(
         onPressed: () async {
           final language =
               await chooseWritingLanguage(context, selectedLanguage);
           if (context.mounted && language != null) onChanged(language);
         },
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.translate_rounded, size: 17),
+            const SizedBox(width: 6),
+            Text(selectedLanguage),
+            const SizedBox(width: 2),
+            const Icon(Icons.keyboard_arrow_down_rounded, size: 17),
+          ],
+        ),
       );
 }

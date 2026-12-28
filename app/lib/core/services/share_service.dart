@@ -20,11 +20,10 @@ class ShareService {
   }
 
   /// Appends viral referral footer to shared text.
-  static String formatShareText(String text,
-      {String? installationId, String? referralCode}) {
-    final code = referralCode ?? installationId;
-    final link = buildReferralLink(code);
-    return '$text\n\nMade with ${AppConfig.appName} — Get it on Google Play: $link';
+  /// Strictly accepts public referral codes only — never private installation UUIDs.
+  static String formatShareText(String text, {String? referralCode}) {
+    final link = buildReferralLink(referralCode);
+    return '$text\n\nMade with ${AppConfig.appName} — Free on Google Play: $link';
   }
 
   /// Copies text to system clipboard and shows a snackbar confirmation.
@@ -42,11 +41,11 @@ class ShareService {
     }
   }
 
-  /// Triggers Android's native share sheet with text and optional referral footer.
+  /// Triggers Android's native share sheet with text and optional public referral footer.
   static Future<void> shareText(String text,
-      {String? subject, String? installationId}) async {
-    final body = installationId != null
-        ? formatShareText(text, installationId: installationId)
+      {String? subject, String? referralCode}) async {
+    final body = referralCode != null
+        ? formatShareText(text, referralCode: referralCode)
         : text;
     await Share.share(
       body,
@@ -59,15 +58,15 @@ class ShareService {
   static Future<void> shareImage(
     String filePath, {
     String? text,
-    String? installationId,
+    String? referralCode,
     Uint8List? imageBytes,
   }) async {
     final formattedCaption = text != null
-        ? (installationId != null
-            ? formatShareText(text, installationId: installationId)
+        ? (referralCode != null
+            ? formatShareText(text, referralCode: referralCode)
             : text)
-        : (installationId != null
-            ? 'Created with ${AppConfig.appName}: ${buildReferralLink(installationId)}'
+        : (referralCode != null
+            ? 'Created with ${AppConfig.appName}: ${buildReferralLink(referralCode)}'
             : 'Created with ${AppConfig.appName}');
 
     if (kIsWeb) {

@@ -90,6 +90,8 @@ class PreferencesService {
   static const String _keyReferralCode = 'public_referral_code';
   static const String _keySavedPresets = 'studio_context_presets_v1';
   static const String _keyVoiceProfile = 'user_voice_profile_v1';
+  static const String _keyAuraArchetype = 'aura_archetype_v1';
+  static const String _keyUnlockedTemplatesPrefix = 'temp_unlocked_tpl_';
 
   /// Returns the current UTC calendar date (YYYY-MM-DD) used to align daily resets with the server.
   String getTodayUtcDateStr() {
@@ -181,6 +183,35 @@ class PreferencesService {
 
   Future<void> setVoiceProfileJson(String rawJson) async {
     await _prefs.setString(_keyVoiceProfile, rawJson);
+  }
+
+  String? getAuraArchetype() {
+    final val = _read<String>(_keyAuraArchetype)?.trim();
+    return (val != null && val.isNotEmpty) ? val : null;
+  }
+
+  Future<void> setAuraArchetype(String? archetype) async {
+    if (archetype == null || archetype.trim().isEmpty) {
+      await _prefs.remove(_keyAuraArchetype);
+    } else {
+      await _prefs.setString(_keyAuraArchetype, archetype.trim());
+    }
+  }
+
+  /// Checks whether a Pro card template has an active 24h rewarded-ad unlock.
+  bool isTemplateTempUnlocked(String templateId) {
+    final expiryMs = _read<int>('$_keyUnlockedTemplatesPrefix$templateId');
+    if (expiryMs == null) return false;
+    return DateTime.now().millisecondsSinceEpoch < expiryMs;
+  }
+
+  /// Grants a temporary unlock (default 24 hours) for a Pro card template.
+  Future<void> grantTemplateTempUnlock(
+    String templateId, {
+    Duration duration = const Duration(hours: 24),
+  }) async {
+    final expiryMs = DateTime.now().add(duration).millisecondsSinceEpoch;
+    await _prefs.setInt('$_keyUnlockedTemplatesPrefix$templateId', expiryMs);
   }
 
   String? getWebHistoryJson() {

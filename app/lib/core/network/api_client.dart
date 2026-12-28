@@ -196,16 +196,18 @@ class ApiClient {
   // API Methods
 
   /// Fetches daily usage quota and subscription status
-  Future<QuotaModel> getUsage() async {
+  Future<QuotaModel> getUsage({bool Function()? isCurrent}) async {
     try {
       final res = await _get(ApiEndpoints.usage);
       final quota = QuotaModel.fromJson(res);
-      await _prefs.setCachedCredits(quota.totalCreditsRemaining);
-      await _prefs.setCachedRewardedCredits(quota.rewardedCreditsRemaining);
-      await _prefs.setCachedIsPro(quota.isPro);
-      await _prefs.setCachedProCredits(quota.proCreditsRemaining);
-      await _prefs
-          .setCachedRewardedAdsWatchedToday(quota.rewardedAdsWatchedToday);
+      if (isCurrent == null || isCurrent()) {
+        await _prefs.setCachedCredits(quota.totalCreditsRemaining);
+        await _prefs.setCachedRewardedCredits(quota.rewardedCreditsRemaining);
+        await _prefs.setCachedIsPro(quota.isPro);
+        await _prefs.setCachedProCredits(quota.proCreditsRemaining);
+        await _prefs
+            .setCachedRewardedAdsWatchedToday(quota.rewardedAdsWatchedToday);
+      }
       return quota;
     } catch (e) {
       debugPrint('ApiClient.getUsage error ($e). Returning cached quota.');
@@ -224,6 +226,7 @@ class ApiClient {
         rewardedAdsWatchedToday: _prefs.getCachedRewardedAdsWatchedToday(),
         maxRewardedAdsPerDay: AppConfig.maxDailyRewardedAds,
         resetAtUtc: '',
+        isCachedFallback: true,
       );
     }
   }
@@ -253,11 +256,25 @@ class ApiClient {
     try {
       final res = await _post(endpoint, body);
       final parsed = fromJson(res);
-      final remaining = getCreditsRemaining(parsed);
-      if (_prefs.getCachedIsPro() && _prefs.getCachedProCredits() > 0) {
-        await _prefs.setCachedProCredits(remaining);
+      // Prefer authoritative split fields returned by the backend pipeline
+      final hasExplicitPro = res['pro_credits_remaining'] is num;
+      final hasExplicitTotal = res['total_credits_remaining'] is num;
+      final hasExplicitIsPro = res['is_pro'] is bool;
+      if (hasExplicitIsPro) {
+        await _prefs.setCachedIsPro(res['is_pro'] as bool);
+      }
+      if (hasExplicitPro && hasExplicitTotal) {
+        await _prefs.setCachedProCredits(
+            (res['pro_credits_remaining'] as num).toInt().clamp(0, 99999));
+        await _prefs.setCachedCredits(
+            (res['total_credits_remaining'] as num).toInt().clamp(0, 9999));
       } else {
-        await _prefs.setCachedCredits(remaining);
+        final remaining = getCreditsRemaining(parsed);
+        if (_prefs.getCachedIsPro() && _prefs.getCachedProCredits() > 0) {
+          await _prefs.setCachedProCredits(remaining);
+        } else {
+          await _prefs.setCachedCredits(remaining);
+        }
       }
       return parsed;
     } on ApiException catch (e) {
@@ -368,11 +385,18 @@ class ApiClient {
     return res;
   }
 
-  /// Requests a fresh single-use nonce for AdMob SSV custom_data
-  Future<String?> requestAdNonce() async {
+  /// Requests a fresh single-use nonce for AdMob SSV custom_data.
+  /// Rethrows 429 daily-cap rejections so the UI never shows a wasted ad.
+  Future<String?> requestAdNonce({String purpose = 'credits'}) async {
     try {
-      final res = await _post(ApiEndpoints.requestAdNonce, {});
+      final res = await _post(ApiEndpoints.requestAdNonce, {'purpose': purpose});
       return res['nonce'] as String?;
+    } on ApiException catch (e) {
+      if (e.statusCode == 429 || e.code == 'DAILY_REWARD_LIMIT_REACHED') {
+        rethrow;
+      }
+      debugPrint('Error requesting ad nonce: $e');
+      return null;
     } catch (e) {
       debugPrint('Error requesting ad nonce: $e');
       return null;
@@ -392,8 +416,18 @@ class ApiClient {
       if (nonce != null) 'nonce': nonce,
       if (adNetwork != null) 'ad_network': adNetwork,
     });
-    if (res['credits_remaining'] != null) {
+    if (res['verified'] == true && res['credits_remaining'] != null) {
       await _prefs.setCachedCredits((res['credits_remaining'] as num).toInt());
+      if (res['rewarded_credits_remaining'] is num) {
+        await _prefs.setCachedRewardedCredits(
+          (res['rewarded_credits_remaining'] as num).toInt(),
+        );
+      }
+      if (res['rewarded_ads_watched_today'] is num) {
+        await _prefs.setCachedRewardedAdsWatchedToday(
+          (res['rewarded_ads_watched_today'] as num).toInt(),
+        );
+      }
     }
     return res;
   }

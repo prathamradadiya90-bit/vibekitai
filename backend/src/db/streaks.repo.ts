@@ -1,3 +1,5 @@
+import { isNeonDatabase } from './neon_d1_adapter';
+
 export interface StreakRecord {
   installation_id: string;
   current_streak: number;
@@ -120,12 +122,64 @@ export class StreaksRepository {
     const { streak } = params;
     const xpId = `xp_${Date.now()}_${Math.random().toString(36).substring(7)}`;
     const startOfDay = `${params.nowIso.slice(0, 10)}T00:00:00.000Z`;
+    if (isNeonDatabase(this.db)) {
+      const res = await this.db
+        .prepare(
+          `WITH upd AS (
+             UPDATE streaks
+             SET current_streak = ?, longest_streak = ?, last_checkin_date = ?,
+                 freeze_count = ?, updated_at = ?,
+                 last_freeze_used_date = CASE WHEN ? = 1 THEN ? ELSE last_freeze_used_date END
+             WHERE installation_id = ? AND last_checkin_date = ?
+               AND current_streak = ? AND freeze_count = ?
+             RETURNING 1
+           ),
+           ins AS (
+             INSERT INTO xp_events (id, installation_id, action_type, xp_points, created_at)
+             SELECT ?, ?, ?, ?, ?
+             WHERE EXISTS (SELECT 1 FROM upd) AND ? > 0 AND NOT EXISTS (
+               SELECT 1 FROM xp_events
+               WHERE installation_id = ? AND action_type = ? AND created_at >= ?
+             )
+             RETURNING 1
+           )
+           SELECT
+             (SELECT COUNT(*) FROM upd) AS updated,
+             (SELECT COUNT(*) FROM ins) AS awarded`
+        )
+        .bind(
+          params.newStreak,
+          params.newLongest,
+          params.checkinDate,
+          params.freezeCount,
+          params.nowIso,
+          params.freezeUsed ? 1 : 0,
+          params.checkinDate,
+          streak.installation_id,
+          streak.last_checkin_date,
+          streak.current_streak,
+          streak.freeze_count,
+          xpId,
+          streak.installation_id,
+          params.action,
+          params.xpAwarded,
+          params.nowIso,
+          params.xpAwarded,
+          streak.installation_id,
+          params.action,
+          startOfDay
+        )
+        .first<{ updated: number; awarded: number }>();
+      if (!res?.updated) return null;
+      return res.awarded ? params.xpAwarded : 0;
+    }
+
     const [update, award] = await this.db.batch([
       this.db.prepare(
         `UPDATE streaks
          SET current_streak = ?, longest_streak = ?, last_checkin_date = ?,
              freeze_count = ?, updated_at = ?,
-             last_freeze_used_date = CASE WHEN ? THEN ? ELSE last_freeze_used_date END
+             last_freeze_used_date = CASE WHEN ? = 1 THEN ? ELSE last_freeze_used_date END
          WHERE installation_id = ? AND last_checkin_date = ?
            AND current_streak = ? AND freeze_count = ?`
       ).bind(
@@ -182,7 +236,7 @@ export class StreaksRepository {
             `INSERT INTO daily_usage (id, installation_id, usage_date, rewarded_credits_earned, updated_at)
              VALUES (?, ?, ?, ?, ?)
              ON CONFLICT(installation_id, usage_date) DO UPDATE SET
-               rewarded_credits_earned = rewarded_credits_earned + excluded.rewarded_credits_earned,
+               rewarded_credits_earned = daily_usage.rewarded_credits_earned + excluded.rewarded_credits_earned,
                updated_at = excluded.updated_at`
           )
           .bind(
@@ -202,8 +256,9 @@ export class StreaksRepository {
     installationId: string,
     nowIso: string,
     todayUtc: string,
-    currentAdsWatched: number
-  ): Promise<{ granted: boolean; freezeCount: number }> {
+    currentAdsWatched: number,
+    skipAdCheck: boolean = false
+  ): Promise<{ granted: boolean; reason?: 'max_freezes' | 'ad_required'; freezeCount: number }> {
     await this.db
       .prepare(
         `INSERT INTO installations (id, created_at, last_active_at)
@@ -222,32 +277,47 @@ export class StreaksRepository {
       .bind(installationId, nowIso, nowIso)
       .run();
 
-    // Enforce freeze_count < 2 and 1 freeze per watched ad atomically in SQL
-    const res = await this.db
-      .prepare(
-        `UPDATE streaks
-         SET freeze_count = freeze_count + 1,
-             last_freeze_ad_date = ?,
-             last_freeze_ads_count = ?,
-             updated_at = ?
-         WHERE installation_id = ?
-           AND freeze_count < 2
-           AND (last_freeze_ad_date IS NULL OR last_freeze_ad_date != ? OR last_freeze_ads_count < ?)`
-      )
-      .bind(
-        todayUtc,
-        currentAdsWatched,
-        nowIso,
-        installationId,
-        todayUtc,
-        currentAdsWatched
-      )
-      .run();
+    // Enforce freeze_count < 2 and (in non-dev) 1 freeze per watched ad atomically in SQL
+    const stmt = skipAdCheck
+      ? this.db
+          .prepare(
+            `UPDATE streaks
+             SET freeze_count = freeze_count + 1,
+                 updated_at = ?
+             WHERE installation_id = ?
+               AND freeze_count < 2`
+          )
+          .bind(nowIso, installationId)
+      : this.db
+          .prepare(
+            `UPDATE streaks
+             SET freeze_count = freeze_count + 1,
+                 last_freeze_ad_date = ?,
+                 last_freeze_ads_count = ?,
+                 updated_at = ?
+             WHERE installation_id = ?
+               AND freeze_count < 2
+               AND (last_freeze_ad_date IS NULL OR last_freeze_ad_date != ? OR last_freeze_ads_count < ?)`
+          )
+          .bind(
+            todayUtc,
+            currentAdsWatched,
+            nowIso,
+            installationId,
+            todayUtc,
+            currentAdsWatched
+          );
 
+    const res = await stmt.run();
     const updated = await this.getStreak(installationId);
+    const freezeCount = updated?.freeze_count ?? 1;
+    if ((res.meta?.changes ?? 0) > 0) {
+      return { granted: true, freezeCount };
+    }
     return {
-      granted: (res.meta?.changes ?? 0) > 0,
-      freezeCount: updated?.freeze_count ?? 1,
+      granted: false,
+      reason: freezeCount >= 2 ? 'max_freezes' : 'ad_required',
+      freezeCount,
     };
   }
 }

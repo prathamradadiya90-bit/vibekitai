@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../config/app_config.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_typography.dart';
 import '../providers/app_providers.dart';
@@ -450,9 +451,12 @@ class _SidebarMeterCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final quota = ref.watch(quotaProvider);
-    final total = quota.isPro ? 200 : 3;
-    final remaining =
-        quota.isPro ? quota.proCreditsRemaining : quota.totalCreditsRemaining;
+    final total = quota.isPro
+        ? AppConfig.monthlyProCreditAllowance
+        : AppConfig.defaultDailyCredits;
+    final remaining = quota.isPro
+        ? quota.proCreditsRemaining
+        : quota.freeCreditsRemaining;
     final used = (total - remaining).clamp(0, total);
     final pctUsed = total == 0 ? 0 : ((used / total) * 100).round();
 
@@ -499,7 +503,9 @@ class _SidebarMeterCard extends ConsumerWidget {
                   ),
                   const SizedBox(width: 5),
                   Text(
-                    '/ $total left',
+                    quota.rewardedCreditsRemaining > 0
+                        ? '/ $total (+${quota.rewardedCreditsRemaining})'
+                        : '/ $total left',
                     style: TextStyle(
                       fontSize: 11.5,
                       color: context.textMuted,

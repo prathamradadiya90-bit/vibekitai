@@ -12,7 +12,8 @@ export const installationMiddleware = (): MiddlewareHandler<AppHonoEnv> => {
       c.req.path === '/v1/health' ||
       c.req.path === '/health' ||
       c.req.path === '/v1/ads/ssv' ||
-      c.req.path === '/v1/purchases/rtdn'
+      c.req.path === '/v1/purchases/rtdn' ||
+      c.req.path.startsWith('/v1/internal/cron/')
     ) {
       return await next();
     }
@@ -32,8 +33,13 @@ export const installationMiddleware = (): MiddlewareHandler<AppHonoEnv> => {
     c.header('X-Request-Id', requestId);
     c.set('requestId', requestId);
 
-    // If caller presents X-Session-Token, verify HMAC signature and installation binding
+    // Verify HMAC session token whenever presented, or always when REQUIRE_SESSION_TOKEN=true
     const sessionToken = c.req.header('X-Session-Token')?.trim();
+    const requireSession =
+      c.env?.REQUIRE_SESSION_TOKEN === 'true' && c.req.path !== '/v1/auth/attest';
+    if (requireSession && !sessionToken) {
+      throw new AuthError('Valid X-Session-Token header is required.');
+    }
     if (sessionToken) {
       const isDevOrTest = c.env?.ENVIRONMENT === 'development' || c.env?.ENVIRONMENT === 'test';
       const secret =
@@ -56,8 +62,8 @@ export const installationMiddleware = (): MiddlewareHandler<AppHonoEnv> => {
         }
       } catch (err) {
         if (err instanceof AccountBannedError) throw err;
-        // Fail closed in production so transient DB errors don't bypass bans
-        if (c.env.ENVIRONMENT === 'production') {
+        // Fail closed outside explicit dev/test so transient DB errors don't bypass bans
+        if (c.env.ENVIRONMENT !== 'development' && c.env.ENVIRONMENT !== 'test') {
           throw err;
         }
       }

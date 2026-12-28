@@ -1,5 +1,7 @@
 export interface Env {
   DB: D1Database;
+  DATABASE_URL?: string;
+  DATABASE_URL_UNPOOLED?: string;
   ENVIRONMENT: string;
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
@@ -35,6 +37,10 @@ export interface Env {
   CF_ACCESS_TEAM_NAME?: string;
   ADMIN_SECRET?: string;
   SESSION_SECRET?: string;
+  REQUIRE_SESSION_TOKEN?: string;
+  CRON_SECRET?: string;
+  TRUST_PROXY?: string;
+  VERCEL?: string;
   ADMIN_USERS_JSON?: string;
   ADMIN_ALLOWED_EMAILS?: string;
 }

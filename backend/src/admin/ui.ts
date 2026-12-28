@@ -363,6 +363,7 @@ export function getAdminHtml(): string {
             <label class="form-label">Primary AI Provider</label>
             <select id="cfgAiProvider" class="input-field">
               <option value="gemini">Google Gemini 2.0 Flash</option>
+              <option value="nvidia">NVIDIA NIM</option>
               <option value="groq">Groq Llama 3</option>
               <option value="openrouter">OpenRouter Multi</option>
               <option value="openai">OpenAI GPT-4o-mini</option>
@@ -758,13 +759,17 @@ export function getAdminHtml(): string {
     }
 
     async function saveRemoteConfig() {
+      const parseIntSafe = (id, fallback) => {
+        const v = parseInt(document.getElementById(id).value, 10);
+        return Number.isFinite(v) && v >= 0 ? v : fallback;
+      };
       const payload = {
         configKey: 'app_remote_config',
         reason: 'Updated from Admin Console UI',
         values: {
-          daily_free_credits: parseInt(document.getElementById('cfgFreeCredits').value, 10),
-          reward_credits_per_ad: parseInt(document.getElementById('cfgRewardCredits').value, 10),
-          max_daily_rewards: parseInt(document.getElementById('cfgMaxAds').value, 10),
+          daily_free_credits: parseIntSafe('cfgFreeCredits', 3),
+          reward_credits_per_ad: parseIntSafe('cfgRewardCredits', 3),
+          max_daily_rewards: parseIntSafe('cfgMaxAds', 2),
           paywall_variant: document.getElementById('cfgPaywallVariant').value,
           ai_provider: document.getElementById('cfgAiProvider').value,
           maintenance_mode: document.getElementById('cfgMaintenanceMode').value === 'true',

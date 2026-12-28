@@ -1,3 +1,5 @@
+import { isNeonDatabase } from './neon_d1_adapter';
+
 export interface ReferralRecord {
   id: string;
   referrer_installation_id: string;
@@ -82,44 +84,110 @@ export class ReferralsRepository {
     const today = now.slice(0, 10);
 
     try {
-      // Ensure referred installation exists before FK insert
-      await this.db
-        .prepare(
-          `INSERT INTO installations (id, created_at, last_active_at)
-           VALUES (?, ?, ?)
-           ON CONFLICT(id) DO UPDATE SET last_active_at = excluded.last_active_at`
-        )
-        .bind(referredInstallationId, now, now)
-        .run();
+      if (isNeonDatabase(this.db)) {
+        // Statement 1 acquires a row lock on referrer so concurrent claims cannot exceed cap 10;
+        // Statement 2 atomically ensures referred installation, inserts referral, and credits both users.
+        const [, cteRes] = await this.db.batch<{ inserted: number }>([
+          this.db
+            .prepare(
+              `INSERT INTO installations (id, created_at, last_active_at)
+               VALUES (?, ?, ?)
+               ON CONFLICT(id) DO UPDATE SET last_active_at = excluded.last_active_at`
+            )
+            .bind(referrerInstallationId, now, now),
+          this.db
+            .prepare(
+              `WITH ref_inst AS (
+                 INSERT INTO installations (id, created_at, last_active_at)
+                 VALUES (?, ?, ?)
+                 ON CONFLICT(id) DO UPDATE SET last_active_at = excluded.last_active_at
+                 RETURNING 1
+               ),
+               ref_ins AS (
+                 INSERT INTO referrals (id, referrer_installation_id, referred_installation_id, credits_awarded, status, created_at)
+                 SELECT ?, ?, ?, ?, 'REWARDED', ?
+                 WHERE EXISTS (SELECT 1 FROM ref_inst)
+                   AND (SELECT COUNT(*) FROM referrals WHERE referrer_installation_id = ? AND status = 'REWARDED') < 10
+                 RETURNING 1
+               ),
+               c_referred AS (
+                 INSERT INTO daily_usage (id, installation_id, usage_date, free_credits_used, rewarded_credits_earned, updated_at)
+                 SELECT ?, ?, ?, 0, ?, ?
+                 WHERE EXISTS (SELECT 1 FROM ref_ins)
+                 ON CONFLICT(installation_id, usage_date) DO UPDATE SET
+                   rewarded_credits_earned = daily_usage.rewarded_credits_earned + excluded.rewarded_credits_earned,
+                   updated_at = excluded.updated_at
+                 RETURNING 1
+               ),
+               c_referrer AS (
+                 INSERT INTO daily_usage (id, installation_id, usage_date, free_credits_used, rewarded_credits_earned, updated_at)
+                 SELECT ?, ?, ?, 0, ?, ?
+                 WHERE EXISTS (SELECT 1 FROM ref_ins)
+                 ON CONFLICT(installation_id, usage_date) DO UPDATE SET
+                   rewarded_credits_earned = daily_usage.rewarded_credits_earned + excluded.rewarded_credits_earned,
+                   updated_at = excluded.updated_at
+                 RETURNING 1
+               )
+               SELECT (SELECT COUNT(*) FROM ref_ins) AS inserted`
+            )
+            .bind(
+              referredInstallationId,
+              now,
+              now,
+              referralId,
+              referrerInstallationId,
+              referredInstallationId,
+              creditsToAward,
+              now,
+              referrerInstallationId,
+              `${referredInstallationId}_${today}`,
+              referredInstallationId,
+              today,
+              creditsToAward,
+              now,
+              `${referrerInstallationId}_${today}`,
+              referrerInstallationId,
+              today,
+              creditsToAward,
+              now
+            ),
+        ]);
 
-      // Enforce 10-referral cap atomically at SQL INSERT time
-      const insertRefRes = await this.db
-        .prepare(
-          `INSERT INTO referrals (id, referrer_installation_id, referred_installation_id, credits_awarded, status, created_at)
-           SELECT ?, ?, ?, ?, 'REWARDED', ?
-           WHERE (SELECT COUNT(*) FROM referrals WHERE referrer_installation_id = ? AND status = 'REWARDED') < 10`
-        )
-        .bind(
-          referralId,
-          referrerInstallationId,
-          referredInstallationId,
-          creditsToAward,
-          now,
-          referrerInstallationId
-        )
-        .run();
-
-      if ((insertRefRes.meta?.changes ?? 0) === 0) {
-        return 'limit_reached';
+        const inserted = Number(cteRes?.results?.[0]?.inserted ?? 0);
+        return inserted > 0 ? 'rewarded' : 'limit_reached';
       }
 
-      await this.db.batch([
+      // Single atomic SQLite/D1 batch ensures referral row and both +2 credit grants commit together
+      const [, insertRefRes] = await this.db.batch([
+        this.db
+          .prepare(
+            `INSERT INTO installations (id, created_at, last_active_at)
+             VALUES (?, ?, ?)
+             ON CONFLICT(id) DO UPDATE SET last_active_at = excluded.last_active_at`
+          )
+          .bind(referredInstallationId, now, now),
+
+        this.db
+          .prepare(
+            `INSERT INTO referrals (id, referrer_installation_id, referred_installation_id, credits_awarded, status, created_at)
+             SELECT ?, ?, ?, ?, 'REWARDED', ?
+             WHERE (SELECT COUNT(*) FROM referrals WHERE referrer_installation_id = ? AND status = 'REWARDED') < 10`
+          )
+          .bind(
+            referralId,
+            referrerInstallationId,
+            referredInstallationId,
+            creditsToAward,
+            now,
+            referrerInstallationId
+          ),
+
         this.db
           .prepare(
             `INSERT INTO daily_usage (id, installation_id, usage_date, free_credits_used, rewarded_credits_earned, updated_at)
-             VALUES (?, ?, ?, 0, ?, ?)
+             SELECT ?, ?, ?, 0, ?, ? WHERE changes() = 1
              ON CONFLICT(installation_id, usage_date) DO UPDATE SET
-               rewarded_credits_earned = rewarded_credits_earned + excluded.rewarded_credits_earned,
+               rewarded_credits_earned = daily_usage.rewarded_credits_earned + excluded.rewarded_credits_earned,
                updated_at = excluded.updated_at`
           )
           .bind(`${referredInstallationId}_${today}`, referredInstallationId, today, creditsToAward, now),
@@ -127,13 +195,17 @@ export class ReferralsRepository {
         this.db
           .prepare(
             `INSERT INTO daily_usage (id, installation_id, usage_date, free_credits_used, rewarded_credits_earned, updated_at)
-             VALUES (?, ?, ?, 0, ?, ?)
+             SELECT ?, ?, ?, 0, ?, ? WHERE changes() = 1
              ON CONFLICT(installation_id, usage_date) DO UPDATE SET
-               rewarded_credits_earned = rewarded_credits_earned + excluded.rewarded_credits_earned,
+               rewarded_credits_earned = daily_usage.rewarded_credits_earned + excluded.rewarded_credits_earned,
                updated_at = excluded.updated_at`
           )
           .bind(`${referrerInstallationId}_${today}`, referrerInstallationId, today, creditsToAward, now),
       ]);
+
+      if ((insertRefRes?.meta?.changes ?? 0) === 0) {
+        return 'limit_reached';
+      }
 
       return 'rewarded';
     } catch (err: any) {

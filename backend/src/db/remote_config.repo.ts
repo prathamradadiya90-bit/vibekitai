@@ -7,11 +7,20 @@ export interface RemoteConfigVersionRecord {
   created_at: string;
 }
 
-const configCache = new Map<
-  string,
-  { data: any; version: number; updated_by: string; expiresAt: number }
+const configCacheByDb = new WeakMap<
+  object,
+  Map<string, { data: any; version: number; updated_by: string; expiresAt: number }>
 >();
 const CONFIG_CACHE_TTL_MS = 60_000;
+
+function getDbCache(db: object) {
+  let cache = configCacheByDb.get(db);
+  if (!cache) {
+    cache = new Map();
+    configCacheByDb.set(db, cache);
+  }
+  return cache;
+}
 
 export class RemoteConfigRepository {
   constructor(private db?: D1Database) {}
@@ -20,6 +29,7 @@ export class RemoteConfigRepository {
     key: string
   ): Promise<{ value: T; version: number; updated_by: string } | null> {
     if (!this.db) return null;
+    const configCache = getDbCache(this.db);
     const cached = configCache.get(key);
     const now = Date.now();
     if (cached && cached.expiresAt > now) {
@@ -59,6 +69,7 @@ export class RemoteConfigRepository {
     updatedBy: string
   ): Promise<{ version: number }> {
     if (!this.db) throw new Error('Database not configured');
+    const configCache = getDbCache(this.db);
     const valueJson = JSON.stringify(value);
     const now = new Date().toISOString();
 

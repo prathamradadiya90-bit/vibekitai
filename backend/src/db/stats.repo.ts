@@ -54,7 +54,7 @@ export interface DashboardSummary {
 export class StatsRepository {
   constructor(private db: D1Database) {}
 
-  public async getDashboardSummary(): Promise<DashboardSummary> {
+  public async getDashboardSummary(maxDailyFreeCredits: number = 3): Promise<DashboardSummary> {
     const today = new Date().toISOString().substring(0, 10);
     const now = new Date();
 
@@ -145,9 +145,9 @@ export class StatsRepository {
     const quotaRow = await this.db
       .prepare(
         `SELECT COUNT(*) as count FROM daily_usage
-         WHERE usage_date = ? AND free_credits_used >= 3`
+         WHERE usage_date = ? AND free_credits_used >= ?`
       )
-      .bind(today)
+      .bind(today, maxDailyFreeCredits)
       .first<{ count: number }>();
 
     // 4. Rewarded ads watched
@@ -174,18 +174,23 @@ export class StatsRepository {
         .all<{ status: string; product_id: string; count: number }>(),
       this.db
         .prepare(
-          `SELECT COUNT(*) as packs
+          `SELECT product_id, COUNT(*) as packs
            FROM credit_pack_purchases
-           WHERE revoked_at IS NULL`
+           WHERE revoked_at IS NULL
+           GROUP BY product_id`
         )
-        .first<{ packs: number }>()
-        .catch(() => ({ packs: 0 })),
+        .all<{ product_id: string; packs: number }>()
+        .catch(() => ({ results: [] as { product_id: string; packs: number }[] })),
     ]);
 
     let activeSubs = 0;
     let expiredSubs = 0;
     let canceledSubs = 0;
-    let estimatedSubscriptionRevenueInr = (packRow?.packs ?? 0) * 99;
+    let estimatedSubscriptionRevenueInr = 0;
+    for (const p of packRow.results ?? []) {
+      const packPrice = p.product_id.includes('25') ? 49 : 99;
+      estimatedSubscriptionRevenueInr += (p.packs ?? 0) * packPrice;
+    }
 
     for (const s of subRows.results ?? []) {
       if (s.status === 'ACTIVE') {
@@ -311,7 +316,7 @@ export class StatsRepository {
     const sevenDaysStart = new Date(targetEnd.getTime() - 6 * 86400000).toISOString().substring(0, 10) + 'T00:00:00.000Z';
     const thirtyDaysStart = new Date(targetEnd.getTime() - 29 * 86400000).toISOString().substring(0, 10) + 'T00:00:00.000Z';
 
-    const [dau, wau, mau, genStats, ads, subs, installs] = await Promise.all([
+    const [dau, wau, mau, genStats, latRows, ads, subs, installs] = await Promise.all([
       this.db
         .prepare('SELECT COUNT(*) as c FROM installations WHERE last_active_at BETWEEN ? AND ?')
         .bind(startOfDay, endOfDay)
@@ -336,12 +341,22 @@ export class StatsRepository {
         .bind(startOfDay, endOfDay)
         .first<{ total: number; failed: number; avg_lat: number | null }>(),
       this.db
+        .prepare(
+          `SELECT latency_ms
+           FROM generation_metadata
+           WHERE created_at BETWEEN ? AND ? AND latency_ms > 0
+           ORDER BY latency_ms ASC
+           LIMIT 2000`
+        )
+        .bind(startOfDay, endOfDay)
+        .all<{ latency_ms: number }>(),
+      this.db
         .prepare('SELECT SUM(rewarded_ads_watched) as total_ads FROM daily_usage WHERE usage_date = ?')
         .bind(dateStr)
         .first<{ total_ads: number | null }>(),
       this.db
-        .prepare("SELECT COUNT(*) as c FROM subscription_entitlements WHERE status = 'ACTIVE'")
-        .first<{ c: number }>(),
+        .prepare("SELECT product_id, COUNT(*) as c FROM subscription_entitlements WHERE status = 'ACTIVE' GROUP BY product_id")
+        .all<{ product_id: string; c: number }>(),
       this.db
         .prepare('SELECT COUNT(*) as c FROM installations WHERE created_at BETWEEN ? AND ?')
         .bind(startOfDay, endOfDay)
@@ -351,9 +366,28 @@ export class StatsRepository {
     const totalGenerations = genStats?.total ?? 0;
     const failedGenerations = genStats?.failed ?? 0;
     const avgLatencyMs = Math.round(genStats?.avg_lat ?? 0);
+    const dailyLatencies = (latRows?.results ?? []).map((r) => r.latency_ms);
+    const p95Index = Math.floor(dailyLatencies.length * 0.95);
+    const p95LatencyMs =
+      dailyLatencies.length > 0 ? dailyLatencies[p95Index] ?? avgLatencyMs : avgLatencyMs;
     const rewardedAds = ads?.total_ads ?? 0;
-    const proActive = subs?.c ?? 0;
-    const revenueInr = Math.round(rewardedAds * 1.5 + proActive * 99);
+    const subRowsList = subs?.results ?? [];
+    let proActive = 0;
+    let subRevenueInr = 0;
+    for (const row of subRowsList) {
+      const cnt = row.c ?? 0;
+      proActive += cnt;
+      const pid = row.product_id || '';
+      const price = pid.includes('lifetime')
+        ? 1499
+        : pid.includes('yearly')
+          ? 699
+          : pid.includes('weekly')
+            ? 49
+            : 99;
+      subRevenueInr += cnt * price;
+    }
+    const revenueInr = Math.round(rewardedAds * 1.5 + subRevenueInr);
 
     const now = new Date().toISOString();
     await this.db
@@ -385,7 +419,7 @@ export class StatsRepository {
         totalGenerations,
         failedGenerations,
         avgLatencyMs,
-        Math.round(avgLatencyMs * 1.3),
+        p95LatencyMs,
         rewardedAds,
         proActive,
         revenueInr,

@@ -111,11 +111,16 @@ class _AdaptiveBannerWidgetState extends ConsumerState<AdaptiveBannerWidget> {
   @override
   Widget build(BuildContext context) {
     ref.listen<bool>(quotaProvider.select((q) => q.isPro), (prev, next) {
-      if (next && _bannerAd != null) {
-        _bannerAd?.dispose();
-        _bannerAd = null;
-        if (mounted) setState(() => _isLoaded = false);
+      if (next) {
+        _retryTimer?.cancel();
+        _retryTimer = null;
+        if (_bannerAd != null) {
+          _bannerAd?.dispose();
+          _bannerAd = null;
+          if (mounted) setState(() => _isLoaded = false);
+        }
       } else if (prev == true && !next && _bannerAd == null) {
+        _retryCount = 0;
         _loadFailed = false;
         _loadBanner();
       }

@@ -120,10 +120,13 @@ export async function safeFetch(
     const nextRaw = new URL(location, currentUrl).toString();
     currentUrl = validateOutboundUrl(nextRaw, allowLocalhostInDev);
 
-    // Strip Authorization header on cross-origin redirect and downgrade 301/302/303 to GET
+    // Strip sensitive auth/API-key headers on cross-origin redirect and downgrade 301/302/303 to GET
     const nextHeaders = new Headers(currentInit.headers);
     if (currentUrl.origin !== new URL(rawUrl).origin) {
       nextHeaders.delete('Authorization');
+      nextHeaders.delete('x-goog-api-key');
+      nextHeaders.delete('x-api-key');
+      nextHeaders.delete('Cookie');
     }
     const method =
       response.status === 307 || response.status === 308

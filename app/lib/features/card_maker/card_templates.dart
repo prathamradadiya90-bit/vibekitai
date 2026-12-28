@@ -33,7 +33,9 @@ enum CardFontFamily {
   modernSans(label: 'Modern Sans'),
   editorialSerif(label: 'Editorial Serif'),
   boldImpact(label: 'Bold Impact'),
-  techMono(label: 'Cyber Mono');
+  techMono(label: 'Cyber Mono'),
+  cleanOutfit(label: 'Clean Outfit'),
+  spaceGrotesk(label: 'Space Grotesk');
 
   final String label;
 

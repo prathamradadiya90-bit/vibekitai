@@ -23,17 +23,22 @@ import { authRoute } from './routes/auth';
 import { analyticsRoute } from './routes/analytics';
 import { getAdminHtml } from './admin/ui';
 import { getWebDemoHtml } from './web/demo_ui';
-import { handleScheduledTask } from './cron/nightly_stats';
+import { handleScheduledTask, runNightlyMaintenance } from './cron/nightly_stats';
+import { timingSafeEqual } from './security/crypto_timing';
+import { getNeonD1Adapter } from './db/neon_d1_adapter';
 
 const app = new Hono<AppHonoEnv>();
 
-// Hydrate c.env from process.env on Vercel / Node runtimes
+// Hydrate c.env from process.env on Vercel / Node runtimes and attach Neon Postgres when DB is unset
 app.use('*', async (c, next) => {
   const pEnv = typeof process !== 'undefined' && process.env ? process.env : {};
   c.env = {
     ...pEnv,
     ...(c.env || {}),
   } as any;
+  if (!c.env.DB && c.env.DATABASE_URL) {
+    c.env.DB = getNeonD1Adapter(c.env.DATABASE_URL);
+  }
   await next();
 });
 
@@ -124,6 +129,20 @@ app.route('/v1', feedbackRoute as any);
 app.route('/v1', streakRoute as any);
 app.route('/v1', referralsRoute as any);
 app.route('/', privacyPublicRoute as any);
+
+// Protected nightly cron endpoint for Vercel Cron / external schedulers (Neon Postgres deployments)
+const handleNightlyCron = async (c: any) => {
+  const expected = c.env.CRON_SECRET;
+  const authHeader = c.req.header('Authorization') || '';
+  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (!expected || !bearer || !(await timingSafeEqual(bearer, expected))) {
+    return c.json({ error: { code: 'UNAUTHORIZED', message: 'Invalid cron credentials.' } }, 401);
+  }
+  const result = await runNightlyMaintenance(c.env);
+  return c.json({ success: true, ...result });
+};
+app.get('/v1/internal/cron/nightly', handleNightlyCron);
+app.post('/v1/internal/cron/nightly', handleNightlyCron);
 
 // Interactive Web App Demo UI
 app.get('/', (c) => c.html(getWebDemoHtml()));

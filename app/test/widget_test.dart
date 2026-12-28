@@ -247,7 +247,7 @@ void main() {
       expect(link, contains('&referrer=ref_$testId'));
 
       final text = ShareService.formatShareText('Awesome witty reply!',
-          installationId: testId);
+          referralCode: testId);
       expect(text, contains('Awesome witty reply!'));
       expect(text, contains('Made with ReplyVibe AI'));
       expect(text, contains(link));

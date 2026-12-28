@@ -3,6 +3,7 @@ import '../network/api_exception.dart';
 import '../providers/app_providers.dart';
 import '../services/analytics_service.dart';
 import '../../models/history_item.dart';
+import '../../models/generation_models.dart';
 
 /// Standard state representing an asynchronous AI generation cycle.
 class GenerationState<TResult> {
@@ -78,7 +79,16 @@ class GenerationNotifier<TRequest, TResult>
       final offlineFallback = isOfflineFallback?.call(result) ?? false;
       if (!offlineFallback) {
         final remaining = getCreditsRemaining(result);
-        ref.read(quotaProvider.notifier).syncCredits(remaining);
+        if (result is GenerationQuotaSplit) {
+          ref.read(quotaProvider.notifier).syncCredits(
+                remaining,
+                isPro: result.isPro,
+                proCreditsRemaining: result.proCreditsRemaining,
+                totalCreditsRemaining: result.totalCreditsRemaining,
+              );
+        } else {
+          ref.read(quotaProvider.notifier).syncCredits(remaining);
+        }
       }
 
       // 4. Record to Local History Database

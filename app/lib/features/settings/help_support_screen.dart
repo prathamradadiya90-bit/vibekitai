@@ -53,7 +53,7 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
       'category': 'Streaks & Gamification',
       'question': 'What keeps my creative streak alive?',
       'answer':
-          'Generating a reply/caption, completing a Daily Creative Challenge, or exporting a card before 00:00 UTC extends your daily streak. You also earn XP to level up your Creator Rank!',
+          'Generating a reply, caption, bio, or vibe check before 00:00 UTC extends your daily streak. Challenges and card exports also earn bonus XP to level up your Creator Rank!',
     },
     {
       'category': 'Streaks & Gamification',
@@ -123,11 +123,11 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
                   ? null
                   : () async {
                       final text = controller.text.trim();
-                      if (text.length < 5) {
+                      if (text.length < 3) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
                             content:
-                                Text('Please provide at least 5 characters.'),
+                                Text('Please provide at least 3 characters.'),
                             backgroundColor: AppColors.error,
                           ),
                         );

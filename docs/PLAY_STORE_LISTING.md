@@ -1,130 +1,128 @@
-# VibeKit AI — Google Play Store Listing Copy & Metadata
+# ReplyVibe AI — Google Play Store ASO & Growth Listing
 
-**Document Version:** 2.0.0  
-**Target:** Google Play Store Production Release  
-**Primary Locale:** English (`en-US`)  
-**Additional Locales:** Spanish (`es-419`), Hindi (`hi-IN`), Portuguese (`pt-BR`)  
+**Document Version:** 4.0.0  
+**Target:** Google Play Store Production Release (`1.1.1+12+`)  
+**Traffic Split (Play Console — 25 Dec 2026):** India `73%` (8/11), Philippines `9%` (1/11), Portugal `9%` (1/11), South Africa `9%` (1/11)
 
 ---
 
-## 1. App Identity & Core Metadata
+## 1. Core Metadata (Keyword-Weighted Ranking Fields)
 
-- **App Name (Title - Max 30 chars):**  
-  `ReplyVibe AI: Replies & Bios`
+- **App Name / Title (Max 30 chars):**  
+  `ReplyVibe: AI Reply & Rizz` *(26 chars — hits high-intent "AI Reply" + "Rizz" right in Play's #1 ranking slot)*
 - **Short Description (Max 80 chars):**  
-  `Craft smart replies, captions, profile bios, vibe checks & quote cards.`
+  `AI replies, Hinglish rizz, vibe check, captions, bios & status cards — free!` *(76 chars)*
+- **Alternative A/B Test Short Description (Play Store Experiments):**  
+  `Smart WhatsApp replies, red flag scanner, Reels captions & bios in 95+ langs.` *(77 chars)*
 - **Content Rating:** Teen (13+)
-- **App Category:** Productivity
+- **App Category:** Productivity *(or test **Lifestyle / Social** in Play Console for lower competition)*
+- **Suggested Tags (pick 5 in Play Console):** `AI Assistant`, `Dating`, `Social`, `Writing`, `Photo & Video`
 - **Contact Email:** `support@vibekit.ai`
-- **Privacy Policy URL:** `https://replyvibe-api.vercel.app/privacy`
+- **Website (for `app-ads.txt`):** `https://vibekit-ai-privacy.vercel.app`
+- **Privacy Policy URL:** `https://vibekit-ai-privacy.vercel.app/privacy`
 
 ---
 
-## 2. ASO Keyword Optimization Strategy
+## 2. ASO Keyword Strategy (Built for India + Global Growth)
 
-| Priority | Target Keywords | Search Intent | In-App Feature Alignment |
+| Priority | High-Intent Search Terms | Market | Matching Feature |
 | :--- | :--- | :--- | :--- |
-| **P0** | AI reply generator, witty comebacks | Text & dating response ideation | Reply Studio |
-| **P0** | Instagram caption maker, Reels hooks | Social viral reach & views | Caption Lab |
-| **P1** | Aesthetic bio generator, profile bio | Profile conversion & branding | Bio Studio |
-| **P1** | Quote card maker, meme card studio | WhatsApp Status & Story sharing | Card Studio |
-| **P2** | Hindi captions, Hinglish replies | Vernacular Indian creators | Multilingual Engine |
+| **P0** | AI reply generator, rizz AI, witty comeback, flirty reply | IN, PH, ZA, Global | Reply Studio (13 tones) |
+| **P0** | WhatsApp reply AI, Hindi reply, Hinglish rizz, Gujarati reply | **India (73% base)** | 95+ Language Engine |
+| **P0** | red flag scanner, vibe check AI, decode text, ghost revival | Global Gen-Z | Vibe Check (12 modes) |
+| **P1** | Instagram caption maker, Reels hook generator, WhatsApp status | IN, PH, BR/PT | Caption Lab (8 platforms) |
+| **P1** | dating bio generator, Hinge bio, aesthetic Instagram bio | Global | Bio Lab (6 platforms) |
+| **P1** | quote card maker, aesthetic status card, meme card offline | IN, PH, ZA | Card Studio (6 fonts, 17 palettes) |
 
 ---
 
-## 3. Full Store Description (English — en-US)
+## 3. Full Store Description (English — `en-US` / `en-IN` / `en-PH` / `en-ZA`)
 
 ```markdown
-Never get stuck on what to reply again! ⚡
+Never stare at a blank chat screen again!
 
-VibeKit AI is your smart creative companion designed to craft clever replies, viral Instagram & Reels captions, scroll-stopping hooks, aesthetic profile bios, and shareable status cards in seconds.
+ReplyVibe AI helps you craft witty replies, check red flags before you send, write scroll-stopping Reels captions & dating bios, and design clean WhatsApp Status / IG Story cards — in 95+ languages including Hinglish, Hindi & Gujarati.
 
-Whether you need a witty comeback for a chat, a high-converting hook for your next video, or a stunning quote card for your WhatsApp Status, VibeKit AI has your vibe covered.
+No login required. Paste any message or draft and get send-ready options in seconds.
 
-🔥 KEY FEATURES
+REPLY STUDIO — 13 Tones for Any Text, DM or WhatsApp
+• Paste any message and get 3 natural, human-sounding replies instantly.
+• 13 tones: Witty, Funny, Friendly, Flirty, Confident, Savage, Unbothered, Chill, Professional, Polite, Supportive, Rizz, and Opener.
+• Set length (Short, Medium, Detailed), relationship context (Friend, Crush / Dating, Work / Client), and your custom Texting Voice (lowercase, crisp, no-emoji).
+• Remix in 1 tap: Shorter, Bolder, or Retry.
 
-💬 REPLY STUDIO — Instant Smart Responses
-• Never wonder "What should I say?" again.
-• Choose from 8 unique tones: Funny, Friendly, Flirty, Confident, Professional, Polite, Supportive, and Witty.
-• Multi-language support: English, Hindi, Hinglish, and Gujarati.
-• Generate 3 distinct context-aware options with one tap.
-• Copy directly to clipboard or share immediately to your favorite chat apps.
+VIBE CHECK — 12 Modes to Read the Room Before You Hit Send
+• Score any chat or draft from 0–100 with signal tags and upgraded rewrites.
+• 12 modes: Flag Scanner, Text Decrypter, Roast Me, Vibe Polish, Date Doctor, Chemistry Match, Story Slider, Ghost Revival, Graceful Bail, Mature Apology, Boss Mode, and Overthinking Fix.
 
-✨ CAPTION LAB — Viral Social Media Content
-• Tailored for Instagram Reels, Posts, WhatsApp Status, and YouTube Shorts.
-• Generate scroll-stopping Reel hooks that grab viewers in the first 3 seconds.
-• High-converting Call-to-Action (CTA) lines that drive comments and shares.
-• Curated, trending hashtags categorized for maximum algorithmic reach.
-• Perfect for content creators, students, brands, and everyday social media users.
+AURA QUIZ — Discover Your Texting Archetype
+• Take the 60-second radar quiz (The Magnetic Rizzler, The Unbothered CEO, The Golden Retriever, The Mystic Ghost, or The Savage Virtuoso).
+• Apply your matching Aura voice directly to Reply Studio or share your radar card!
 
-🧬 BIO STUDIO — Stand Out on Social
-• Generate aesthetic, witty, or professional profile bios in seconds.
-• Optimized for Instagram, WhatsApp, LinkedIn, Twitter/X, and dating profiles.
-• Includes creative handle/username recommendations.
+CAPTION & BIO LAB — Stand Out on Social & Dating Apps
+• Captions, Reel hooks, CTAs & hashtags for Instagram, Instagram Reels, TikTok, WhatsApp Status, YouTube Shorts & Threads/X.
+• Profile bios & handle ideas for Instagram, LinkedIn, X/Twitter, WhatsApp & Dating Apps.
 
-🎨 MEME & CARD MAKER — 100% Local-First Design
-• Transform quotes, funny texts, and status updates into high-resolution visual cards.
-• 8+ original designer templates: Deep Indigo, Neon Sunset, Obsidian Dark, Emerald Zen, Cream Paper, and more.
-• Multiple aspect ratios: 1:1 Square (Posts & DP), 9:16 Story (Reels & Status), 4:5 Portrait.
-• Unicode safe: Crisp rendering for English, Hindi, and Gujarati scripts.
-• Works completely offline without cloud image rendering!
+95+ LANGUAGES — Built for Hinglish, Hindi, Gujarati & Global Chats
+• Write naturally in English, Hinglish, Hindi, Gujarati, Gujlish, Tagalog, Portuguese, Spanish, Arabic, French, and 85+ more.
 
-🎯 DAILY CREATIVE CHALLENGE & STREAKS
-• Jumpstart your creativity with rotating daily prompts.
-• Build your creator streak, earn streak freeze shields, and level up your creator rank.
+MEME & STATUS CARD STUDIO — 100% Offline
+• Turn any reply, comeback, or quote into crisp shareable PNG cards (1:1, 9:16, 4:5, 16:9).
+• 17 color palettes, 6 bundled fonts, and 4 card styles.
+• Unlock premium templates for 24 hours by watching a short ad, or upgrade to Pro.
 
-📁 PRIVATE LOCAL HISTORY & FAVORITES
-• Save your favorite replies and captions to your private on-device collection.
-• Search and filter your creations anytime.
-• Full data control: Clear history or delete your data with a single tap.
+EARN FREE CREDITS & REWARDS
+• Daily free credits + streak milestone rewards (freeze shields, bonus credits & exclusive templates).
+• Invite friends and BOTH of you earn +2 bonus credits.
+• Watch an optional short ad anytime for extra credits or a watermark-free export.
 
-🔒 ZERO PROMPT RETENTION & PRIVACY-FIRST
-• No account, email, or phone number required to use the app.
-• Your personal chat messages and prompts are processed ephemerally over HTTPS (responses may be cached up to 24 hours strictly for retry reliability).
-• Ephemeral AI processing with strict privacy protections.
+PRIVACY-FIRST
+• Zero mandatory login, email, or phone number.
+• Messages are processed ephemerally over HTTPS — zero permanent chat logs.
+• Delete all local and cloud data anytime inside Settings.
 
-Upgrade to VibeKit Pro for a 100% ad-free experience, watermark-free card exports, and 200 monthly high-priority AI generations.
-
-Download VibeKit AI today and upgrade your social game!
+Download ReplyVibe AI free today and always know what to say.
 ```
 
 ---
 
-## 4. Localized Listings
+## 4. Localized Store Listings (Copy Directly Into Play Console)
 
-### 4.1 Spanish (`es-419` / `es-ES`)
-- **Title (Max 30 chars):** `ReplyVibe: Respuestas y Bios`
-- **Short Description (Max 80 chars):** `Crea respuestas ingeniosas, leyendas virales para Reels y tarjetas estéticas.`
+### 4.1 Hindi / Hinglish (`hi-IN`) — Biggest Growth Market
+- **Title (Max 30 chars):** `ReplyVibe: AI Reply & Rizz` *(Fixed stale "VibeKit AI" name!)*
+- **Short Description (Max 80 chars):** `Hinglish और Hindi में smart reply, red flag check, Reels caption और bio बनाएं!` *(78 chars)*
 - **Key Features:**
-  - *Estudio de Respuestas:* Respuestas ingeniosas en 8 tonos.
-  - *Laboratorio de Leyendas:* Ganchos virales para Instagram Reels y TikTok.
-  - *Estudio de Biografías:* Biografías profesionales y estéticas para perfiles.
-  - *Creador de Tarjetas:* 8+ plantillas de diseño con exportación 100% local.
+  - *रिप्लाई स्टूडियो:* 13 टोन में हिंदी, हिंग्लिश और गुजराती स्मार्ट जवाब (Witty, Flirty, Rizz, Savage)।
+  - *वाइब चेक (12 मोड):* भेजने से पहले चैट का रेड फ्लैग स्कैन, टेक्स्ट डिकोड और घोस्ट रिवाइवल।
+  - *कैप्शन और बायो लैब:* इंस्टाग्राम रील्स, व्हाट्सएप स्टेटस और डेटिंग ऐप्स के लिए वायरल हुक व बायो।
+  - *स्टेटस कार्ड मेकर:* 100% ऑफलाइन 17 थीम और 6 फॉन्ट के साथ शेयर करने योग्य कार्ड बनाएं।
 
-### 4.2 Hindi (`hi-IN`)
-- **Title (Max 30 chars):** `VibeKit AI: रिप्लाई और कैप्शन`
-- **Short Description (Max 80 chars):** `स्मार्ट रिप्लाई, इंस्टाग्राम रील्स कैप्शन, बायो और स्टेटस कार्ड बनाएं।`
+### 4.2 Portuguese (`pt-PT` / `pt-BR`) — Portugal & Brazil
+- **Title (Max 30 chars):** `ReplyVibe: Respostas e Rizz`
+- **Short Description (Max 80 chars):** `Respostas com IA, vibe check, legendas para Reels, bios e cartões — grátis!` *(75 chars)*
 - **Key Features:**
-  - *रिप्लाई स्टूडियो:* हिंदी और हिंग्लिश में मजेदार और स्मार्ट जवाब।
-  - *कैप्शन लैब:* इंस्टाग्राम रील्स और व्हाट्सएप स्टेटस के लिए वायरल हुक।
-  - *बायो स्टूडियो:* आकर्षक और प्रोफेशनल प्रोफाइल बायो।
-  - *कार्ड मेकर:* स्थानीय स्तर पर सुंदर कोट्स और शायरी कार्ड्स तैयार करें।
+  - *Estúdio de Respostas:* 13 tons naturais (Inteligente, Engraçado, Rizz, Confiante, Direto).
+  - *Vibe Check (12 modos):* Scanner de red flags, decifrador de mensagens e respostas para stories.
+  - *Legendas e Bios:* Ganchos para Reels, TikTok, WhatsApp e apps de namoro.
+  - *Criador de Cartões:* 17 paletas e 6 fontes com exportação 100% offline.
 
-### 4.3 Portuguese (`pt-BR`)
-- **Title (Max 30 chars):** `ReplyVibe: Respostas e Bios`
-- **Short Description (Max 80 chars):** `Crie respostas inteligentes, legendas virais para Reels e cartões estéticos.`
+### 4.3 Spanish (`es-419` / `es-ES`)
+- **Title (Max 30 chars):** `ReplyVibe: Respuestas y Rizz`
+- **Short Description (Max 80 chars):** `Respuestas con IA, vibe check, leyendas para Reels, bios y tarjetas — gratis.` *(77 chars)*
 - **Key Features:**
-  - *Estúdio de Respostas:* Respostas criativas em segundos para WhatsApp e apps de chat.
-  - *Laboratório de Legendas:* Ganchos que prendem a atenção no Instagram e TikTok.
-  - *Estúdio de Biografias:* Biografias marcantes para perfil.
-  - *Criador de Cartões:* Cartões visuais em alta resolução 100% offline.
+  - *Estudio de Respuestas:* 13 tonos naturales para WhatsApp, Instagram DMs y dating apps.
+  - *Vibe Check (12 modos):* Red flags, decodificador de mensajes y respuestas para stories.
+  - *Leyendas y Bios:* Ganchos para Reels, TikTok, Estado de WhatsApp y perfiles.
+  - *Creador de Tarjetas:* 17 paletas y 6 fuentes con exportación 100% local.
 
 ---
 
-## 5. Visual Asset Specifications
+## 5. Screenshot Sequence That Converts (1080 × 2400 px)
 
-| Graphic Asset | Dimensions | Format | Notes |
-| :--- | :--- | :--- | :--- |
-| **App Icon** | 512 x 512 px | 32-bit PNG | Vibrant violet/indigo brand icon with electric bolt glyph |
-| **Feature Graphic** | 1024 x 500 px | PNG / JPEG | Banner showcasing tagline: *"Create your next reply, caption and card"* |
-| **Phone Screenshots** | 1080 x 2400 px (min 4 screenshots) | PNG | 1. Reply Studio, 2. Caption Lab, 3. Bio Studio, 4. Card Maker & Streaks |
+Upload these **6 slides in exact order** — users decide in 3 seconds:
+1. **Reply Studio** — Headline: *"Never send a dry text again"* (show `"k"` → 3 witty/rizz options!)
+2. **Vibe Check** — Headline: *"Spot red flags before replying"* (show `34/100 Low Effort` vs `92/100 Green Flag`)
+3. **Hinglish & 95+ Languages** — Headline: *"Replies in Hinglish, Hindi & 95+ languages"*
+4. **Aura Quiz Radar** — Headline: *"What's your texting aura?"* (spider chart visual stops thumbs!)
+5. **Caption & Bio Lab** — Headline: *"Reels hooks & dating bios in 1 tap"*
+6. **Card Studio** — Headline: *"Turn comebacks into Status cards"*

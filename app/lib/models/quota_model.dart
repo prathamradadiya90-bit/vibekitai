@@ -10,6 +10,7 @@ class QuotaModel {
   final int rewardedAdsWatchedToday;
   final int maxRewardedAdsPerDay;
   final String resetAtUtc;
+  final bool isCachedFallback;
 
   const QuotaModel({
     required this.freeCreditsRemaining,
@@ -21,6 +22,7 @@ class QuotaModel {
     required this.rewardedAdsWatchedToday,
     required this.maxRewardedAdsPerDay,
     required this.resetAtUtc,
+    this.isCachedFallback = false,
   });
 
   factory QuotaModel.initial() {
@@ -84,6 +86,7 @@ class QuotaModel {
     int? rewardedAdsWatchedToday,
     int? maxRewardedAdsPerDay,
     String? resetAtUtc,
+    bool? isCachedFallback,
   }) {
     return QuotaModel(
       freeCreditsRemaining: freeCreditsRemaining ?? this.freeCreditsRemaining,
@@ -98,6 +101,7 @@ class QuotaModel {
           rewardedAdsWatchedToday ?? this.rewardedAdsWatchedToday,
       maxRewardedAdsPerDay: maxRewardedAdsPerDay ?? this.maxRewardedAdsPerDay,
       resetAtUtc: resetAtUtc ?? this.resetAtUtc,
+      isCachedFallback: isCachedFallback ?? this.isCachedFallback,
     );
   }
 }

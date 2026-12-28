@@ -116,7 +116,12 @@ class NotificationService {
       showWhen: true,
     );
 
-    const details = NotificationDetails(android: androidDetails);
+    const darwinDetails = DarwinNotificationDetails();
+    const details = NotificationDetails(
+      android: androidDetails,
+      iOS: darwinDetails,
+      macOS: darwinDetails,
+    );
     try {
       await _plugin.show(id, title, body, details);
     } catch (e) {

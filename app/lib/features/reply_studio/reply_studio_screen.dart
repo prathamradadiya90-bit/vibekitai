@@ -98,6 +98,7 @@ class _ReplyStudioScreenState extends ConsumerState<ReplyStudioScreen> {
           request: request,
           caller: () => ref.read(apiClientProvider).generateReply(request),
           getCreditsRemaining: (res) => res.creditsRemaining,
+      isOfflineFallback: (res) => res.isOfflineFallback,
           buildHistoryItems: (res) => res.suggestions
               .map(
                 (suggestion) => HistoryItem(
@@ -140,7 +141,7 @@ class _ReplyStudioScreenState extends ConsumerState<ReplyStudioScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Daily Credits Used'),
         content: const Text(
-          'You have reached your daily free generation limit. Upgrade to VibeKit Pro or watch a rewarded video ad to continue.',
+          'You have reached your daily free generation limit. Upgrade to ReplyVibe Pro or watch a rewarded video ad to continue.',
         ),
         actions: [
           TextButton(

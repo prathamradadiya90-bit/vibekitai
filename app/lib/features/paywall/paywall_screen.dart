@@ -84,15 +84,47 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
     }
 
     if (targetProduct == null) {
+      final friendlyName = switch (_selectedPlan) {
+        AppConfig.proYearlyId => 'Annual Creator Pass',
+        AppConfig.proLifetimeId => 'Lifetime VIP Pass',
+        AppConfig.proMonthlyId => 'Monthly Pass',
+        AppConfig.proWeeklyId => 'Weekly Pass',
+        AppConfig.creditPack50Id => '50 Credits Pack',
+        _ => 'Selected plan',
+      };
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Product $_selectedPlan is pending Play Store activation. Please ensure billing products are published.',
+            '$friendlyName is temporarily unavailable from Google Play. Please try again later.',
           ),
           behavior: SnackBarBehavior.floating,
         ),
       );
       return;
+    }
+
+    if (ref.read(quotaProvider).isPro &&
+        targetProduct.id == AppConfig.proLifetimeId) {
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Active Subscription Notice'),
+          content: const Text(
+            'Buying Lifetime VIP will not automatically cancel an existing recurring Google Play subscription. Cancel your recurring plan in Google Play after purchase to avoid double billing.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Continue'),
+            ),
+          ],
+        ),
+      );
+      if (proceed != true || !mounted) return;
     }
 
     setState(() => _isPurchasing = true);
@@ -102,7 +134,8 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
     if (!mounted) return;
     setState(() => _isPurchasing = false);
 
-    if (!success) {
+    if (!success &&
+        !(isConsumable && !billing.creditPacksEnabled)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Purchase could not be initiated.'),
@@ -141,16 +174,21 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
     final quota = ref.watch(quotaProvider);
 
     // Resolve live localized prices & verified trial phases from Play Billing when loaded.
-    String yearlyPrice =
-        'Annual auto-renewing plan (view price in Google Play)';
-    String monthlyPrice =
-        'Monthly auto-renewing plan (view price in Google Play)';
-    String weeklyPrice =
-        'Weekly auto-renewing pass (view price in Google Play)';
-    String lifetimePrice =
-        'One-time non-consumable purchase (view price in Google Play)';
-    String creditPackPrice =
-        'One-time 50 Credits pack (view price in Google Play)';
+    String yearlyPrice = kIsWeb
+        ? 'Annual auto-renewing plan (subscribe in Android app)'
+        : 'Annual auto-renewing plan (view price in Google Play)';
+    String monthlyPrice = kIsWeb
+        ? 'Monthly auto-renewing plan (subscribe in Android app)'
+        : 'Monthly auto-renewing plan (view price in Google Play)';
+    String weeklyPrice = kIsWeb
+        ? 'Weekly auto-renewing pass (subscribe in Android app)'
+        : 'Weekly auto-renewing pass (view price in Google Play)';
+    String lifetimePrice = kIsWeb
+        ? 'One-time purchase (available in Android app)'
+        : 'One-time non-consumable purchase (view price in Google Play)';
+    String creditPackPrice = kIsWeb
+        ? 'One-time 50 Credits pack (available in Android app)'
+        : 'One-time 50 Credits pack (view price in Google Play)';
     bool hasYearlyFreeTrial = false;
     double? yearlyRecurringRaw;
     double? monthlyRecurringRaw;
@@ -489,7 +527,9 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Transparent credit tracking • Cancel anytime in Google Play',
+                      kIsWeb
+                          ? 'Transparent credit tracking • Subscriptions managed in the Android app'
+                          : 'Transparent credit tracking • Cancel anytime in Google Play',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
@@ -508,7 +548,9 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
                 child: Column(
                   children: [
                     Text(
-                      'Payment is charged to your Google Play account upon purchase confirmation. Auto-renewing plans (Weekly/Monthly/Annual) renew automatically at the listed rate unless canceled at least 24 hours before the current period or free trial ends. Lifetime VIP and Credit Packs are one-time purchases.',
+                      kIsWeb
+                          ? 'Subscriptions and one-time passes are processed in the ReplyVibe AI Android app via Google Play. Lifetime VIP and Credit Packs are one-time purchases.'
+                          : 'Payment is charged to your Google Play account upon purchase confirmation. Auto-renewing plans (Weekly/Monthly/Annual) renew automatically at the listed rate unless canceled at least 24 hours before the current period or free trial ends. Lifetime VIP and Credit Packs are one-time purchases.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                           fontSize: 11, color: textMutedCol, height: 1.4),

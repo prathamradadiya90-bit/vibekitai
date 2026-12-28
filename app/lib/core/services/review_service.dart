@@ -8,15 +8,10 @@ class ReviewService {
   ReviewService(this._prefs);
 
   /// Called after a successful generation. Delegates to [ReviewPromptService]
-  /// after 3 generations so review prompts share one consistent 90-day cooldown.
+  /// so positive-moment prompts share its 90-day cooldown and stop once a user rates.
   Future<void> checkAndPromptReview(BuildContext context) async {
-    final count = await _prefs.incrementSuccessfulGenerations();
-    if (count == 3 && !_prefs.hasPromptedReview()) {
-      await _prefs.setPromptedReview(true);
-      if (context.mounted) {
-        await ReviewPromptService.instance
-            .showReviewDialog(context, source: '3rd_generation');
-      }
-    }
+    await _prefs.incrementSuccessfulGenerations();
+    if (!context.mounted) return;
+    await ReviewPromptService.instance.onGenerationCompleted(context);
   }
 }

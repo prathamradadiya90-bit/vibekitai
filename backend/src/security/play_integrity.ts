@@ -27,7 +27,7 @@ export async function verifyPlayIntegrityToken(
   env: Env,
   isCreditGrant = false
 ): Promise<IntegrityVerdict> {
-  const isProd = env.ENVIRONMENT === 'production';
+  const isProd = env.ENVIRONMENT !== 'development' && env.ENVIRONMENT !== 'test';
 
   if (!env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON) {
     if (isProd) {
@@ -96,7 +96,6 @@ export async function verifyPlayIntegrityToken(
           : NaN;
 
     // Enforce token freshness window (max 10 minutes old); reject missing/invalid timestamp in production
-    const isProd = env.ENVIRONMENT === 'production';
     if (
       (isProd && !Number.isFinite(timestampMs)) ||
       (Number.isFinite(timestampMs) && Math.abs(Date.now() - timestampMs) > 10 * 60 * 1000)
@@ -176,7 +175,9 @@ export async function recordAbuseSignal(params: {
   const ipHash = await sha256Hex(params.clientIp || 'unknown');
   const deviceHash = params.deviceToken ? await sha256Hex(params.deviceToken) : null;
   const now = new Date();
-  const windowStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours()).toISOString();
+  const windowStart = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), now.getUTCHours())
+  ).toISOString();
   const id = `ab_${ipHash.substring(0, 16)}_${windowStart.substring(0, 13)}`;
 
   try {
@@ -185,7 +186,7 @@ export async function recordAbuseSignal(params: {
         `INSERT INTO abuse_signals (id, ip_hash, device_integrity_hash, request_count, window_start, updated_at)
          VALUES (?, ?, ?, 1, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
-           request_count = request_count + 1,
+           request_count = abuse_signals.request_count + 1,
            updated_at = excluded.updated_at`
       )
       .bind(id, ipHash, deviceHash, windowStart, now.toISOString())

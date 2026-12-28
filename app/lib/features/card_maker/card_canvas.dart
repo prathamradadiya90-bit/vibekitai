@@ -74,6 +74,24 @@ class CardCanvas extends StatelessWidget {
           height: height,
           letterSpacing: letterSpacing,
         );
+      case CardFontFamily.cleanOutfit:
+        return TextStyle(
+          fontFamily: 'Outfit',
+          fontSize: size,
+          fontWeight: weight,
+          color: color,
+          height: height,
+          letterSpacing: letterSpacing ?? -0.2,
+        );
+      case CardFontFamily.spaceGrotesk:
+        return TextStyle(
+          fontFamily: 'Space Grotesk',
+          fontSize: size,
+          fontWeight: weight,
+          color: color,
+          height: height,
+          letterSpacing: letterSpacing ?? -0.35,
+        );
     }
   }
 
@@ -282,8 +300,9 @@ class CardCanvas extends StatelessWidget {
         ? author!.trim()
         : 'replyvibe';
     final displayAuthor = authorClean.replaceFirst(RegExp(r'^@+'), '').trim();
-    final initial =
-        displayAuthor.isNotEmpty ? displayAuthor[0].toUpperCase() : 'R';
+    final initial = displayAuthor.isNotEmpty
+        ? displayAuthor.characters.first.toUpperCase()
+        : 'R';
     final handle = (displayAuthor.isNotEmpty ? displayAuthor : 'replyvibe')
         .replaceAll(' ', '')
         .toLowerCase();
@@ -398,7 +417,7 @@ class CardCanvas extends StatelessWidget {
   Widget _buildMemeImpactLayout(BoxConstraints constraints) {
     final displayText =
         text.isEmpty ? 'PUNCHLINE OR RELATABLE MEME TEXT' : text.toUpperCase();
-    final setup = author?.isNotEmpty == true
+    final setup = author?.trim().isNotEmpty == true
         ? author!.trim().toUpperCase()
         : 'POV: JUST ONE MORE DRAFT';
 

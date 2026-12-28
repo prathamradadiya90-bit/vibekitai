@@ -54,7 +54,13 @@ class _QuickReplyPanelState extends ConsumerState<QuickReplyPanel> {
     super.dispose();
   }
 
-  Future<void> _close() => _channel.invokeMethod<void>('close');
+  Future<void> _close() async {
+    try {
+      await _channel.invokeMethod<void>('close');
+    } on PlatformException {
+      // Ignore if host activity is already closing
+    }
+  }
 
   Future<void> _useReply(String reply, {bool insert = false}) async {
     try {

@@ -10,6 +10,7 @@ import 'package:vibekit_ai/core/providers/app_providers.dart';
 import 'package:vibekit_ai/core/services/admob_service.dart';
 import 'package:vibekit_ai/core/storage/local_database.dart';
 import 'package:vibekit_ai/core/storage/preferences_service.dart';
+import 'package:vibekit_ai/core/widgets/language_picker.dart';
 import 'package:vibekit_ai/features/onboarding/onboarding_screen.dart';
 import 'package:vibekit_ai/features/paywall/paywall_screen.dart';
 import 'package:vibekit_ai/features/referrals/presentation/referral_modal.dart';
@@ -210,7 +211,7 @@ void main() {
       }
 
       expect(find.text('Write in your natural voice.'), findsOneWidget);
-      await tester.tap(find.text('English'));
+      await tester.tap(find.byType(LanguagePicker));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Gujlish');
       await tester.pump();

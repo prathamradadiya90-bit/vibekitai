@@ -181,6 +181,7 @@ class AdMobService {
         await init();
       } else if (!canRequest && _isInitialized) {
         _isInitialized = false;
+        _needsInitRetry = true;
         _initialization = null;
         dispose();
       }
@@ -210,53 +211,62 @@ class AdMobService {
     final loadCompleter = Completer<bool>();
     _rewardedLoadCompleter = loadCompleter;
 
-    RewardedAd.load(
-      adUnitId: unitId,
-      request: const AdRequest(),
-      rewardedAdLoadCallback: RewardedAdLoadCallback(
-        onAdLoaded: (ad) {
-          if (_isProUser) {
+    try {
+      RewardedAd.load(
+        adUnitId: unitId,
+        request: const AdRequest(),
+        rewardedAdLoadCallback: RewardedAdLoadCallback(
+          onAdLoaded: (ad) {
+            if (_isProUser) {
+              _isRewardedAdLoading = false;
+              if (!loadCompleter.isCompleted) loadCompleter.complete(false);
+              if (identical(_rewardedLoadCompleter, loadCompleter)) {
+                _rewardedLoadCompleter = null;
+              }
+              ad.dispose();
+              return;
+            }
+            _rewardedAd = ad;
             _isRewardedAdLoading = false;
+            _rewardedRetryCount = 0;
+            _lastRewardedErrorCode = null;
+            if (!loadCompleter.isCompleted) loadCompleter.complete(true);
+            if (identical(_rewardedLoadCompleter, loadCompleter)) {
+              _rewardedLoadCompleter = null;
+            }
+            AnalyticsService.instance.logAdLoadSuccess('rewarded');
+          },
+          onAdFailedToLoad: (error) {
+            debugPrint(
+                'RewardedAd failed to load: ${error.message} (${error.code})');
+            _rewardedAd = null;
+            _isRewardedAdLoading = false;
+            _lastRewardedErrorCode = error.code;
             if (!loadCompleter.isCompleted) loadCompleter.complete(false);
             if (identical(_rewardedLoadCompleter, loadCompleter)) {
               _rewardedLoadCompleter = null;
             }
-            ad.dispose();
-            return;
-          }
-          _rewardedAd = ad;
-          _isRewardedAdLoading = false;
-          _rewardedRetryCount = 0;
-          _lastRewardedErrorCode = null;
-          if (!loadCompleter.isCompleted) loadCompleter.complete(true);
-          if (identical(_rewardedLoadCompleter, loadCompleter)) {
-            _rewardedLoadCompleter = null;
-          }
-          AnalyticsService.instance.logAdLoadSuccess('rewarded');
-        },
-        onAdFailedToLoad: (error) {
-          debugPrint(
-              'RewardedAd failed to load: ${error.message} (${error.code})');
-          _rewardedAd = null;
-          _isRewardedAdLoading = false;
-          _lastRewardedErrorCode = error.code;
-          if (!loadCompleter.isCompleted) loadCompleter.complete(false);
-          if (identical(_rewardedLoadCompleter, loadCompleter)) {
-            _rewardedLoadCompleter = null;
-          }
-          AnalyticsService.instance.logAdLoadFail('rewarded', error.code);
+            AnalyticsService.instance.logAdLoadFail('rewarded', error.code);
 
-          // Retry with exponential backoff (capped at _maxRetries)
-          if (_rewardedRetryCount < _maxRetries) {
-            _rewardedRetryCount++;
-            final delaySec = math.pow(2, _rewardedRetryCount).toInt();
-            _rewardedRetryTimer = Timer(Duration(seconds: delaySec), () {
-              if (!_isProUser) loadRewardedAd();
-            });
-          }
-        },
-      ),
-    );
+            // Retry with exponential backoff (capped at _maxRetries)
+            if (_rewardedRetryCount < _maxRetries) {
+              _rewardedRetryCount++;
+              final delaySec = math.pow(2, _rewardedRetryCount).toInt();
+              _rewardedRetryTimer = Timer(Duration(seconds: delaySec), () {
+                if (!_isProUser) loadRewardedAd();
+              });
+            }
+          },
+        ),
+      );
+    } catch (e) {
+      debugPrint('RewardedAd.load exception: $e');
+      _isRewardedAdLoading = false;
+      if (!loadCompleter.isCompleted) loadCompleter.complete(false);
+      if (identical(_rewardedLoadCompleter, loadCompleter)) {
+        _rewardedLoadCompleter = null;
+      }
+    }
   }
 
   /// Displays the rewarded ad with strict double-tap mutex protection,
@@ -409,38 +419,43 @@ class AdMobService {
     }
 
     _isInterstitialLoading = true;
-    InterstitialAd.load(
-      adUnitId: unitId,
-      request: const AdRequest(),
-      adLoadCallback: InterstitialAdLoadCallback(
-        onAdLoaded: (ad) {
-          if (_isProUser) {
+    try {
+      InterstitialAd.load(
+        adUnitId: unitId,
+        request: const AdRequest(),
+        adLoadCallback: InterstitialAdLoadCallback(
+          onAdLoaded: (ad) {
+            if (_isProUser) {
+              _isInterstitialLoading = false;
+              ad.dispose();
+              return;
+            }
+            _interstitialAd = ad;
             _isInterstitialLoading = false;
-            ad.dispose();
-            return;
-          }
-          _interstitialAd = ad;
-          _isInterstitialLoading = false;
-          _interstitialRetryCount = 0;
-          AnalyticsService.instance.logAdLoadSuccess('interstitial');
-        },
-        onAdFailedToLoad: (error) {
-          debugPrint(
-              'InterstitialAd failed to load: ${error.message} (${error.code})');
-          _interstitialAd = null;
-          _isInterstitialLoading = false;
-          AnalyticsService.instance.logAdLoadFail('interstitial', error.code);
+            _interstitialRetryCount = 0;
+            AnalyticsService.instance.logAdLoadSuccess('interstitial');
+          },
+          onAdFailedToLoad: (error) {
+            debugPrint(
+                'InterstitialAd failed to load: ${error.message} (${error.code})');
+            _interstitialAd = null;
+            _isInterstitialLoading = false;
+            AnalyticsService.instance.logAdLoadFail('interstitial', error.code);
 
-          if (_interstitialRetryCount < _maxRetries) {
-            _interstitialRetryCount++;
-            final delaySec = math.pow(2, _interstitialRetryCount).toInt();
-            _interstitialRetryTimer = Timer(Duration(seconds: delaySec), () {
-              if (!_isProUser) loadInterstitialAd();
-            });
-          }
-        },
-      ),
-    );
+            if (_interstitialRetryCount < _maxRetries) {
+              _interstitialRetryCount++;
+              final delaySec = math.pow(2, _interstitialRetryCount).toInt();
+              _interstitialRetryTimer = Timer(Duration(seconds: delaySec), () {
+                if (!_isProUser) loadInterstitialAd();
+              });
+            }
+          },
+        ),
+      );
+    } catch (e) {
+      debugPrint('InterstitialAd.load exception: $e');
+      _isInterstitialLoading = false;
+    }
   }
 
   /// Convenience alias for showInterstitialIfEligible
@@ -585,6 +600,8 @@ class AdMobService {
     _isInterstitialLoading = false;
     _isShowingRewardedAd = false;
     _isShowingInterstitialAd = false;
+    _rewardedRetryCount = 0;
+    _interstitialRetryCount = 0;
     final pending = _rewardedLoadCompleter;
     _rewardedLoadCompleter = null;
     if (pending != null && !pending.isCompleted) {

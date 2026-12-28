@@ -5,12 +5,16 @@
   "main": "src/index.ts",
   "scripts": {
     "dev": "wrangler dev",
+    "build": "tsc --noEmit && esbuild src/index.ts --bundle --format=esm --platform=neutral --main-fields=module,main --target=es2022 --outfile=dist/index.mjs",
+    "start": "node scripts/start-server.mjs",
+    "db:migrate": "node scripts/migrate-neon.mjs",
     "deploy": "wrangler deploy",
     "test": "vitest run",
     "test:live": "node -e \"const cp = require('child_process'); process.exit(cp.spawnSync('npx', ['vitest', 'run', 'test/live_api_precision.test.ts'], { stdio: 'inherit', shell: true, env: { ...process.env, RUN_LIVE_API_TESTS: 'true' } }).status ?? 1)\"",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "hono": "^4.6.17",
     "zod": "^3.24.1"
   },

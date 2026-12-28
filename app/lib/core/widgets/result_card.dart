@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_durations.dart';
 import '../services/share_service.dart';
-import '../services/review_prompt_service.dart';
 import 'dribbble_widgets.dart';
 import 'report_ai_dialog.dart';
 
@@ -16,6 +15,7 @@ class ResultCard extends StatefulWidget {
   final bool isFavorite;
   final VoidCallback? onFavoriteToggle;
   final Widget? footer;
+  final String? referralCode;
 
   const ResultCard({
     super.key,
@@ -25,6 +25,7 @@ class ResultCard extends StatefulWidget {
     this.isFavorite = false,
     this.onFavoriteToggle,
     this.footer,
+    this.referralCode,
   });
 
   @override
@@ -58,12 +59,15 @@ class _ResultCardState extends State<ResultCard> {
     Future.delayed(const Duration(seconds: 2), () {
       if (mounted) setState(() => _copied = false);
     });
-    await ReviewPromptService.instance.onGenerationCompleted(context);
   }
 
   void _handleShare() {
-    ShareService.shareText(widget.content);
-    ReviewPromptService.instance.onGenerationCompleted(context);
+    ShareService.shareText(
+      ShareService.formatShareText(
+        widget.content,
+        referralCode: widget.referralCode,
+      ),
+    );
   }
 
   void _sendToCardMaker() {

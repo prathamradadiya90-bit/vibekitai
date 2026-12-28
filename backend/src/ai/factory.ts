@@ -116,7 +116,21 @@ function createSingleProvider(
 }
 
 export function createAIProvider(env: Env): AIProvider {
-  const primaryType = env.AI_PROVIDER?.toLowerCase().trim();
+  // Auto-detect configured primary provider when AI_PROVIDER is omitted
+  const explicitPrimary = env.AI_PROVIDER?.toLowerCase().trim();
+  const primaryType =
+    explicitPrimary ||
+    (env.GEMINI_API_KEY
+      ? 'gemini'
+      : env.NVIDIA_API_KEY
+      ? 'nvidia'
+      : env.GROQ_API_KEY
+      ? 'groq'
+      : env.OPENROUTER_API_KEY
+      ? 'openrouter'
+      : env.OPENAI_API_KEY
+      ? 'openai'
+      : undefined);
   const primaryKey = resolveKeyForProvider(primaryType, env.AI_API_KEY, env);
   const primaryModel = env.AI_MODEL || (!primaryType || primaryType === 'gemini' ? env.GEMINI_MODEL : undefined);
 

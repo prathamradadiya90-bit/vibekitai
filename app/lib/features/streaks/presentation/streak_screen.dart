@@ -5,14 +5,12 @@ import 'package:go_router/go_router.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/providers/app_providers.dart';
+import '../../../core/widgets/adaptive_banner_widget.dart';
 import '../../../core/widgets/app_bottom_nav.dart';
 import '../../../core/widgets/dribbble_widgets.dart';
 import '../../../core/widgets/weekly_activity_card.dart';
+import '../../referrals/presentation/referral_modal.dart';
 import '../providers/streak_provider.dart';
-
-final notificationEnabledProvider = StateProvider<bool>((ref) {
-  return ref.read(preferencesServiceProvider).getNotificationsEnabled();
-});
 
 /// My Workspace & Statistics — implements the Center & Right Dribbble screens:
 /// Mixed-weight `My Workspace` headline, pill tabs (`Overview`, `Streaks`, `Stats`),
@@ -36,13 +34,18 @@ class _StreakScreenState extends ConsumerState<StreakScreen> {
     final quota = ref.watch(quotaProvider);
     final notifsEnabled = ref.watch(notificationEnabledProvider);
 
-    final totalCredits =
-        quota.isPro ? AppConfig.monthlyProCreditAllowance : AppConfig.defaultDailyCredits;
-    final remainingCredits =
-        quota.isPro ? quota.proCreditsRemaining : quota.totalCreditsRemaining;
+    final totalCredits = quota.isPro
+        ? AppConfig.monthlyProCreditAllowance
+        : AppConfig.defaultDailyCredits;
+    final remainingCredits = quota.isPro
+        ? quota.proCreditsRemaining
+        : quota.freeCreditsRemaining;
     final usedCredits = (totalCredits - remainingCredits).clamp(0, totalCredits);
     final creditsPct =
         totalCredits == 0 ? 0 : ((usedCredits / totalCredits) * 100).round();
+    final bonusNote = quota.rewardedCreditsRemaining > 0
+        ? ' (+${quota.rewardedCreditsRemaining} bonus)'
+        : '';
 
     final xpInLevel = streak.totalXp % 100;
     final xpPct = xpInLevel.clamp(0, 100);
@@ -133,7 +136,7 @@ class _StreakScreenState extends ConsumerState<StreakScreen> {
                                 : 'Daily Credits',
                             badgeLabel: '$creditsPct% Used',
                             value: '$usedCredits',
-                            totalLabel: '/ $totalCredits',
+                            totalLabel: '/ $totalCredits$bonusNote',
                             progress:
                                 totalCredits == 0 ? 0 : usedCredits / totalCredits,
                             meterColor: AppColors.periwinkle,
@@ -163,7 +166,8 @@ class _StreakScreenState extends ConsumerState<StreakScreen> {
                             title: streak.isBroken
                                 ? 'Streak broken'
                                 : 'Active Streak',
-                            badgeLabel: '${streak.freezeCount} Freezes',
+                            badgeLabel:
+                                '${streak.freezeCount} ${streak.freezeCount == 1 ? 'Freeze' : 'Freezes'}',
                             value: '${streak.currentStreak}',
                             totalLabel: streak.isBroken
                                 ? '${streak.currentStreak == 1 ? 'day' : 'days'} · Generate to restart'
@@ -242,6 +246,27 @@ class _StreakScreenState extends ConsumerState<StreakScreen> {
                                   activeThumbColor: context.activeOnInk,
                                   activeTrackColor: context.activeInk,
                                   onChanged: (val) async {
+                                    final notifications =
+                                        ref.read(notificationServiceProvider);
+                                    if (val) {
+                                      final granted = await notifications
+                                          .requestPermission();
+                                      if (!mounted) return;
+                                      if (!granted) {
+                                        ScaffoldMessenger.of(this.context)
+                                            .showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                                'Enable notification permission in device settings to turn on reminders.'),
+                                          ),
+                                        );
+                                        return;
+                                      }
+                                      await notifications
+                                          .scheduleDailyStreakReminder();
+                                    } else {
+                                      await notifications.cancelAll();
+                                    }
                                     ref
                                         .read(notificationEnabledProvider
                                             .notifier)
@@ -249,16 +274,108 @@ class _StreakScreenState extends ConsumerState<StreakScreen> {
                                     await ref
                                         .read(preferencesServiceProvider)
                                         .setNotificationsEnabled(val);
-                                    final notifications =
-                                        ref.read(notificationServiceProvider);
-                                    if (val) {
-                                      await notifications.requestPermission();
-                                      await notifications
-                                          .scheduleDailyStreakReminder();
-                                    } else {
-                                      await notifications.cancelAll();
-                                    }
                                   },
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          // Milestones & Freeze Claiming (surfaces Day 3/7/14/30 rewards & freezes)
+                          Container(
+                            padding: const EdgeInsets.all(18),
+                            decoration: BoxDecoration(
+                              color: context.surfaceBg,
+                              borderRadius: BorderRadius.circular(24),
+                              border: Border.all(
+                                color: context.borderCol.withValues(alpha: 0.7),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'Milestones & Freezes',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: context.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                    if (streak.freezeCount < 2)
+                                      TextButton.icon(
+                                        onPressed: () async {
+                                          final notifier = ref
+                                              .read(streakProvider.notifier);
+                                          final ok = await notifier.earnFreeze(
+                                              retryForSsv: true);
+                                          if (!context.mounted) return;
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            SnackBar(
+                                              content: Text(ok
+                                                  ? '+1 Streak Freeze added!'
+                                                  : (notifier.lastError ??
+                                                      'Watch a rewarded ad first to earn a streak freeze.')),
+                                            ),
+                                          );
+                                        },
+                                        icon: const Icon(
+                                            Icons.ac_unit_rounded,
+                                            size: 16),
+                                        label: const Text('+1 Freeze'),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    for (final (day, label) in const [
+                                      (3, 'Day 3 · +1 Credit'),
+                                      (7, 'Day 7 · Aura Template'),
+                                      (14, 'Day 14 · Cyberpunk'),
+                                      (30, 'Day 30 · +2 Credits'),
+                                    ])
+                                      ActionChip(
+                                        avatar: Icon(
+                                          streak.isMilestoneClaimed(day)
+                                              ? Icons.check_circle_rounded
+                                              : (streak.currentStreak >= day
+                                                  ? Icons.card_giftcard_rounded
+                                                  : Icons.lock_outline_rounded),
+                                          size: 16,
+                                        ),
+                                        label: Text(label),
+                                        onPressed: streak
+                                                    .isMilestoneClaimed(day) ||
+                                                streak.currentStreak < day
+                                            ? null
+                                            : () async {
+                                                final ok = await ref
+                                                    .read(streakProvider
+                                                        .notifier)
+                                                    .claimMilestone(day);
+                                                if (!context.mounted) return;
+                                                ScaffoldMessenger.of(context)
+                                                    .showSnackBar(
+                                                  SnackBar(
+                                                    content: Text(ok
+                                                        ? 'Day $day reward claimed!'
+                                                        : 'Could not claim Day $day reward right now.'),
+                                                  ),
+                                                );
+                                              },
+                                      ),
+                                  ],
                                 ),
                               ],
                             ),
@@ -309,7 +426,16 @@ class _StreakScreenState extends ConsumerState<StreakScreen> {
                               ),
                             ],
                           ),
+                          const SizedBox(height: 12),
+                          RecommendedToolTile(
+                            icon: Icons.card_giftcard_rounded,
+                            circleColor: context.lavenderCard,
+                            label: 'Invite Friends · +2 Credits Each',
+                            onTap: () => ReferralModal.show(context),
+                          ),
                         ],
+                        const SizedBox(height: 18),
+                        const AdaptiveBannerWidget(),
                         const SizedBox(height: 36),
                       ],
                     ),

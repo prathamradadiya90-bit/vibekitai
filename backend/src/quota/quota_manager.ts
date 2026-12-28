@@ -1,4 +1,5 @@
 import { Env } from '../types';
+import { isNeonDatabase } from '../db/neon_d1_adapter';
 
 export interface QuotaStatus {
   free_credits_remaining: number;
@@ -17,6 +18,8 @@ interface MemoryQuotaEntry {
   freeUsed: number;
   rewardedEarned: number;
   rewardedAdsWatched: number;
+  freezeAdsWatched?: number;
+  rewardReceipts?: Set<string>;
 }
 
 const memoryUsageStore = new Map<string, MemoryQuotaEntry>();
@@ -179,7 +182,22 @@ export class QuotaManager {
       .first<{ remaining_rewarded: number }>();
 
     const freeUsed = usage?.free_credits_used ?? 0;
-    const adsWatched = usage?.rewarded_ads_watched ?? 0;
+    const totalAdsWatched = usage?.rewarded_ads_watched ?? 0;
+    // Exclude streak-freeze ads from the daily credit-ad cap display when SSV receipts exist
+    let freezeAdsToday = 0;
+    try {
+      const freezeRow = await this.db
+        .prepare(
+          `SELECT COUNT(*) AS cnt FROM admob_ssv_transactions
+           WHERE installation_id = ? AND verified_at >= ? AND ad_network LIKE 'streak_freeze%'`
+        )
+        .bind(installationId, `${today}T00:00:00.000Z`)
+        .first<{ cnt: number }>();
+      freezeAdsToday = Math.max(0, freezeRow?.cnt ?? 0);
+    } catch {
+      freezeAdsToday = 0;
+    }
+    const adsWatched = Math.max(0, totalAdsWatched - freezeAdsToday);
     const rewardedRemaining = Math.max(0, rewardedRow?.remaining_rewarded ?? 0);
 
     const freeRemaining = Math.max(0, this.maxDailyFree - freeUsed);
@@ -339,7 +357,7 @@ export class QuotaManager {
               `INSERT INTO daily_usage (id, installation_id, usage_date, pro_credits_used, updated_at)
                VALUES (?, ?, ?, 1, ?)
                ON CONFLICT(installation_id, usage_date) DO UPDATE SET
-                 pro_credits_used = pro_credits_used + 1,
+                 pro_credits_used = daily_usage.pro_credits_used + 1,
                  updated_at = excluded.updated_at`
             )
             .bind(`${installationId}_${today}`, installationId, today, proNowIso)
@@ -471,7 +489,7 @@ export class QuotaManager {
             `INSERT INTO daily_usage (id, installation_id, usage_date, rewarded_credits_earned, updated_at)
              VALUES (?, ?, ?, 1, ?)
              ON CONFLICT(installation_id, usage_date) DO UPDATE SET
-               rewarded_credits_earned = rewarded_credits_earned + 1,
+               rewarded_credits_earned = daily_usage.rewarded_credits_earned + 1,
                updated_at = excluded.updated_at`
           )
           .bind(`${installationId}_${targetDate}`, installationId, targetDate, nowIso)
@@ -502,7 +520,7 @@ export class QuotaManager {
         `INSERT INTO daily_usage (id, installation_id, usage_date, rewarded_credits_earned, updated_at)
          VALUES (?, ?, ?, ?, ?)
          ON CONFLICT(installation_id, usage_date) DO UPDATE SET
-           rewarded_credits_earned = rewarded_credits_earned + excluded.rewarded_credits_earned,
+           rewarded_credits_earned = daily_usage.rewarded_credits_earned + excluded.rewarded_credits_earned,
            updated_at = excluded.updated_at`
       )
       .bind(`${installationId}_${today}`, installationId, today, credits, nowIso)
@@ -536,7 +554,26 @@ export class QuotaManager {
     return nonce;
   }
 
-  // Verified AdMob SSV Reward Granting (only persists transaction & consumes nonce when credit slot succeeds)
+  /**
+   * Returns total verified rewarded ads watched today (including streak-freeze ads).
+   */
+  async getTotalRewardedAdsWatchedToday(installationId: string): Promise<number> {
+    const today = this.getTodayUtcString();
+    if (!this.db) {
+      const entry = memoryUsageStore.get(installationId);
+      if (!entry || entry.date !== today) return 0;
+      return entry.rewardedAdsWatched + (entry.freezeAdsWatched ?? 0);
+    }
+    const usage = await this.db
+      .prepare(
+        'SELECT rewarded_ads_watched FROM daily_usage WHERE installation_id = ? AND usage_date = ?'
+      )
+      .bind(installationId, today)
+      .first<{ rewarded_ads_watched: number }>();
+    return usage?.rewarded_ads_watched ?? 0;
+  }
+
+  // Verified AdMob SSV Reward Granting (commits receipt, credits, and nonce atomically)
   async recordSsvReward(params: {
     installationId: string;
     transactionId: string;
@@ -546,11 +583,8 @@ export class QuotaManager {
     nonce?: string;
     isStreakFreeze?: boolean;
   }): Promise<{ success: boolean; reason?: string }> {
-    const effectiveMaxRewards = params.isStreakFreeze
-      ? this.maxDailyRewards + 1
-      : this.maxDailyRewards;
-
-    if (effectiveMaxRewards <= 0) {
+    const maxFreezeAds = 1;
+    if (params.isStreakFreeze ? maxFreezeAds <= 0 : this.maxDailyRewards <= 0) {
       return { success: false, reason: 'DAILY_REWARD_LIMIT_REACHED' };
     }
 
@@ -559,121 +593,221 @@ export class QuotaManager {
       pruneMemoryUsageStore(today);
       let entry = memoryUsageStore.get(params.installationId);
       if (!entry || entry.date !== today) {
-        entry = { date: today, freeUsed: 0, rewardedEarned: 0, rewardedAdsWatched: 0 };
+        entry = { date: today, freeUsed: 0, rewardedEarned: 0, rewardedAdsWatched: 0, freezeAdsWatched: 0 };
         memoryUsageStore.set(params.installationId, entry);
       }
-      if (entry.rewardedAdsWatched >= effectiveMaxRewards) {
-        return { success: false, reason: 'DAILY_REWARD_LIMIT_REACHED' };
+      const receipts = (entry.rewardReceipts ??= new Set<string>());
+      const transactionKey = `tx:${params.transactionId}`;
+      const rewardKey = params.rewardId ? `reward:${params.rewardId}` : undefined;
+      if (receipts.has(transactionKey) || (rewardKey && receipts.has(rewardKey))) {
+        return { success: false, reason: 'DUPLICATE_TRANSACTION' };
       }
-      entry.rewardedAdsWatched += 1;
-      if (!params.isStreakFreeze) {
+      if (params.isStreakFreeze) {
+        const watchedFreezes = entry.freezeAdsWatched ?? 0;
+        if (watchedFreezes >= maxFreezeAds) {
+          return { success: false, reason: 'DAILY_REWARD_LIMIT_REACHED' };
+        }
+        receipts.add(transactionKey);
+        if (rewardKey) receipts.add(rewardKey);
+        entry.freezeAdsWatched = watchedFreezes + 1;
+      } else {
+        if (entry.rewardedAdsWatched >= this.maxDailyRewards) {
+          return { success: false, reason: 'DAILY_REWARD_LIMIT_REACHED' };
+        }
+        receipts.add(transactionKey);
+        if (rewardKey) receipts.add(rewardKey);
+        entry.rewardedAdsWatched += 1;
         entry.rewardedEarned += this.creditsPerReward;
       }
       return { success: true };
     }
 
-    const { installationId, transactionId, rewardId, keyId, adNetwork, nonce } = params;
+    const { installationId, transactionId, rewardId, keyId, nonce } = params;
+    const rawNetwork = (params.adNetwork || 'admob').slice(0, 48);
+    const storedNetwork = params.isStreakFreeze
+      ? `streak_freeze:${rawNetwork}`.slice(0, 64)
+      : rawNetwork;
     const today = this.getTodayUtcString();
+    const todayStartIso = `${today}T00:00:00.000Z`;
     const nowIso = new Date().toISOString();
+    const creditsGrant = params.isStreakFreeze ? 0 : this.creditsPerReward;
+    const categoryCap = params.isStreakFreeze ? maxFreezeAds : this.maxDailyRewards;
+    const capCondition = params.isStreakFreeze
+      ? `(SELECT COUNT(*) FROM admob_ssv_transactions
+          WHERE installation_id = ? AND verified_at >= ? AND ad_network LIKE 'streak_freeze%') < ?`
+      : `(SELECT COUNT(*) FROM admob_ssv_transactions
+          WHERE installation_id = ? AND verified_at >= ? AND (ad_network IS NULL OR ad_network NOT LIKE 'streak_freeze%')) < ?`;
 
-    // 1. Check transaction_id or reward_id idempotency before touching nonces or daily caps
-    const existingTx = await this.db
-      .prepare(
-        `SELECT transaction_id FROM admob_ssv_transactions
-         WHERE transaction_id = ? OR (installation_id = ? AND ? IS NOT NULL AND reward_id = ?)`
-      )
-      .bind(transactionId, installationId, rewardId || null, rewardId || null)
-      .first<{ transaction_id: string }>();
+    if (isNeonDatabase(this.db)) {
+      // Statement 1 acquires a row-level lock on installations inside the transaction;
+      // Statement 2 then takes a fresh READ COMMITTED snapshot so concurrent SSV callbacks
+      // cannot race past the daily cap check, while committing receipt, credits, and nonce atomically.
+      const [, cteRes] = await this.db.batch<{ inserted: number }>([
+        this.db
+          .prepare(
+            `INSERT INTO installations (id, created_at, last_active_at)
+             VALUES (?, ?, ?)
+             ON CONFLICT(id) DO UPDATE SET last_active_at = excluded.last_active_at`
+          )
+          .bind(installationId, nowIso, nowIso),
+        this.db
+          .prepare(
+            `WITH tx AS (
+               INSERT INTO admob_ssv_transactions
+                 (transaction_id, installation_id, reward_id, key_id, verified_at, ad_network)
+               SELECT ?, ?, ?, ?, ?, ?
+               WHERE ${capCondition}
+                 AND (?::text IS NULL OR EXISTS (
+                   SELECT 1 FROM ad_nonces
+                   WHERE nonce = ? AND installation_id = ? AND used_at IS NULL AND expires_at >= ?
+                 ))
+               ON CONFLICT DO NOTHING
+               RETURNING 1
+             ),
+             upd AS (
+               INSERT INTO daily_usage
+                 (id, installation_id, usage_date, rewarded_credits_earned, rewarded_ads_watched, updated_at)
+               SELECT ?, ?, ?, ?, 1, ?
+               WHERE EXISTS (SELECT 1 FROM tx)
+               ON CONFLICT(installation_id, usage_date) DO UPDATE SET
+                 rewarded_credits_earned = daily_usage.rewarded_credits_earned + excluded.rewarded_credits_earned,
+                 rewarded_ads_watched = daily_usage.rewarded_ads_watched + 1,
+                 updated_at = excluded.updated_at
+               RETURNING 1
+             ),
+             n AS (
+               UPDATE ad_nonces
+               SET used_at = ?
+               WHERE EXISTS (SELECT 1 FROM tx) AND ?::text IS NOT NULL AND nonce = ? AND installation_id = ?
+               RETURNING 1
+             )
+             SELECT (SELECT COUNT(*) FROM tx) AS inserted`
+          )
+          .bind(
+            transactionId,
+            installationId,
+            rewardId ?? null,
+            keyId,
+            nowIso,
+            storedNetwork,
+            installationId,
+            todayStartIso,
+            categoryCap,
+            nonce ?? null,
+            nonce ?? null,
+            installationId,
+            nowIso,
+            `${installationId}_${today}`,
+            installationId,
+            today,
+            creditsGrant,
+            nowIso,
+            nowIso,
+            nonce ?? null,
+            nonce ?? null,
+            installationId
+          ),
+      ]);
 
-    if (existingTx) {
+      const inserted = Number(cteRes?.results?.[0]?.inserted ?? 0);
+      if (inserted > 0) {
+        return { success: true };
+      }
+    } else {
+      // Atomic SQLite/D1 batch commits receipt, balance, and nonce together
+      const statements: D1PreparedStatement[] = [
+        this.db
+          .prepare(
+            `INSERT INTO installations (id, created_at, last_active_at)
+             VALUES (?, ?, ?)
+             ON CONFLICT(id) DO UPDATE SET last_active_at = excluded.last_active_at`
+          )
+          .bind(installationId, nowIso, nowIso),
+        this.db
+          .prepare(
+            `INSERT INTO admob_ssv_transactions
+               (transaction_id, installation_id, reward_id, key_id, verified_at, ad_network)
+             SELECT ?, ?, ?, ?, ?, ?
+             WHERE ${capCondition}
+               AND (? IS NULL OR EXISTS (
+                 SELECT 1 FROM ad_nonces
+                 WHERE nonce = ? AND installation_id = ? AND used_at IS NULL AND expires_at >= ?
+               ))
+             ON CONFLICT DO NOTHING`
+          )
+          .bind(
+            transactionId,
+            installationId,
+            rewardId ?? null,
+            keyId,
+            nowIso,
+            storedNetwork,
+            installationId,
+            todayStartIso,
+            categoryCap,
+            nonce ?? null,
+            nonce ?? null,
+            installationId,
+            nowIso
+          ),
+        this.db
+          .prepare(
+            `INSERT INTO daily_usage
+               (id, installation_id, usage_date, rewarded_credits_earned, rewarded_ads_watched, updated_at)
+             SELECT ?, ?, ?, ?, 1, ? WHERE changes() = 1
+             ON CONFLICT(installation_id, usage_date) DO UPDATE SET
+               rewarded_credits_earned = daily_usage.rewarded_credits_earned + excluded.rewarded_credits_earned,
+               rewarded_ads_watched = daily_usage.rewarded_ads_watched + 1,
+               updated_at = excluded.updated_at`
+          )
+          .bind(`${installationId}_${today}`, installationId, today, creditsGrant, nowIso),
+      ];
+      if (nonce) {
+        statements.push(
+          this.db
+            .prepare(
+              'UPDATE ad_nonces SET used_at = ? WHERE changes() = 1 AND nonce = ? AND installation_id = ?'
+            )
+            .bind(nowIso, nonce, installationId)
+        );
+      }
+      const [, receipt] = await this.db.batch(statements);
+      if (receipt?.meta?.changes) {
+        return { success: true };
+      }
+    }
+
+    const duplicate = rewardId
+      ? await this.db
+          .prepare(
+            `SELECT transaction_id FROM admob_ssv_transactions
+             WHERE transaction_id = ? OR (installation_id = ? AND reward_id = ?)`
+          )
+          .bind(transactionId, installationId, rewardId)
+          .first()
+      : await this.db
+          .prepare('SELECT transaction_id FROM admob_ssv_transactions WHERE transaction_id = ?')
+          .bind(transactionId)
+          .first();
+    if (duplicate) {
       return { success: false, reason: 'DUPLICATE_TRANSACTION' };
     }
 
-    // 2. Enforce cap early
-    const quota = await this.getQuotaStatus(installationId);
-    if (quota.rewarded_ads_watched_today >= effectiveMaxRewards) {
-      return { success: false, reason: 'DAILY_REWARD_LIMIT_REACHED' };
-    }
-
-    // 3. Verify & consume nonce before granting
-    if (nonce) {
-      const consumeRes = await this.db
-        .prepare(
-          `UPDATE ad_nonces
-           SET used_at = ?
-           WHERE nonce = ? AND installation_id = ? AND used_at IS NULL AND expires_at >= ?`
-        )
-        .bind(nowIso, nonce, installationId, nowIso)
-        .run();
-
-      if ((consumeRes.meta?.changes ?? 0) === 0) {
-        return { success: false, reason: 'INVALID_OR_EXPIRED_NONCE' };
-      }
-    }
-
-    const creditsGrant = params.isStreakFreeze ? 0 : this.creditsPerReward;
-
-    // 4. Atomically reserve daily ad reward slot BEFORE persisting SSV transaction
-    const creditRes = await this.db
+    const countRow = await this.db
       .prepare(
-        `INSERT INTO daily_usage (id, installation_id, usage_date, rewarded_credits_earned, rewarded_ads_watched, updated_at)
-         VALUES (?, ?, ?, ?, 1, ?)
-         ON CONFLICT(installation_id, usage_date) DO UPDATE SET
-           rewarded_credits_earned = rewarded_credits_earned + excluded.rewarded_credits_earned,
-           rewarded_ads_watched = rewarded_ads_watched + 1,
-           updated_at = excluded.updated_at
-         WHERE daily_usage.rewarded_ads_watched < ?`
+        params.isStreakFreeze
+          ? `SELECT COUNT(*) AS cnt FROM admob_ssv_transactions
+             WHERE installation_id = ? AND verified_at >= ? AND ad_network LIKE 'streak_freeze%'`
+          : `SELECT COUNT(*) AS cnt FROM admob_ssv_transactions
+             WHERE installation_id = ? AND verified_at >= ? AND (ad_network IS NULL OR ad_network NOT LIKE 'streak_freeze%')`
       )
-      .bind(`${installationId}_${today}`, installationId, today, creditsGrant, nowIso, effectiveMaxRewards)
-      .run();
+      .bind(installationId, todayStartIso)
+      .first<{ cnt: number }>();
 
-    if ((creditRes.meta?.changes ?? 0) === 0) {
-      if (nonce) {
-        await this.db
-          .prepare('UPDATE ad_nonces SET used_at = NULL WHERE nonce = ? AND installation_id = ?')
-          .bind(nonce, installationId)
-          .run()
-          .catch(() => {});
-      }
+    if ((countRow?.cnt ?? 0) >= categoryCap) {
       return { success: false, reason: 'DAILY_REWARD_LIMIT_REACHED' };
     }
-
-    // 5. Persist SSV transaction; roll back daily reward increment if concurrent duplicate wins PK/unique constraint
-    try {
-      await this.db
-        .prepare(
-          `INSERT INTO admob_ssv_transactions (transaction_id, installation_id, reward_id, key_id, verified_at, ad_network)
-           VALUES (?, ?, ?, ?, ?, ?)`
-        )
-        .bind(transactionId, installationId, rewardId || null, keyId, nowIso, adNetwork || 'admob')
-        .run();
-    } catch (err: unknown) {
-      await this.db
-        .prepare(
-          `UPDATE daily_usage
-           SET rewarded_credits_earned = MAX(0, rewarded_credits_earned - ?),
-               rewarded_ads_watched = MAX(0, rewarded_ads_watched - 1),
-               updated_at = ?
-           WHERE installation_id = ? AND usage_date = ?`
-        )
-        .bind(creditsGrant, nowIso, installationId, today)
-        .run()
-        .catch(() => {});
-      const msg = err instanceof Error ? err.message : String(err);
-      if (/UNIQUE|CONSTRAINT|PRIMARY KEY/i.test(msg)) {
-        return { success: false, reason: 'DUPLICATE_TRANSACTION' };
-      }
-      if (nonce) {
-        await this.db
-          .prepare('UPDATE ad_nonces SET used_at = NULL WHERE nonce = ? AND installation_id = ?')
-          .bind(nonce, installationId)
-          .run()
-          .catch(() => {});
-      }
-      throw err;
-    }
-
-    return { success: true };
+    return { success: false, reason: 'INVALID_OR_EXPIRED_NONCE' };
   }
 
   /**
@@ -731,7 +865,7 @@ export class QuotaManager {
          ON CONFLICT(purchase_token) DO UPDATE SET
            installation_id = excluded.installation_id,
            product_id = excluded.product_id,
-           order_id = COALESCE(excluded.order_id, order_id),
+           order_id = COALESCE(excluded.order_id, subscription_entitlements.order_id),
            status = excluded.status,
            expires_at = excluded.expires_at,
            verified_at = excluded.verified_at`
@@ -811,10 +945,10 @@ export class QuotaManager {
         .prepare(
           `UPDATE installations
            SET is_pro = 1,
-               pro_expires_at = CASE WHEN ? IS NOT NULL THEN pro_expires_at ELSE COALESCE(?, pro_expires_at) END
+               pro_expires_at = CASE WHEN ? = 1 THEN pro_expires_at ELSE COALESCE(?, pro_expires_at) END
            WHERE id = ?`
         )
-        .bind(activeLifetime ? 1 : null, nextExpires, sub.installation_id)
+        .bind(activeLifetime ? 1 : 0, nextExpires, sub.installation_id)
         .run();
     } else {
       await this.db

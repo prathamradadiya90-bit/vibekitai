@@ -49,15 +49,34 @@ export function rateLimiterMiddleware(options?: {
       return await next();
     }
 
-    // Prefer Cloudflare Worker cf / platform edge headers securely
+    // Resolve client IP strictly from platform-verified headers to prevent spoofing:
+    // 1. Cloudflare Workers runtime -> CF-Connecting-IP
+    // 2. Direct Node server (scripts/start-server.mjs) -> x-replyvibe-client-ip (overwritten from socket)
+    // 3. Vercel Edge -> x-vercel-forwarded-for (fallback x-real-ip)
+    // 4. Explicit TRUST_PROXY=true or dev/test -> standard forwarding headers
     const hasCfRuntime = Boolean((c.req.raw as any)?.cf);
-    const rawIpHeader = hasCfRuntime
-      ? c.req.header('CF-Connecting-IP') || 'unknown_ip'
-      : c.req.header('x-vercel-forwarded-for') ||
+    const isVercel = Boolean(c.env?.VERCEL);
+    const trustProxy = c.env?.TRUST_PROXY === 'true';
+    const isDevOrTest = c.env?.ENVIRONMENT === 'development' || c.env?.ENVIRONMENT === 'test';
+    const nodeSocketIp = c.req.header('x-replyvibe-client-ip');
+
+    let rawIpHeader = 'unknown_ip';
+    if (hasCfRuntime) {
+      rawIpHeader = c.req.header('CF-Connecting-IP') || 'unknown_ip';
+    } else if (!trustProxy && nodeSocketIp) {
+      rawIpHeader = nodeSocketIp;
+    } else if (isVercel) {
+      rawIpHeader =
+        c.req.header('x-vercel-forwarded-for') ||
+        c.req.header('X-Real-IP') ||
+        'unknown_ip';
+    } else if (trustProxy || isDevOrTest) {
+      rawIpHeader =
         c.req.header('CF-Connecting-IP') ||
         c.req.header('X-Real-IP') ||
         c.req.header('X-Forwarded-For') ||
         'unknown_ip';
+    }
     const firstIp = (rawIpHeader.split(',')[0] ?? rawIpHeader).trim().slice(0, 64);
 
     const rawHeaderId = c.req.header('X-App-Instance-Id') || c.req.header('X-Installation-Id');
@@ -86,7 +105,7 @@ export function rateLimiterMiddleware(options?: {
           c.env.DB.prepare(
             `INSERT INTO rate_limit_counters (key, count, window_start, expires_at)
              VALUES (?, 1, ?, ?)
-             ON CONFLICT(key) DO UPDATE SET count = count + 1
+             ON CONFLICT(key) DO UPDATE SET count = rate_limit_counters.count + 1
              RETURNING count`
           )
             .bind(installKey, windowStart, expiresAt)
@@ -94,7 +113,7 @@ export function rateLimiterMiddleware(options?: {
           c.env.DB.prepare(
             `INSERT INTO rate_limit_counters (key, count, window_start, expires_at)
              VALUES (?, 1, ?, ?)
-             ON CONFLICT(key) DO UPDATE SET count = count + 1
+             ON CONFLICT(key) DO UPDATE SET count = rate_limit_counters.count + 1
              RETURNING count`
           )
             .bind(ipKey, windowStart, expiresAt)
@@ -102,7 +121,12 @@ export function rateLimiterMiddleware(options?: {
         ]);
 
         if ((instRow && instRow.count > limit) || (ipRow && ipRow.count > ipCap)) {
-          recordAbuseSignal({ db: c.env.DB, clientIp: firstIp }).catch(() => {});
+          const abusePromise = recordAbuseSignal({ db: c.env.DB, clientIp: firstIp }).catch(() => {});
+          try {
+            c.executionCtx.waitUntil(abusePromise);
+          } catch {
+            void abusePromise;
+          }
           return c.json(
             {
               error: {

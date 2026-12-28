@@ -2,6 +2,13 @@ library;
 
 /// Data transfer contracts for AI generations (Reply & Caption).
 
+/// Optional authoritative quota split returned alongside generation responses.
+abstract interface class GenerationQuotaSplit {
+  bool? get isPro;
+  int? get proCreditsRemaining;
+  int? get totalCreditsRemaining;
+}
+
 class ReplyRequest {
   final String message;
   final String tone;
@@ -26,12 +33,18 @@ class ReplyRequest {
       };
 }
 
-class ReplyResponse {
+class ReplyResponse implements GenerationQuotaSplit {
   final List<String> suggestions;
   final String tone;
   final String language;
   final int creditsRemaining;
   final bool isOfflineFallback;
+  @override
+  final bool? isPro;
+  @override
+  final int? proCreditsRemaining;
+  @override
+  final int? totalCreditsRemaining;
 
   const ReplyResponse({
     required this.suggestions,
@@ -39,6 +52,9 @@ class ReplyResponse {
     required this.language,
     required this.creditsRemaining,
     this.isOfflineFallback = false,
+    this.isPro,
+    this.proCreditsRemaining,
+    this.totalCreditsRemaining,
   });
 
   factory ReplyResponse.fromJson(Map<String, dynamic> json) {
@@ -49,6 +65,9 @@ class ReplyResponse {
       language: (json['language'] as String?) ?? '',
       creditsRemaining: (json['credits_remaining'] as num?)?.toInt() ?? 0,
       isOfflineFallback: json['is_offline_fallback'] == true,
+      isPro: json['is_pro'] as bool?,
+      proCreditsRemaining: (json['pro_credits_remaining'] as num?)?.toInt(),
+      totalCreditsRemaining: (json['total_credits_remaining'] as num?)?.toInt(),
     );
   }
 }
@@ -84,13 +103,19 @@ class CaptionRequest {
       };
 }
 
-class CaptionResponse {
+class CaptionResponse implements GenerationQuotaSplit {
   final List<String> captions;
   final List<String> hooks;
   final List<String> callToActions;
   final List<String> hashtags;
   final int creditsRemaining;
   final bool isOfflineFallback;
+  @override
+  final bool? isPro;
+  @override
+  final int? proCreditsRemaining;
+  @override
+  final int? totalCreditsRemaining;
 
   const CaptionResponse({
     required this.captions,
@@ -99,6 +124,9 @@ class CaptionResponse {
     required this.hashtags,
     required this.creditsRemaining,
     this.isOfflineFallback = false,
+    this.isPro,
+    this.proCreditsRemaining,
+    this.totalCreditsRemaining,
   });
 
   factory CaptionResponse.fromJson(Map<String, dynamic> json) {
@@ -124,6 +152,10 @@ class CaptionResponse {
       callToActions: ctas,
       hashtags: tags,
       creditsRemaining: (json['credits_remaining'] as num?)?.toInt() ?? 0,
+      isOfflineFallback: json['is_offline_fallback'] == true,
+      isPro: json['is_pro'] as bool?,
+      proCreditsRemaining: (json['pro_credits_remaining'] as num?)?.toInt(),
+      totalCreditsRemaining: (json['total_credits_remaining'] as num?)?.toInt(),
     );
   }
 }
@@ -152,17 +184,26 @@ class BioRequest {
       };
 }
 
-class BioResponse {
+class BioResponse implements GenerationQuotaSplit {
   final List<String> bios;
   final List<String> usernames;
   final int creditsRemaining;
   final bool isOfflineFallback;
+  @override
+  final bool? isPro;
+  @override
+  final int? proCreditsRemaining;
+  @override
+  final int? totalCreditsRemaining;
 
   const BioResponse({
     required this.bios,
     required this.usernames,
     required this.creditsRemaining,
     this.isOfflineFallback = false,
+    this.isPro,
+    this.proCreditsRemaining,
+    this.totalCreditsRemaining,
   });
 
   factory BioResponse.fromJson(Map<String, dynamic> json) {
@@ -178,6 +219,10 @@ class BioResponse {
       bios: bioList,
       usernames: usernameList,
       creditsRemaining: (json['credits_remaining'] as num?)?.toInt() ?? 0,
+      isOfflineFallback: json['is_offline_fallback'] == true,
+      isPro: json['is_pro'] as bool?,
+      proCreditsRemaining: (json['pro_credits_remaining'] as num?)?.toInt(),
+      totalCreditsRemaining: (json['total_credits_remaining'] as num?)?.toInt(),
     );
   }
 }
@@ -200,7 +245,7 @@ class VibeCheckRequest {
       };
 }
 
-class VibeCheckResponse {
+class VibeCheckResponse implements GenerationQuotaSplit {
   final int score;
   final String title;
   final String verdict;
@@ -208,6 +253,12 @@ class VibeCheckResponse {
   final List<String> rewrites;
   final int creditsRemaining;
   final bool isOfflineFallback;
+  @override
+  final bool? isPro;
+  @override
+  final int? proCreditsRemaining;
+  @override
+  final int? totalCreditsRemaining;
 
   const VibeCheckResponse({
     required this.score,
@@ -217,6 +268,9 @@ class VibeCheckResponse {
     required this.rewrites,
     required this.creditsRemaining,
     this.isOfflineFallback = false,
+    this.isPro,
+    this.proCreditsRemaining,
+    this.totalCreditsRemaining,
   });
 
   factory VibeCheckResponse.fromJson(Map<String, dynamic> json) {
@@ -235,6 +289,10 @@ class VibeCheckResponse {
       tags: tagList,
       rewrites: rewriteList,
       creditsRemaining: (json['credits_remaining'] as num?)?.toInt() ?? 0,
+      isOfflineFallback: json['is_offline_fallback'] == true,
+      isPro: json['is_pro'] as bool?,
+      proCreditsRemaining: (json['pro_credits_remaining'] as num?)?.toInt(),
+      totalCreditsRemaining: (json['total_credits_remaining'] as num?)?.toInt(),
     );
   }
 }

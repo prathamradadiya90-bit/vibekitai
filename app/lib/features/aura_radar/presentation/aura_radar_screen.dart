@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/app_durations.dart';
 import '../../../core/constants/app_typography.dart';
+import '../../../core/providers/app_providers.dart';
 import '../../../core/services/achievement_service.dart';
 import '../../../core/services/share_service.dart';
 import '../../../core/widgets/espresso_emblems.dart';
@@ -240,6 +241,11 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
       setState(() => _currentQuestionIndex++);
     } else {
       setState(() => _quizCompleted = true);
+      final winner = _computeArchetype();
+      final archetypeId = winner['archetype'] as String?;
+      if (archetypeId != null && archetypeId.isNotEmpty) {
+        ref.read(auraArchetypeProvider.notifier).save(archetypeId);
+      }
       // Award XP & trigger achievements
       ref.read(streakProvider.notifier).recordAction('aura_radar');
       ref
@@ -654,9 +660,47 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
         const SizedBox(height: 24),
 
         // Action Buttons
+        if (AuraArchetypeInfo.fromId(res['archetype'] as String?)
+            case final auraInfo?) ...[
+          TactileScale(
+            child: ElevatedButton.icon(
+              onPressed: () async {
+                HapticFeedback.mediumImpact();
+                await ref
+                    .read(voiceProfileProvider.notifier)
+                    .save(auraInfo.recommendedVoice);
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      'Applied ${auraInfo.shortTitle} voice & ${auraInfo.defaultTone} tone!',
+                    ),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+                context.go('/home?tab=reply&option=${Uri.encodeComponent(auraInfo.defaultTone)}');
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: context.activeInk,
+                foregroundColor: context.activeOnInk,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16)),
+              ),
+              icon: const Icon(Icons.auto_awesome_rounded, size: 20),
+              label: Text(
+                'Use ${auraInfo.shortTitle} Voice',
+                style:
+                    const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         TactileScale(
           child: ElevatedButton.icon(
             onPressed: () {
+              ref.read(adMobServiceProvider).showInterstitialIfEligible();
               context.push('/card-maker', extra: {'text': res['cardQuote']});
             },
             style: ElevatedButton.styleFrom(
@@ -679,8 +723,11 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
         TactileScale(
           child: OutlinedButton.icon(
             onPressed: () {
+              final refCode =
+                  ref.read(preferencesServiceProvider).getReferralCode();
+              final link = ShareService.buildReferralLink(refCode);
               ShareService.shareText(
-                'My ReplyVibe AI Archetype is ${res['title']}! ${res['tagline']}\n\nQuote: ${res['cardQuote']}\n\nDiscover yours on ReplyVibe AI!',
+                'My ReplyVibe AI Archetype is ${res['title']}! ${res['tagline']}\n\nQuote: ${res['cardQuote']}\n\nDiscover yours free on Google Play: $link',
               );
             },
             style: OutlinedButton.styleFrom(
