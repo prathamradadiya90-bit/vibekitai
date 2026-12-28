@@ -85,10 +85,12 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
           },
         ),
       ),
-      body: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        child: Column(
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // 1. Level and badges summary
@@ -473,6 +475,7 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
             const SizedBox(height: 24),
           ],
         ),
+      ),
       ),
     );
   }

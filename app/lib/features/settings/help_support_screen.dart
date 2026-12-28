@@ -223,10 +223,12 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
           },
         ),
       ),
-      body: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        child: Column(
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text('Find an answer',
@@ -510,6 +512,7 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
             const SizedBox(height: 24),
           ],
         ),
+      ),
       ),
     );
   }

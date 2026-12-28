@@ -265,10 +265,12 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        padding: AppSpacing.paddingScreen,
-        child: Column(
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: AppSpacing.paddingScreen,
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // 1. Topic Input Field
@@ -778,6 +780,7 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
             ],
           ],
         ),
+      ),
       ),
     );
   }

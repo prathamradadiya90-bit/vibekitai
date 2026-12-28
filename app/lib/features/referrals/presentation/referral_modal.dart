@@ -141,8 +141,10 @@ class _ReferralModalState extends ConsumerState<ReferralModal> {
         right: 20,
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
-      child: SingleChildScrollView(
-        child: Column(
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -391,6 +393,7 @@ class _ReferralModalState extends ConsumerState<ReferralModal> {
             ],
           ],
         ),
+      ),
       ),
     );
   }

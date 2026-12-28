@@ -231,10 +231,12 @@ class _ReplyStudioScreenState extends ConsumerState<ReplyStudioScreen> {
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        padding: AppSpacing.paddingScreen,
-        child: Column(
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: AppSpacing.paddingScreen,
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // 1. Message Input Field
@@ -521,6 +523,7 @@ class _ReplyStudioScreenState extends ConsumerState<ReplyStudioScreen> {
             ],
           ],
         ),
+      ),
       ),
     );
   }

@@ -312,8 +312,10 @@ class _VibeCheckScreenState extends ConsumerState<VibeCheckScreen> {
           ),
         ],
       ),
-      body: Center(
-        child: ConstrainedBox(
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 680),
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -641,6 +643,7 @@ class _VibeCheckScreenState extends ConsumerState<VibeCheckScreen> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

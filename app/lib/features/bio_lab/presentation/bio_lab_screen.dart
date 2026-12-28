@@ -199,10 +199,12 @@ class _BioLabScreenState extends ConsumerState<BioLabScreen> {
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        padding: AppSpacing.paddingScreen,
-        child: Column(
+      body: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: AppSpacing.paddingScreen,
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // 1. Description Field
@@ -461,6 +463,7 @@ class _BioLabScreenState extends ConsumerState<BioLabScreen> {
             ],
           ],
         ),
+      ),
       ),
     );
   }
