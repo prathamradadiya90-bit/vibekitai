@@ -18,6 +18,7 @@ import '../../core/network/api_exception.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/services/achievement_service.dart';
 import '../../core/services/pip_service.dart';
+import '../../core/services/share_service.dart';
 import '../../core/services/voice_profile_service.dart';
 import '../../core/utils/clipboard_parser.dart';
 import '../../core/widgets/adaptive_banner_widget.dart';
@@ -719,6 +720,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ref.read(streakProvider.notifier).recordAction('challenge');
       }
       if (mounted) {
+        final latestQuota = ref.read(quotaProvider);
+        if (!latestQuota.isPro &&
+            latestQuota.canWatchRewardedAd &&
+            latestQuota.totalCreditsRemaining <= 1) {
+          ref.read(adMobServiceProvider).ensureRewardedPreloaded();
+        }
         ref.read(reviewServiceProvider).checkAndPromptReview(context);
         await ref
             .read(achievementServiceProvider)
@@ -769,6 +776,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         nonce = await apiClient.requestAdNonce(purpose: 'credits');
       } on ApiException catch (e) {
         if (e.statusCode == 429 || e.code == 'DAILY_REWARD_LIMIT_REACHED') {
+          unawaited(quotaNotifier.refresh());
           notify(e.message);
           return;
         }
@@ -777,9 +785,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
       final timestamp = DateTime.now().millisecondsSinceEpoch;
       final rewardId = 'rew_$timestamp';
-      // Android's show() returns before the full-screen ad closes. Keep the
-      // button locked through dismissal and verify each earned reward once.
+      // Android's show() returns before the full-screen ad closes, and
+      // onAdDismissedFullScreenContent can arrive slightly before onUserEarnedReward.
+      // Track explicit failure separately so earned rewards are never dropped.
       final closed = Completer<bool>();
+      bool adFailed = false;
+      bool notifiedResult = false;
       Future<bool>? verification;
       final shown = await adMob.showRewardedAd(
         userId: userId,
@@ -790,20 +801,32 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           'timestamp': timestamp,
         }),
         onRewardEarned: (_) {
+          if (adFailed) return;
+          if (verification != null) return;
           // Do not drop late onRewardEarned callbacks delivered after onAdClosed
           // by certain Android AdMob SDK versions or mediation adapters.
-          verification ??= quotaNotifier
+          verification = quotaNotifier
               .grantRewardCredit(nonce: nonce, rewardId: rewardId)
               .catchError((_) => false);
+          if (closed.isCompleted && !notifiedResult) {
+            notifiedResult = true;
+            unawaited(verification!.then((ok) {
+              notify(ok
+                  ? '+3 credits added'
+                  : 'Could not verify reward. Please try again.');
+            }));
+          }
         },
         onAdClosed: () {
           if (!closed.isCompleted) closed.complete(true);
         },
         onAdFailed: () {
+          adFailed = true;
           if (!closed.isCompleted) closed.complete(false);
         },
       );
       if (!shown || !await closed.future) {
+        adFailed = true;
         final errCode = adMob.lastRewardedErrorCode;
         final msg = errCode == 3
             ? 'No ad available right now. Please try again shortly.'
@@ -811,7 +834,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ? 'Could not load ad right now (code $errCode). Please try again.'
                 : 'Ad is loading. Please try again in a moment.';
         notify(msg);
-      } else if (verification != null) {
+      } else if (verification != null && !notifiedResult) {
+        notifiedResult = true;
         notify(await verification!
             ? '+3 credits added'
             : 'Could not verify reward. Please try again.');
@@ -825,6 +849,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Future<void> _showOutOfCreditsSheet() async {
     final quota = ref.read(quotaProvider);
+    if (!quota.isPro && quota.canWatchRewardedAd) {
+      ref.read(adMobServiceProvider).ensureRewardedPreloaded();
+    }
     showModalBottomSheet<void>(
       context: context,
       builder: (sheetCtx) => SafeArea(
@@ -1110,10 +1137,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             _buildResultsStream(context),
                           ],
                           const SizedBox(height: 16),
-                          const AdaptiveBannerWidget(),
-                          const SizedBox(height: 16),
                           _buildDiscoveryStrip(context),
-                          const SizedBox(height: 52),
+                          const SizedBox(height: 24),
                         ],
                       ),
                     ),
@@ -1123,6 +1148,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ),
               ),
+              const AdaptiveBannerWidget(),
             ],
           ),
         ),
@@ -1701,6 +1727,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 subtitle: 'Option 0${i + 1}',
                 category: 'reply',
                 referralCode: referralCode,
+                cardAuthor: '$_replyTone · replyvibe',
+                cardTemplateId: 'pastel_lavender',
                 isFavorite: _favoritedTexts.contains(res.suggestions[i]),
                 onFavoriteToggle: () => _toggleFavorite(res.suggestions[i]),
               ),
@@ -1710,9 +1738,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       case StudioTab.vibeCheck:
         final res = ref.watch(vibeCheckGenerationProvider).result;
         if (res == null) return const SizedBox.shrink();
+        final verdictShareText =
+            '${res.title} (${res.score}/100)\n\n${res.verdict}';
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            remixRow,
+            const SizedBox(height: 12),
             StatMetricCard(
               backgroundColor: context.blushCard,
               icon: Icons.radar_rounded,
@@ -1757,42 +1789,96 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ],
                     ),
                   ],
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: Builder(
-                      builder: (context) {
-                        final verdictKey = '${res.title}: ${res.verdict}';
-                        final isReported =
-                            _reportedVerdicts.contains(verdictKey);
-                        return TextButton.icon(
-                          onPressed: isReported
-                              ? null
-                              : () async {
-                                  final reported =
-                                      await showReportAiContentDialog(
-                                    context,
-                                    category: 'vibe_check',
-                                    content: verdictKey,
-                                  );
-                                  if (reported && mounted) {
-                                    setState(
-                                        () => _reportedVerdicts.add(verdictKey));
-                                  }
-                                },
-                          icon: Icon(
-                            isReported
-                                ? Icons.flag_rounded
-                                : Icons.flag_outlined,
-                            size: 16,
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      TextButton.icon(
+                        onPressed: () {
+                          Clipboard.setData(
+                              ClipboardData(text: verdictShareText));
+                          HapticFeedback.lightImpact();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Verdict copied to clipboard'),
+                              duration: Duration(seconds: 2),
+                            ),
+                          );
+                        },
+                        style: TextButton.styleFrom(
+                          backgroundColor: context.blushCard,
+                          foregroundColor: context.textPrimary,
+                          minimumSize: const Size(48, 40),
+                        ),
+                        icon: const Icon(Icons.copy_rounded, size: 16),
+                        label: const Text('Copy'),
+                      ),
+                      TextButton.icon(
+                        onPressed: () => ShareService.shareText(
+                          ShareService.formatShareText(
+                            verdictShareText,
+                            referralCode: referralCode,
                           ),
-                          label: Text(
-                            isReported ? 'Reported' : 'Report AI verdict',
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                        );
-                      },
-                    ),
+                        ),
+                        style: TextButton.styleFrom(
+                          backgroundColor: context.blushCard,
+                          foregroundColor: context.textPrimary,
+                          minimumSize: const Size(48, 40),
+                        ),
+                        icon: const Icon(Icons.ios_share_rounded, size: 16),
+                        label: const Text('Share'),
+                      ),
+                      TextButton.icon(
+                        onPressed: () => context.push('/card-maker', extra: {
+                          'text': res.verdict,
+                          'author': '${res.score}/100 · ${res.title}',
+                          'templateId': 'pastel_blush',
+                          'aspectRatio': 9 / 16,
+                        }),
+                        style: TextButton.styleFrom(
+                          backgroundColor: context.activeInk,
+                          foregroundColor: context.activeOnInk,
+                          minimumSize: const Size(48, 40),
+                        ),
+                        icon: const Icon(Icons.style_outlined, size: 16),
+                        label: const Text('Make card'),
+                      ),
+                      Builder(
+                        builder: (context) {
+                          final verdictKey = '${res.title}: ${res.verdict}';
+                          final isReported =
+                              _reportedVerdicts.contains(verdictKey);
+                          return TextButton.icon(
+                            onPressed: isReported
+                                ? null
+                                : () async {
+                                    final reported =
+                                        await showReportAiContentDialog(
+                                      context,
+                                      category: 'vibe_check',
+                                      content: verdictKey,
+                                    );
+                                    if (reported && mounted) {
+                                      setState(() =>
+                                          _reportedVerdicts.add(verdictKey));
+                                    }
+                                  },
+                            icon: Icon(
+                              isReported
+                                  ? Icons.flag_rounded
+                                  : Icons.flag_outlined,
+                              size: 16,
+                            ),
+                            label: Text(
+                              isReported ? 'Reported' : 'Report AI verdict',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -1805,6 +1891,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 subtitle: 'Rewrite 0${i + 1}',
                 category: 'vibe_check',
                 referralCode: referralCode,
+                cardAuthor: '${res.score}/100 · ${res.title}',
+                cardTemplateId: 'pastel_blush',
                 isFavorite: _favoritedTexts.contains(res.rewrites[i]),
                 onFavoriteToggle: () => _toggleFavorite(res.rewrites[i]),
               ),
@@ -1826,6 +1914,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 subtitle: 'Caption 0${i + 1}',
                 category: 'caption',
                 referralCode: referralCode,
+                cardAuthor: '$_captionPlatform · replyvibe',
+                cardTemplateId: 'pastel_mist',
                 isFavorite: _favoritedTexts.contains(res.captions[i]),
                 onFavoriteToggle: () => _toggleFavorite(res.captions[i]),
               ),
@@ -1894,6 +1984,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 subtitle: 'Bio 0${i + 1}',
                 category: 'bio',
                 referralCode: referralCode,
+                cardAuthor: '$_bioPlatform · replyvibe',
+                cardTemplateId: 'pastel_lavender',
                 isFavorite: _favoritedTexts.contains(res.bios[i]),
                 onFavoriteToggle: () => _toggleFavorite(res.bios[i]),
               ),

@@ -152,7 +152,14 @@ export async function runGeneration<TInput, TOutput>(
             ? quota.pro_credits_remaining
             : quota.rewarded_credits_remaining
           : quota.total_credits_remaining;
-        const cachedResponse = config.formatResponse(cached, input, creditsRemaining, true);
+        const cachedResponse = {
+          ...config.formatResponse(cached, input, creditsRemaining, true),
+          is_pro: quota.is_pro,
+          pro_credits_remaining: quota.pro_credits_remaining,
+          free_credits_remaining: quota.free_credits_remaining,
+          rewarded_credits_remaining: quota.rewarded_credits_remaining,
+          total_credits_remaining: quota.total_credits_remaining,
+        };
 
         try {
           const genRepo = new GenerationsRepository(c.env?.DB);
@@ -185,7 +192,7 @@ export async function runGeneration<TInput, TOutput>(
         return c.json(cachedResponse);
       }
     } catch (cacheErr) {
-      await quotaManager.refundCredit(installation.id, reserved.bucket, reserved.usageDate);
+      await quotaManager.refundCredit(installation.id, reserved.bucket, reserved.usageDate, reserved.cycleId);
       await releaseIdempotencyClaim();
       throw cacheErr;
     }
@@ -229,7 +236,7 @@ export async function runGeneration<TInput, TOutput>(
       }
     }
   } catch (err: unknown) {
-    await quotaManager.refundCredit(installation.id, reserved.bucket, reserved.usageDate);
+    await quotaManager.refundCredit(installation.id, reserved.bucket, reserved.usageDate, reserved.cycleId);
     await releaseIdempotencyClaim();
     await circuitBreaker.recordSpend(0.0001).catch(() => {});
     const errMessage = err instanceof Error ? err.message : 'AI generation error';
@@ -300,6 +307,8 @@ export async function runGeneration<TInput, TOutput>(
     ...config.formatResponse(output, input, creditsRemaining, false),
     is_pro: quota.is_pro,
     pro_credits_remaining: quota.pro_credits_remaining,
+    free_credits_remaining: quota.free_credits_remaining,
+    rewarded_credits_remaining: quota.rewarded_credits_remaining,
     total_credits_remaining: quota.total_credits_remaining,
   };
 

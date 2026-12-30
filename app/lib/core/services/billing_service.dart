@@ -207,14 +207,18 @@ class BillingService extends ChangeNotifier {
         // Only finish (acknowledge/consume) once the backend has given a definitive
         // answer. On transient failures the purchase stays open, Play redelivers it via
         // restorePurchases() on next launch, and we retry — so the user never loses it.
-        final settled = purchase.productID == AppConfig.creditPack50Id
-            ? await _settleCreditPack(purchase)
-            : await _settleEntitlement(purchase);
-
-        if (settled && _iap != null) {
-          if (purchase.productID == AppConfig.creditPack50Id) {
+        if (purchase.productID == AppConfig.creditPack50Id) {
+          final outcome = await _settleCreditPack(purchase);
+          if (_iap != null && outcome.shouldConsume) {
             await _consume(purchase);
-          } else if (purchase.pendingCompletePurchase) {
+          } else if (_iap != null &&
+              outcome.settled &&
+              purchase.pendingCompletePurchase) {
+            await _iap.completePurchase(purchase);
+          }
+        } else {
+          final settled = await _settleEntitlement(purchase);
+          if (settled && _iap != null && purchase.pendingCompletePurchase) {
             await _iap.completePurchase(purchase);
           }
         }
@@ -258,7 +262,11 @@ class BillingService extends ChangeNotifier {
     }
   }
 
-  Future<bool> _settleCreditPack(PurchaseDetails purchase) async {
+  /// Only sets [shouldConsume] when the backend definitively confirmed the pack
+  /// (granted or already processed). Never consumes on 400/402 error responses so
+  /// pending or misconfigured purchases are never permanently lost.
+  Future<({bool settled, bool shouldConsume})> _settleCreditPack(
+      PurchaseDetails purchase) async {
     try {
       final packResult = await _apiClient.verifyCreditPack(
         productId: purchase.productID,
@@ -272,15 +280,15 @@ class BillingService extends ChangeNotifier {
           onBillingMessage?.call('+$granted AI Credits added to your balance!');
           onCreditsGranted?.call();
         }
-        return true;
+        return (settled: true, shouldConsume: true);
       }
-      return false;
+      return (settled: false, shouldConsume: false);
     } catch (e) {
       debugPrint(
           'Credit pack verification failed, will retry on next restore: $e');
       onBillingMessage?.call(
           'We couldn\'t confirm your credit pack yet. It will be added automatically — you won\'t be charged twice.');
-      return _isPermanentRejection(e);
+      return (settled: false, shouldConsume: false);
     }
   }
 

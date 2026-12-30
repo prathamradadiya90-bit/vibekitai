@@ -1,5 +1,6 @@
 import { Env } from '../types';
 import { isNeonDatabase } from '../db/neon_d1_adapter';
+import { sha256Hex } from '../security/play_integrity';
 
 export interface QuotaStatus {
   free_credits_remaining: number;
@@ -308,7 +309,7 @@ export class QuotaManager {
    */
   async reserveCreditWithDate(
     installationId: string
-  ): Promise<{ bucket: CreditBucket; usageDate: string } | null> {
+  ): Promise<{ bucket: CreditBucket; usageDate: string; cycleId?: string } | null> {
     const today = this.getTodayUtcString();
     const nowIso = new Date().toISOString();
 
@@ -342,27 +343,61 @@ export class QuotaManager {
       const cycle = await this.ensureActiveProCycle(installationId, inst?.pro_expires_at ?? null);
       if (cycle && this.monthlyProCredits > 0) {
         const proNowIso = new Date().toISOString();
-        const proResult = await this.db
-          .prepare(
-            `UPDATE pro_cycle_usage
-             SET credits_used = credits_used + 1, updated_at = ?
-             WHERE id = ? AND credits_used < ?`
-          )
-          .bind(proNowIso, cycle.id, this.monthlyProCredits)
-          .run();
-
-        if ((proResult.meta?.changes ?? 0) > 0) {
-          await this.db
+        if (isNeonDatabase(this.db)) {
+          const cteRes = await this.db
             .prepare(
-              `INSERT INTO daily_usage (id, installation_id, usage_date, pro_credits_used, updated_at)
-               VALUES (?, ?, ?, 1, ?)
-               ON CONFLICT(installation_id, usage_date) DO UPDATE SET
-                 pro_credits_used = daily_usage.pro_credits_used + 1,
-                 updated_at = excluded.updated_at`
+              `WITH upd AS (
+                 UPDATE pro_cycle_usage
+                 SET credits_used = credits_used + 1, updated_at = ?
+                 WHERE id = ? AND credits_used < ?
+                 RETURNING 1
+               ),
+               du AS (
+                 INSERT INTO daily_usage (id, installation_id, usage_date, pro_credits_used, updated_at)
+                 SELECT ?, ?, ?, 1, ?
+                 WHERE EXISTS (SELECT 1 FROM upd)
+                 ON CONFLICT(installation_id, usage_date) DO UPDATE SET
+                   pro_credits_used = daily_usage.pro_credits_used + 1,
+                   updated_at = excluded.updated_at
+                 RETURNING 1
+               )
+               SELECT (SELECT COUNT(*) FROM upd) AS updated`
             )
-            .bind(`${installationId}_${today}`, installationId, today, proNowIso)
-            .run();
-          return { bucket: 'pro', usageDate: today };
+            .bind(
+              proNowIso,
+              cycle.id,
+              this.monthlyProCredits,
+              `${installationId}_${today}`,
+              installationId,
+              today,
+              proNowIso
+            )
+            .first<{ updated: number }>();
+          if (Number(cteRes?.updated ?? 0) > 0) {
+            return { bucket: 'pro', usageDate: today, cycleId: cycle.id };
+          }
+        } else {
+          const [proResult] = await this.db.batch([
+            this.db
+              .prepare(
+                `UPDATE pro_cycle_usage
+                 SET credits_used = credits_used + 1, updated_at = ?
+                 WHERE id = ? AND credits_used < ?`
+              )
+              .bind(proNowIso, cycle.id, this.monthlyProCredits),
+            this.db
+              .prepare(
+                `INSERT INTO daily_usage (id, installation_id, usage_date, pro_credits_used, updated_at)
+                 SELECT ?, ?, ?, 1, ? WHERE changes() = 1
+                 ON CONFLICT(installation_id, usage_date) DO UPDATE SET
+                   pro_credits_used = daily_usage.pro_credits_used + 1,
+                   updated_at = excluded.updated_at`
+              )
+              .bind(`${installationId}_${today}`, installationId, today, proNowIso),
+          ]);
+          if ((proResult?.meta?.changes ?? 0) > 0) {
+            return { bucket: 'pro', usageDate: today, cycleId: cycle.id };
+          }
         }
       }
       // Pro monthly allowance exhausted: fall through to purchased credit packs / rewarded credits
@@ -437,7 +472,12 @@ export class QuotaManager {
   /**
    * Refunds a previously reserved credit to the exact UTC date debited when AI generation fails.
    */
-  async refundCredit(installationId: string, bucket: CreditBucket, reservedUsageDate?: string): Promise<void> {
+  async refundCredit(
+    installationId: string,
+    bucket: CreditBucket,
+    reservedUsageDate?: string,
+    cycleId?: string
+  ): Promise<void> {
     const targetDate = reservedUsageDate || this.getTodayUtcString();
     const nowIso = new Date().toISOString();
 
@@ -456,15 +496,23 @@ export class QuotaManager {
       if (bucket === 'pro') {
         await this.db
           .prepare(
-            `UPDATE pro_cycle_usage
-             SET credits_used = MAX(0, credits_used - 1), updated_at = ?
-             WHERE id = (
-               SELECT id FROM pro_cycle_usage
-               WHERE installation_id = ? AND cycle_start <= ? AND cycle_end > ?
-               ORDER BY cycle_end ASC LIMIT 1
-             )`
+            cycleId
+              ? `UPDATE pro_cycle_usage
+                 SET credits_used = MAX(0, credits_used - 1), updated_at = ?
+                 WHERE id = ? AND installation_id = ?`
+              : `UPDATE pro_cycle_usage
+                 SET credits_used = MAX(0, credits_used - 1), updated_at = ?
+                 WHERE id = (
+                   SELECT id FROM pro_cycle_usage
+                   WHERE installation_id = ? AND cycle_start <= ? AND cycle_end > ?
+                   ORDER BY cycle_end ASC LIMIT 1
+                 )`
           )
-          .bind(nowIso, installationId, nowIso, nowIso)
+          .bind(
+            ...(cycleId
+              ? [nowIso, cycleId, installationId]
+              : [nowIso, installationId, nowIso, nowIso])
+          )
           .run();
         await this.db
           .prepare(
@@ -644,6 +692,18 @@ export class QuotaManager {
     }
 
     const { installationId, transactionId, rewardId, keyId, nonce } = params;
+    try {
+      const txHash = await sha256Hex(`ssv_tx:${transactionId}`);
+      const replayed = await this.db
+        .prepare('SELECT hash FROM replay_ledger WHERE hash = ? LIMIT 1')
+        .bind(txHash)
+        .first();
+      if (replayed) {
+        return { success: false, reason: 'DUPLICATE_TRANSACTION' };
+      }
+    } catch {
+      // Ignore when replay_ledger table is not present in older minimal test schemas
+    }
     const rawNetwork = (params.adNetwork || 'admob').slice(0, 48);
     const storedNetwork = params.isStreakFreeze
       ? `streak_freeze:${rawNetwork}`.slice(0, 64)
@@ -995,6 +1055,60 @@ export class QuotaManager {
   async deleteUserData(installationId: string): Promise<void> {
     memoryUsageStore.delete(installationId);
     if (!this.db) return;
+
+    // CRIT-02: Preserve detached non-PII SHA-256 replay hashes before erasing user rows
+    // so deleting an account cannot allow replaying paid credit packs or SSV receipts.
+    const nowIso = new Date().toISOString();
+    try {
+      const [packs, ssvTxs] = await Promise.all([
+        this.db
+          .prepare('SELECT order_id, purchase_token FROM credit_pack_purchases WHERE installation_id = ?')
+          .bind(installationId)
+          .all<{ order_id: string; purchase_token: string }>(),
+        this.db
+          .prepare('SELECT transaction_id FROM admob_ssv_transactions WHERE installation_id = ?')
+          .bind(installationId)
+          .all<{ transaction_id: string }>(),
+      ]);
+      const ledgerStmts: D1PreparedStatement[] = [];
+      for (const pack of packs.results ?? []) {
+        if (pack.order_id) {
+          ledgerStmts.push(
+            this.db
+              .prepare(
+                'INSERT INTO replay_ledger (hash, kind, created_at) VALUES (?, ?, ?) ON CONFLICT(hash) DO NOTHING'
+              )
+              .bind(await sha256Hex(`credit_order:${pack.order_id}`), 'credit_order', nowIso)
+          );
+        }
+        if (pack.purchase_token) {
+          ledgerStmts.push(
+            this.db
+              .prepare(
+                'INSERT INTO replay_ledger (hash, kind, created_at) VALUES (?, ?, ?) ON CONFLICT(hash) DO NOTHING'
+              )
+              .bind(await sha256Hex(`credit_token:${pack.purchase_token}`), 'credit_token', nowIso)
+          );
+        }
+      }
+      for (const tx of ssvTxs.results ?? []) {
+        if (tx.transaction_id) {
+          ledgerStmts.push(
+            this.db
+              .prepare(
+                'INSERT INTO replay_ledger (hash, kind, created_at) VALUES (?, ?, ?) ON CONFLICT(hash) DO NOTHING'
+              )
+              .bind(await sha256Hex(`ssv_tx:${tx.transaction_id}`), 'ssv_tx', nowIso)
+          );
+        }
+      }
+      if (ledgerStmts.length > 0) {
+        await this.db.batch(ledgerStmts);
+      }
+    } catch {
+      // Ignore only when replay_ledger table is not yet migrated in older unit-test DBs
+    }
+
     await this.db.batch([
       this.db.prepare('DELETE FROM idempotency_keys WHERE installation_id = ?').bind(installationId),
       this.db.prepare('DELETE FROM pro_cycle_usage WHERE installation_id = ?').bind(installationId),

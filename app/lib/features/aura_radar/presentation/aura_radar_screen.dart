@@ -33,16 +33,6 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
   };
   bool _quizCompleted = false;
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        ref.read(adMobServiceProvider).ensureInterstitialPreloaded();
-      }
-    });
-  }
-
   final List<Map<String, dynamic>> _questions = [
     {
       'question': 'Someone texts a dry ‘k’ after you wrote 3 paragraphs. You…',
@@ -249,6 +239,9 @@ class _AuraRadarScreenState extends ConsumerState<AuraRadarScreen> {
     _scores[type] = (_scores[type] ?? 0) + points;
     if (_currentQuestionIndex < _questions.length - 1) {
       setState(() => _currentQuestionIndex++);
+      if (_currentQuestionIndex >= _questions.length ~/ 2) {
+        ref.read(adMobServiceProvider).ensureInterstitialPreloaded();
+      }
     } else {
       setState(() => _quizCompleted = true);
       final winner = _computeArchetype();

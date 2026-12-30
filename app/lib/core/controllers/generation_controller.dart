@@ -84,6 +84,8 @@ class GenerationNotifier<TRequest, TResult>
                 remaining,
                 isPro: result.isPro,
                 proCreditsRemaining: result.proCreditsRemaining,
+                freeCreditsRemaining: result.freeCreditsRemaining,
+                rewardedCreditsRemaining: result.rewardedCreditsRemaining,
                 totalCreditsRemaining: result.totalCreditsRemaining,
               );
         } else {

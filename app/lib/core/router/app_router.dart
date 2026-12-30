@@ -164,13 +164,22 @@ GoRouter createRouter({required bool initialOnboardingDone}) {
         pageBuilder: (context, state) {
           String? prompt = state.uri.queryParameters['initialPrompt'] ??
               state.uri.queryParameters['prompt'];
+          String? author = state.uri.queryParameters['author'];
+          String? templateId = state.uri.queryParameters['templateId'];
+          double? aspectRatio;
           final fromChallenge = state.uri.queryParameters['challenge'] == '1';
-          if (prompt == null && state.extra != null) {
+          if (state.extra != null) {
             if (state.extra is String) {
-              prompt = state.extra as String;
-            } else if (state.extra is Map &&
-                (state.extra as Map).containsKey('text')) {
-              prompt = (state.extra as Map)['text']?.toString();
+              prompt ??= state.extra as String;
+            } else if (state.extra is Map) {
+              final extra = state.extra as Map;
+              prompt ??= extra['text']?.toString();
+              author ??= extra['author']?.toString();
+              templateId ??= extra['templateId']?.toString();
+              final rawRatio = extra['aspectRatio'];
+              if (rawRatio is num) {
+                aspectRatio = rawRatio.toDouble();
+              }
             }
           }
           return _buildTransitionPage(
@@ -178,6 +187,9 @@ GoRouter createRouter({required bool initialOnboardingDone}) {
             kind: _RouteTransitionKind.tabCrossFade,
             child: CardMakerScreen(
               initialText: prompt,
+              initialAuthor: author,
+              initialAspectRatio: aspectRatio,
+              initialTemplateId: templateId,
               fromChallenge: fromChallenge,
             ),
           );

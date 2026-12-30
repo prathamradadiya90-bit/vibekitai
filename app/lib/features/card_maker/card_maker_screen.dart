@@ -28,11 +28,17 @@ import 'card_templates.dart';
 
 class CardMakerScreen extends ConsumerStatefulWidget {
   final String? initialText;
+  final String? initialAuthor;
+  final double? initialAspectRatio;
+  final String? initialTemplateId;
   final bool fromChallenge;
 
   const CardMakerScreen({
     super.key,
     this.initialText,
+    this.initialAuthor,
+    this.initialAspectRatio,
+    this.initialTemplateId,
     this.fromChallenge = false,
   });
 
@@ -130,15 +136,54 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
     },
   ];
 
+  void _applyInitialCardOptions({
+    required String? text,
+    required String? author,
+    required double? aspectRatio,
+    required String? templateId,
+    bool applyFallbackDefaults = false,
+  }) {
+    if (text != null && text.isNotEmpty) {
+      _textController.text = text;
+    } else if (applyFallbackDefaults) {
+      _textController.text = 'Late night coffee & big dreams.';
+    }
+
+    if (author != null && author.trim().isNotEmpty) {
+      _authorController.text = author.trim();
+    } else if (applyFallbackDefaults && (text == null || text.isEmpty)) {
+      _authorController.text = 'replyvibe';
+    }
+
+    if (aspectRatio != null && aspectRatio > 0) {
+      final supported = _aspectRatios.any(
+        (entry) => ((entry['ratio'] as double) - aspectRatio).abs() < 0.02,
+      );
+      if (supported) {
+        _aspectRatio = aspectRatio;
+      }
+    }
+
+    if (templateId != null && templateId.isNotEmpty) {
+      for (final template in CardTemplates.all) {
+        if (template.id == templateId && !template.isProOnly) {
+          _selectedTemplate = template;
+          break;
+        }
+      }
+    }
+  }
+
   @override
   void initState() {
     super.initState();
-    if (widget.initialText != null && widget.initialText!.isNotEmpty) {
-      _textController.text = widget.initialText!;
-    } else {
-      _textController.text = 'Late night coffee & big dreams.';
-      _authorController.text = 'replyvibe';
-    }
+    _applyInitialCardOptions(
+      text: widget.initialText,
+      author: widget.initialAuthor,
+      aspectRatio: widget.initialAspectRatio,
+      templateId: widget.initialTemplateId,
+      applyFallbackDefaults: true,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         ref.read(adMobServiceProvider).ensureInterstitialPreloaded();
@@ -149,10 +194,26 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
   @override
   void didUpdateWidget(covariant CardMakerScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialText != null &&
-        widget.initialText != oldWidget.initialText &&
-        widget.initialText!.isNotEmpty) {
-      _textController.text = widget.initialText!;
+    if ((widget.initialText != null &&
+            widget.initialText != oldWidget.initialText &&
+            widget.initialText!.isNotEmpty) ||
+        widget.initialAuthor != oldWidget.initialAuthor ||
+        widget.initialAspectRatio != oldWidget.initialAspectRatio ||
+        widget.initialTemplateId != oldWidget.initialTemplateId) {
+      _applyInitialCardOptions(
+        text: widget.initialText != oldWidget.initialText
+            ? widget.initialText
+            : null,
+        author: widget.initialAuthor != oldWidget.initialAuthor
+            ? widget.initialAuthor
+            : null,
+        aspectRatio: widget.initialAspectRatio != oldWidget.initialAspectRatio
+            ? widget.initialAspectRatio
+            : null,
+        templateId: widget.initialTemplateId != oldWidget.initialTemplateId
+            ? widget.initialTemplateId
+            : null,
+      );
     }
   }
 
@@ -594,7 +655,10 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
       ),
       body: SafeArea(
         bottom: false,
-        child: LayoutBuilder(
+        child: Column(
+          children: [
+            Expanded(
+              child: LayoutBuilder(
           builder: (context, constraints) {
             final wide = constraints.maxWidth >= 740;
             final preview = Column(
@@ -690,12 +754,11 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                     const SizedBox(height: 16),
                     _buildBottomActionBar(isDark),
                     const SizedBox(height: 12),
-                    const AdaptiveBannerWidget(),
                   ],
                 ));
 
             return SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(20, 16, 20, wide ? 36 : 48),
+              padding: EdgeInsets.fromLTRB(20, 16, 20, wide ? 24 : 24),
               child: wide
                   ? Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -715,6 +778,13 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
                     ),
             );
           },
+        ),
+            ),
+            const SafeArea(
+              top: false,
+              child: AdaptiveBannerWidget(),
+            ),
+          ],
         ),
       ),
     );

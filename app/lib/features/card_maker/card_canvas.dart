@@ -112,49 +112,58 @@ class CardCanvas extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final safeRatio = aspectRatio.clamp(0.4, 2.5);
+    final logicalSize = Size(360, 360 / safeRatio);
     return Center(
       child: AspectRatio(
-        aspectRatio: aspectRatio,
+        aspectRatio: safeRatio,
         child: RepaintBoundary(
           key: repaintKey,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final cardPadding =
-                  (constraints.maxWidth * 0.065).clamp(16.0, 28.0);
-              return AnimatedContainer(
-                duration: reduceMotion ? Duration.zero : AppDurations.normal,
-                curve: Curves.easeOutCubic,
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  gradient: template.backgroundGradient,
-                  borderRadius: BorderRadius.circular(28),
-                  border: Border.all(
-                    color: template.isDark
-                        ? Colors.white.withValues(alpha: 0.1)
-                        : template.accentColor.withValues(alpha: 0.18),
-                    width: 1,
-                  ),
-                ),
-                child: CustomPaint(
-                  painter: _CardDotPainter(
-                    color: template.isDark
-                        ? Colors.white.withValues(alpha: 0.055)
-                        : template.accentColor.withValues(alpha: 0.10),
-                  ),
-                  child: Padding(
-                    padding: EdgeInsets.all(cardPadding),
-                    child: AnimatedSwitcher(
-                      duration:
-                          reduceMotion ? Duration.zero : AppDurations.fast,
-                      child: KeyedSubtree(
-                        key: ValueKey<CardStyle>(style),
-                        child: _buildLayout(constraints),
+          child: FittedBox(
+            fit: BoxFit.contain,
+            child: SizedBox(
+              width: logicalSize.width,
+              height: logicalSize.height,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final cardPadding =
+                      (constraints.maxWidth * 0.065).clamp(16.0, 28.0);
+                  return AnimatedContainer(
+                    duration: reduceMotion ? Duration.zero : AppDurations.normal,
+                    curve: Curves.easeOutCubic,
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                      gradient: template.backgroundGradient,
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(
+                        color: template.isDark
+                            ? Colors.white.withValues(alpha: 0.1)
+                            : template.accentColor.withValues(alpha: 0.18),
+                        width: 1,
                       ),
                     ),
-                  ),
-                ),
-              );
-            },
+                    child: CustomPaint(
+                      painter: _CardDotPainter(
+                        color: template.isDark
+                            ? Colors.white.withValues(alpha: 0.055)
+                            : template.accentColor.withValues(alpha: 0.10),
+                      ),
+                      child: Padding(
+                        padding: EdgeInsets.all(cardPadding),
+                        child: AnimatedSwitcher(
+                          duration:
+                              reduceMotion ? Duration.zero : AppDurations.fast,
+                          child: KeyedSubtree(
+                            key: ValueKey<CardStyle>(style),
+                            child: _buildLayout(constraints),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
           ),
         ),
       ),

@@ -89,6 +89,7 @@ void main() {
 
   setUp(() async {
     events.clear();
+    AdaptiveBannerWidget.resetCooldownForTest();
     ads = _Ads(events);
     SharedPreferences.setMockInitialValues(
         {'app_instance_id': 'test-installation'});

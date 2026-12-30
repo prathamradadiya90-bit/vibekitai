@@ -43,12 +43,20 @@ export class ReferralsRepository {
     return refreshed?.referral_code || randomCode;
   }
 
-  async resolveReferrerInstallationId(referrerCode: string): Promise<string | null> {
+  async resolveReferrerInstallationId(
+    referrerCode: string,
+    allowLegacyInstallationId: boolean = false
+  ): Promise<string | null> {
     if (!referrerCode || referrerCode === 'anonymous_default') return null;
-    const res = await this.db
-      .prepare('SELECT id FROM installations WHERE referral_code = ? OR id = ? LIMIT 1')
-      .bind(referrerCode, referrerCode)
-      .first<{ id: string }>();
+    const res = allowLegacyInstallationId
+      ? await this.db
+          .prepare('SELECT id FROM installations WHERE referral_code = ? OR id = ? LIMIT 1')
+          .bind(referrerCode, referrerCode)
+          .first<{ id: string }>()
+      : await this.db
+          .prepare('SELECT id FROM installations WHERE referral_code = ? LIMIT 1')
+          .bind(referrerCode)
+          .first<{ id: string }>();
     return res?.id ?? null;
   }
 

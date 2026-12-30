@@ -319,3 +319,12 @@ CREATE TABLE IF NOT EXISTS used_integrity_tokens (
 );
 
 CREATE INDEX IF NOT EXISTS idx_used_integrity_expiry ON used_integrity_tokens(expires_at);
+
+-- Intentionally no FK to installations so GDPR erasure cannot reset payment or SSV replay protection.
+CREATE TABLE IF NOT EXISTS replay_ledger (
+  hash TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_replay_ledger_kind_created ON replay_ledger(kind, created_at);

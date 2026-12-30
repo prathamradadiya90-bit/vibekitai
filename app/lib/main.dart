@@ -217,6 +217,13 @@ class _VibeKitAppState extends ConsumerState<VibeKitApp>
       }, fireImmediately: true);
       billing.init();
       adMob.init();
+      if (prefs.hasPendingServerDelete()) {
+        unawaited(
+          ref.read(apiClientProvider).deleteUserData().then((_) async {
+            await prefs.setPendingServerDelete(false);
+          }).catchError((_) {}),
+        );
+      }
       notifications.init().then((_) {
         if (prefs.getNotificationsEnabled()) {
           notifications.scheduleDailyStreakReminder();

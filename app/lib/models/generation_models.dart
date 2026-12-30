@@ -6,6 +6,8 @@ library;
 abstract interface class GenerationQuotaSplit {
   bool? get isPro;
   int? get proCreditsRemaining;
+  int? get freeCreditsRemaining;
+  int? get rewardedCreditsRemaining;
   int? get totalCreditsRemaining;
 }
 
@@ -44,6 +46,10 @@ class ReplyResponse implements GenerationQuotaSplit {
   @override
   final int? proCreditsRemaining;
   @override
+  final int? freeCreditsRemaining;
+  @override
+  final int? rewardedCreditsRemaining;
+  @override
   final int? totalCreditsRemaining;
 
   const ReplyResponse({
@@ -54,6 +60,8 @@ class ReplyResponse implements GenerationQuotaSplit {
     this.isOfflineFallback = false,
     this.isPro,
     this.proCreditsRemaining,
+    this.freeCreditsRemaining,
+    this.rewardedCreditsRemaining,
     this.totalCreditsRemaining,
   });
 
@@ -67,6 +75,9 @@ class ReplyResponse implements GenerationQuotaSplit {
       isOfflineFallback: json['is_offline_fallback'] == true,
       isPro: json['is_pro'] as bool?,
       proCreditsRemaining: (json['pro_credits_remaining'] as num?)?.toInt(),
+      freeCreditsRemaining: (json['free_credits_remaining'] as num?)?.toInt(),
+      rewardedCreditsRemaining:
+          (json['rewarded_credits_remaining'] as num?)?.toInt(),
       totalCreditsRemaining: (json['total_credits_remaining'] as num?)?.toInt(),
     );
   }
@@ -115,6 +126,10 @@ class CaptionResponse implements GenerationQuotaSplit {
   @override
   final int? proCreditsRemaining;
   @override
+  final int? freeCreditsRemaining;
+  @override
+  final int? rewardedCreditsRemaining;
+  @override
   final int? totalCreditsRemaining;
 
   const CaptionResponse({
@@ -126,6 +141,8 @@ class CaptionResponse implements GenerationQuotaSplit {
     this.isOfflineFallback = false,
     this.isPro,
     this.proCreditsRemaining,
+    this.freeCreditsRemaining,
+    this.rewardedCreditsRemaining,
     this.totalCreditsRemaining,
   });
 
@@ -155,6 +172,9 @@ class CaptionResponse implements GenerationQuotaSplit {
       isOfflineFallback: json['is_offline_fallback'] == true,
       isPro: json['is_pro'] as bool?,
       proCreditsRemaining: (json['pro_credits_remaining'] as num?)?.toInt(),
+      freeCreditsRemaining: (json['free_credits_remaining'] as num?)?.toInt(),
+      rewardedCreditsRemaining:
+          (json['rewarded_credits_remaining'] as num?)?.toInt(),
       totalCreditsRemaining: (json['total_credits_remaining'] as num?)?.toInt(),
     );
   }
@@ -194,6 +214,10 @@ class BioResponse implements GenerationQuotaSplit {
   @override
   final int? proCreditsRemaining;
   @override
+  final int? freeCreditsRemaining;
+  @override
+  final int? rewardedCreditsRemaining;
+  @override
   final int? totalCreditsRemaining;
 
   const BioResponse({
@@ -203,6 +227,8 @@ class BioResponse implements GenerationQuotaSplit {
     this.isOfflineFallback = false,
     this.isPro,
     this.proCreditsRemaining,
+    this.freeCreditsRemaining,
+    this.rewardedCreditsRemaining,
     this.totalCreditsRemaining,
   });
 
@@ -222,6 +248,9 @@ class BioResponse implements GenerationQuotaSplit {
       isOfflineFallback: json['is_offline_fallback'] == true,
       isPro: json['is_pro'] as bool?,
       proCreditsRemaining: (json['pro_credits_remaining'] as num?)?.toInt(),
+      freeCreditsRemaining: (json['free_credits_remaining'] as num?)?.toInt(),
+      rewardedCreditsRemaining:
+          (json['rewarded_credits_remaining'] as num?)?.toInt(),
       totalCreditsRemaining: (json['total_credits_remaining'] as num?)?.toInt(),
     );
   }
@@ -258,6 +287,10 @@ class VibeCheckResponse implements GenerationQuotaSplit {
   @override
   final int? proCreditsRemaining;
   @override
+  final int? freeCreditsRemaining;
+  @override
+  final int? rewardedCreditsRemaining;
+  @override
   final int? totalCreditsRemaining;
 
   const VibeCheckResponse({
@@ -270,6 +303,8 @@ class VibeCheckResponse implements GenerationQuotaSplit {
     this.isOfflineFallback = false,
     this.isPro,
     this.proCreditsRemaining,
+    this.freeCreditsRemaining,
+    this.rewardedCreditsRemaining,
     this.totalCreditsRemaining,
   });
 
@@ -292,6 +327,9 @@ class VibeCheckResponse implements GenerationQuotaSplit {
       isOfflineFallback: json['is_offline_fallback'] == true,
       isPro: json['is_pro'] as bool?,
       proCreditsRemaining: (json['pro_credits_remaining'] as num?)?.toInt(),
+      freeCreditsRemaining: (json['free_credits_remaining'] as num?)?.toInt(),
+      rewardedCreditsRemaining:
+          (json['rewarded_credits_remaining'] as num?)?.toInt(),
       totalCreditsRemaining: (json['total_credits_remaining'] as num?)?.toInt(),
     );
   }

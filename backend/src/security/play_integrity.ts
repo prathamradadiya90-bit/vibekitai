@@ -25,7 +25,8 @@ export async function verifyPlayIntegrityToken(
   token: string | undefined,
   packageName: string,
   env: Env,
-  isCreditGrant = false
+  isCreditGrant = false,
+  expectedNonce?: string
 ): Promise<IntegrityVerdict> {
   const isProd = env.ENVIRONMENT !== 'development' && env.ENVIRONMENT !== 'test';
 
@@ -87,6 +88,7 @@ export async function verifyPlayIntegrityToken(
     const device: string[] = tokenPayload.deviceIntegrity?.deviceRecognitionVerdict || [];
     const app: string | undefined = tokenPayload.appIntegrity?.appRecognitionVerdict;
     const reqPkg: string | undefined = tokenPayload.requestDetails?.requestPackageName;
+    const reqNonce: string | undefined = tokenPayload.requestDetails?.nonce;
     const rawTimestamp = tokenPayload.requestDetails?.timestampMillis;
     const timestampMs =
       typeof rawTimestamp === 'string'
@@ -114,12 +116,13 @@ export async function verifyPlayIntegrityToken(
       device.includes('MEETS_STRONG_INTEGRITY') ||
       device.includes('MEETS_DEVICE_INTEGRITY');
     const pkgValid = isProd ? reqPkg === packageName : !reqPkg || reqPkg === packageName;
+    const nonceValid = !expectedNonce || reqNonce === expectedNonce;
     const appValid = !isCreditGrant ? app !== 'UNRECOGNIZED_VERSION' : app === 'PLAY_RECOGNIZED';
     const licensingValid =
       !isCreditGrant ||
       (isProd ? licensing === 'LICENSED' : !licensing || licensing === 'LICENSED');
 
-    const verdictValid = meetsDevice && pkgValid && appValid && licensingValid;
+    const verdictValid = meetsDevice && pkgValid && nonceValid && appValid && licensingValid;
 
     // Single-use replay defense when D1 is available
     if (verdictValid && isCreditGrant && env.DB) {

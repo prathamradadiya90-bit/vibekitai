@@ -13,6 +13,11 @@ import '../providers/app_providers.dart';
 class AdaptiveBannerWidget extends ConsumerStatefulWidget {
   const AdaptiveBannerWidget({super.key});
 
+  @visibleForTesting
+  static void resetCooldownForTest() {
+    _AdaptiveBannerWidgetState._globalNoFillCooldownUntil = null;
+  }
+
   @override
   ConsumerState<AdaptiveBannerWidget> createState() =>
       _AdaptiveBannerWidgetState();
@@ -28,14 +33,16 @@ class _AdaptiveBannerWidgetState extends ConsumerState<AdaptiveBannerWidget>
   int? _lastContainerWidth;
   int _retryCount = 0;
   Timer? _retryTimer;
+  bool _loadScheduled = false;
   static const int _maxRetries = 1;
   static const int _retryDelaySeconds = 60;
+  static const Duration _noFillCooldown = Duration(seconds: 45);
+  static DateTime? _globalNoFillCooldownUntil;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadBanner());
   }
 
   @override
@@ -47,6 +54,21 @@ class _AdaptiveBannerWidgetState extends ConsumerState<AdaptiveBannerWidget>
     }
   }
 
+  void _scheduleLoad(int width) {
+    if (_loadScheduled ||
+        _isLoading ||
+        _bannerAd != null ||
+        _loadFailed ||
+        width <= 0) {
+      return;
+    }
+    _loadScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadScheduled = false;
+      if (mounted) _loadBanner(maxWidth: width);
+    });
+  }
+
   Future<void> _loadBanner({int? maxWidth}) async {
     if (!mounted ||
         kIsWeb ||
@@ -55,13 +77,15 @@ class _AdaptiveBannerWidgetState extends ConsumerState<AdaptiveBannerWidget>
         AppConfig.bannerAdUnitId.isEmpty) {
       return;
     }
+    final cooldownUntil = _globalNoFillCooldownUntil;
+    if (cooldownUntil != null && DateTime.now().isBefore(cooldownUntil)) {
+      return;
+    }
     final isPro = ref.read(quotaProvider).isPro;
     if (isPro || _bannerAd != null) return;
 
-    final resolvedWidth = maxWidth ??
-        _lastContainerWidth ??
-        MediaQuery.sizeOf(context).width.truncate();
-    if (resolvedWidth <= 0) return;
+    final resolvedWidth = maxWidth ?? _lastContainerWidth;
+    if (resolvedWidth == null || resolvedWidth < AdSize.banner.width) return;
 
     _isLoading = true;
     try {
@@ -79,7 +103,8 @@ class _AdaptiveBannerWidgetState extends ConsumerState<AdaptiveBannerWidget>
       if (!mounted ||
           !_isResumed ||
           ref.read(quotaProvider).isPro ||
-          _bannerAd != null) {
+          _bannerAd != null ||
+          bannerSize.width > resolvedWidth) {
         return;
       }
 
@@ -88,6 +113,7 @@ class _AdaptiveBannerWidgetState extends ConsumerState<AdaptiveBannerWidget>
         size: bannerSize,
         onAdLoaded: () {
           if (mounted && identical(_bannerAd, banner)) {
+            _globalNoFillCooldownUntil = null;
             _retryTimer?.cancel();
             _retryTimer = null;
             _retryCount = 0;
@@ -98,13 +124,24 @@ class _AdaptiveBannerWidgetState extends ConsumerState<AdaptiveBannerWidget>
           }
         },
         onAdFailed: (error) {
+          int? code;
+          try {
+            code = error.code;
+          } catch (_) {
+            // Test fakes may leave LoadAdError.code unimplemented.
+          }
+          final isTransient = code == 0 || code == 2;
+          if (!isTransient) {
+            _globalNoFillCooldownUntil = DateTime.now().add(_noFillCooldown);
+          }
           if (mounted && identical(_bannerAd, banner)) {
             setState(() {
               _bannerAd = null;
               _isLoaded = false;
               _loadFailed = true;
             });
-            if (_retryCount < _maxRetries &&
+            if (isTransient &&
+                _retryCount < _maxRetries &&
                 _isResumed &&
                 !ref.read(quotaProvider).isPro) {
               _retryCount++;
@@ -172,20 +209,27 @@ class _AdaptiveBannerWidgetState extends ConsumerState<AdaptiveBannerWidget>
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.hasBoundedWidth && constraints.maxWidth.isFinite) {
-          _lastContainerWidth = constraints.maxWidth.truncate();
+          final measuredWidth = constraints.maxWidth.truncate();
+          _lastContainerWidth = measuredWidth;
+          if (!isPro && _bannerAd == null && !_loadFailed && !_isLoading) {
+            _scheduleLoad(measuredWidth);
+          }
         }
         if (isPro || _loadFailed || !_isLoaded || _bannerAd == null) {
           return const SizedBox.shrink(); // Policy: collapse blank space on no-fill
         }
         final adWidth = _bannerAd!.size.width.toDouble();
         final adHeight = _bannerAd!.size.height.toDouble();
+        if (constraints.hasBoundedWidth && adWidth > constraints.maxWidth) {
+          return const SizedBox.shrink(); // Avoid clipping an oversized banner
+        }
 
         return Semantics(
           label: 'Advertisement',
           container: true,
           child: Container(
             width: double.infinity,
-            margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+            margin: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -204,11 +248,9 @@ class _AdaptiveBannerWidgetState extends ConsumerState<AdaptiveBannerWidget>
                     ),
                   ),
                 ),
-                ClipRect(
+                Center(
                   child: SizedBox(
-                    width: constraints.hasBoundedWidth
-                        ? adWidth.clamp(0.0, constraints.maxWidth)
-                        : adWidth,
+                    width: adWidth,
                     height: adHeight,
                     child: AdWidget(ad: _bannerAd!),
                   ),

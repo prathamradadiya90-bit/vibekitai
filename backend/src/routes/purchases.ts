@@ -19,6 +19,12 @@ export const purchasesRoute = new Hono<AppHonoEnv>();
 // 1. Authoritative Purchase Verification & Acknowledgment
 purchasesRoute.post('/purchases/verify', async (c) => {
   const installationId = c.get('installationId') || c.req.header('X-App-Instance-Id') || 'anonymous_default';
+  if (!installationId || installationId === 'anonymous_default') {
+    return c.json(
+      { error: { code: 'UNAUTHORIZED', message: 'Valid X-App-Instance-Id header is required.' } },
+      401
+    );
+  }
   const bodyResult = PurchaseVerifySchema.safeParse(await c.req.json());
 
   if (!bodyResult.success) {
@@ -132,6 +138,12 @@ function mapNotificationTypeForDev(
 // 2. Query Subscription Status & Billing Cycle
 purchasesRoute.get('/subscription/status', async (c) => {
   const installationId = c.get('installationId') || c.req.header('X-App-Instance-Id') || 'anonymous_default';
+  if (!installationId || installationId === 'anonymous_default') {
+    return c.json(
+      { error: { code: 'UNAUTHORIZED', message: 'Valid X-App-Instance-Id header is required.' } },
+      401
+    );
+  }
   const quotaManager = new QuotaManager(c.env);
   const quota = await quotaManager.getQuotaStatus(installationId);
 
@@ -354,6 +366,12 @@ purchasesRoute.post('/purchases/rtdn', async (c) => {
 // 4. One-time Consumable Credit Pack Verification (Feature-Flagged & Idempotent)
 purchasesRoute.post('/purchases/credit-pack', async (c) => {
   const installationId = c.get('installationId') || c.req.header('X-App-Instance-Id') || 'anonymous_default';
+  if (!installationId || installationId === 'anonymous_default') {
+    return c.json(
+      { error: { code: 'UNAUTHORIZED', message: 'Valid X-App-Instance-Id header is required.' } },
+      401
+    );
+  }
   const bodyResult = PurchaseVerifySchema.safeParse(await c.req.json());
 
   if (!bodyResult.success) {

@@ -30,6 +30,12 @@ streakRoute.get('/streak', handleGetStreak);
 streakRoute.get('/streaks', handleGetStreak);
 async function handleGetStreak(c: any) {
   const installationId = c.get('installationId') || c.req.header('X-App-Instance-Id') || 'anonymous_default';
+  if (!installationId || installationId === 'anonymous_default') {
+    return c.json(
+      { error: { code: 'UNAUTHORIZED', message: 'Valid X-App-Instance-Id header is required.' } },
+      401
+    );
+  }
   const nowIso = new Date().toISOString();
   const todayUtc = nowIso.slice(0, 10);
 
@@ -86,6 +92,12 @@ streakRoute.post('/streak/checkin', handleCheckin);
 streakRoute.post('/streaks/checkin', handleCheckin);
 async function handleCheckin(c: any) {
   const installationId = c.get('installationId') || c.req.header('X-App-Instance-Id') || 'anonymous_default';
+  if (!installationId || installationId === 'anonymous_default') {
+    return c.json(
+      { error: { code: 'UNAUTHORIZED', message: 'Valid X-App-Instance-Id header is required.' } },
+      401
+    );
+  }
   const rawBody = await c.req.json().catch(() => null);
   const bodyResult = StreakCheckinSchema.safeParse(rawBody ?? {});
 
@@ -120,6 +132,31 @@ async function handleCheckin(c: any) {
         checked_in_today: true,
       }),
     });
+  }
+
+  const isDevOrTest = c.env.ENVIRONMENT === 'development' || c.env.ENVIRONMENT === 'test';
+  // HIGH-03: In production, require a verified successful generation today before
+  // advancing the daily 'generate' streak via client check-in.
+  if (isGeneration && !isDevOrTest) {
+    const genRow = await c.env.DB
+      .prepare(
+        `SELECT id FROM generation_metadata
+         WHERE installation_id = ? AND status = 'success' AND created_at >= ?
+         LIMIT 1`
+      )
+      .bind(installationId, `${todayUtc}T00:00:00.000Z`)
+      .first();
+    if (!genRow) {
+      return c.json(
+        {
+          error: {
+            code: 'GENERATION_REQUIRED',
+            message: 'Complete a generation today to advance your daily streak.',
+          },
+        },
+        400
+      );
+    }
   }
 
   const quotaManager = new QuotaManager(c.env);
@@ -167,6 +204,12 @@ async function handleCheckin(c: any) {
 // 3. POST /v1/streak/claim-milestone
 streakRoute.post('/streak/claim-milestone', async (c) => {
   const installationId = c.get('installationId') || c.req.header('X-App-Instance-Id') || 'anonymous_default';
+  if (!installationId || installationId === 'anonymous_default') {
+    return c.json(
+      { error: { code: 'UNAUTHORIZED', message: 'Valid X-App-Instance-Id header is required.' } },
+      401
+    );
+  }
   const rawBody = await c.req.json().catch(() => null);
   const bodyResult = MilestoneClaimSchema.safeParse(rawBody ?? {});
 
@@ -263,6 +306,12 @@ streakRoute.post('/streak/claim-milestone', async (c) => {
 // 4. POST /v1/streak/earn-freeze - Require a fresh unredeemed rewarded ad watch
 streakRoute.post('/streak/earn-freeze', async (c) => {
   const installationId = c.get('installationId') || c.req.header('X-App-Instance-Id') || 'anonymous_default';
+  if (!installationId || installationId === 'anonymous_default') {
+    return c.json(
+      { error: { code: 'UNAUTHORIZED', message: 'Valid X-App-Instance-Id header is required.' } },
+      401
+    );
+  }
   if (!c.env.DB) {
     return c.json({ success: true, freeze_count: 1 });
   }

@@ -870,6 +870,11 @@ describe('Security & Consistency Audit Regression Tests (CRIT & HIGH fixes)', ()
           },
         }),
       }),
+      batch: async (stmts: any[]) => {
+        const results = [];
+        for (const stmt of stmts) results.push(await stmt.run());
+        return results;
+      },
     };
 
     const qm = new QuotaManager({ DB: mockDb as any } as any);

@@ -60,6 +60,9 @@ void main() {
     final caption = VoiceProfileService.formatCaptionResponse(
       const CaptionResponse(
         captions: ['Nice Shot'],
+        hooks: [],
+        callToActions: [],
+        hashtags: [],
         creditsRemaining: 6,
         isPro: true,
         proCreditsRemaining: 3,
@@ -75,6 +78,7 @@ void main() {
     final bio = VoiceProfileService.formatBioResponse(
       const BioResponse(
         bios: ['Builder Mode'],
+        usernames: [],
         creditsRemaining: 4,
         isPro: true,
         proCreditsRemaining: 1,
@@ -92,6 +96,7 @@ void main() {
         score: 88,
         title: 'Strong',
         verdict: 'Keep it crisp.',
+        tags: [],
         rewrites: ['Sounds Great!'],
         creditsRemaining: 7,
         isPro: true,

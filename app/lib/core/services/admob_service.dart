@@ -14,6 +14,7 @@ class AdMobService {
   // Rewarded Ad State
   RewardedAd? _rewardedAd;
   DateTime? _rewardedLoadedAt;
+  DateTime? _rewardedNoFillCooldownUntil;
   bool _isRewardedAdLoading = false;
   bool _isShowingRewardedAd = false;
   int _rewardedRetryCount = 0;
@@ -21,12 +22,15 @@ class AdMobService {
   Completer<bool>? _rewardedLoadCompleter;
   static const int _maxRetries = 1;
   static const Duration _adExpiryDuration = Duration(minutes: 55);
+  static const Duration _rewardedNoFillCooldown = Duration(seconds: 60);
+  static const Duration _interstitialNoFillCooldown = Duration(seconds: 120);
   static const int _rewardedRetryDelaySeconds = 30;
   static const int _interstitialRetryDelaySeconds = 45;
 
   // Interstitial Ad State
   InterstitialAd? _interstitialAd;
   DateTime? _interstitialLoadedAt;
+  DateTime? _interstitialNoFillCooldownUntil;
   bool _isInterstitialLoading = false;
   bool _isShowingInterstitialAd = false;
   int _interstitialRetryCount = 0;
@@ -84,6 +88,15 @@ class AdMobService {
     }
   }
 
+  bool _isInCooldown(DateTime? until) {
+    if (until == null) return false;
+    return DateTime.now().isBefore(until);
+  }
+
+  /// Returns true only for transient SDK/network errors worth an automatic retry.
+  /// Avoids spamming background retries on ERROR_CODE_NO_FILL (3) or INVALID_REQUEST (1).
+  bool _isTransientAdError(int code) => code == 0 || code == 2;
+
   void updateProStatus(bool isPro) {
     final wasPro = _isProUser;
     _isProUser = isPro;
@@ -91,9 +104,11 @@ class AdMobService {
       // Free memory on Pro upgrade
       dispose();
     } else if (wasPro && _isInitialized) {
-      // Preload rewarded ad again if a user's Pro pass expired or refunded.
-      // Interstitials stay lazy-loaded on screens that actually show them.
-      loadRewardedAd();
+      // Reset cooldowns if a user's Pro pass expired or refunded.
+      // Both rewarded and interstitial ads stay lazily preloaded at high-intent
+      // moments to protect match rate and show rate.
+      _rewardedNoFillCooldownUntil = null;
+      _interstitialNoFillCooldownUntil = null;
     }
   }
 
@@ -141,12 +156,10 @@ class AdMobService {
       debugPrint('[AdMob] SDK initialized. Adapters: '
           '${status.adapterStatuses.map((name, adapter) => MapEntry(name, adapter.state.name))}');
 
-      // 5. Preload rewarded ad only if free user.
-      // Interstitials are lazy-loaded only on screens with natural breaks
-      // (Card Studio / Aura Quiz) to avoid wasted cold-start ad requests.
-      if (!_isProUser) {
-        loadRewardedAd();
-      }
+      // 5. Keep both rewarded and interstitial ads lazily preloaded at high-intent
+      // moments (low credits, out-of-credits sheet, streak freeze, card/quiz finish).
+      // Eager cold-start preloads waste matched requests when users never watch an ad,
+      // dragging down AdMob show rate and eCPM.
     } catch (e) {
       debugPrint('AdMobService: Initialization failed ($e). Ads disabled.');
       _isInitialized = false;
@@ -238,14 +251,36 @@ class AdMobService {
   // REWARDED ADS
   // ==========================================
 
-  /// Preloads a rewarded ad with exponential backoff on failure
-  void loadRewardedAd() {
+  /// Lazily preloads a rewarded ad at high-intent moments while respecting
+  /// no-fill cooldowns to avoid inflating unfilled request counts.
+  void ensureRewardedPreloaded() {
+    if (kIsWeb ||
+        !_isInitialized ||
+        _isProUser ||
+        _isRewardedAdLoading ||
+        _isInCooldown(_rewardedNoFillCooldownUntil)) {
+      return;
+    }
+    if (_rewardedAd != null && _isAdExpired(_rewardedLoadedAt)) {
+      _rewardedAd?.dispose();
+      _rewardedAd = null;
+      _rewardedLoadedAt = null;
+    }
+    loadRewardedAd();
+  }
+
+  /// Preloads a rewarded ad. Pass [force] = true for explicit user taps so a
+  /// previous background no-fill cooldown does not block a requested ad.
+  void loadRewardedAd({bool force = false}) {
     final unitId = AppConfig.rewardedAdUnitId;
     if (!_isInitialized ||
         _isRewardedAdLoading ||
         _rewardedAd != null ||
         _isProUser ||
         unitId.isEmpty) {
+      return;
+    }
+    if (!force && _isInCooldown(_rewardedNoFillCooldownUntil)) {
       return;
     }
 
@@ -272,6 +307,7 @@ class AdMobService {
             }
             _rewardedAd = ad;
             _rewardedLoadedAt = DateTime.now();
+            _rewardedNoFillCooldownUntil = null;
             _isRewardedAdLoading = false;
             _rewardedRetryCount = 0;
             _lastRewardedErrorCode = null;
@@ -283,7 +319,7 @@ class AdMobService {
           },
           onAdFailedToLoad: (error) {
             debugPrint(
-                'RewardedAd failed to load: ${error.message} (${error.code})');
+                'RewardedAd failed to load: ${error.message} (code=${error.code}, domain=${error.domain})');
             _rewardedAd = null;
             _rewardedLoadedAt = null;
             _isRewardedAdLoading = false;
@@ -294,13 +330,20 @@ class AdMobService {
             }
             AnalyticsService.instance.logAdLoadFail('rewarded', error.code);
 
-            // At most 1 delayed retry to avoid no-fill request storms
-            if (_rewardedRetryCount < _maxRetries) {
-              _rewardedRetryCount++;
-              _rewardedRetryTimer =
-                  Timer(const Duration(seconds: _rewardedRetryDelaySeconds), () {
-                if (!_isProUser) loadRewardedAd();
-              });
+            if (_isTransientAdError(error.code)) {
+              // At most 1 delayed retry on transient network/internal errors
+              if (_rewardedRetryCount < _maxRetries) {
+                _rewardedRetryCount++;
+                _rewardedRetryTimer = Timer(
+                    const Duration(seconds: _rewardedRetryDelaySeconds), () {
+                  if (!_isProUser) loadRewardedAd();
+                });
+              }
+            } else {
+              // Cool down automatic preloads after NO_FILL / INVALID_REQUEST
+              // so match rate isn't diluted by rapid unfilled retries.
+              _rewardedNoFillCooldownUntil =
+                  DateTime.now().add(_rewardedNoFillCooldown);
             }
           },
         ),
@@ -370,7 +413,7 @@ class AdMobService {
       debugPrint('[AdMob] Rewarded ad not ready. Loading and waiting briefly.');
       if (!_isRewardedAdLoading) {
         _rewardedRetryCount = 0;
-        loadRewardedAd();
+        loadRewardedAd(force: true);
       }
       final pendingLoad = _rewardedLoadCompleter;
       if (pendingLoad != null) {
@@ -423,8 +466,8 @@ class AdMobService {
           AnalyticsService.instance.logAdDismissedEarly('rewarded');
         }
 
-        // Preload next ad
-        loadRewardedAd();
+        // Do not eagerly preload the next rewarded ad here; the caller's
+        // high-intent flow will call ensureRewardedPreloaded() when needed.
         onAdClosed?.call();
       },
       onAdFailedToShowFullScreenContent: (ad, error) {
@@ -433,7 +476,6 @@ class AdMobService {
         _rewardedAd = null;
         _rewardedLoadedAt = null;
         _isShowingRewardedAd = false;
-        loadRewardedAd();
         onAdFailed?.call();
       },
     );
@@ -453,7 +495,6 @@ class AdMobService {
       _rewardedAd = null;
       _rewardedLoadedAt = null;
       _isShowingRewardedAd = false;
-      loadRewardedAd();
       onAdFailed?.call();
       return false;
     }
@@ -470,7 +511,8 @@ class AdMobService {
         !_isInitialized ||
         _isProUser ||
         !_interstitialsEnabled ||
-        _isInterstitialCapReached()) {
+        _isInterstitialCapReached() ||
+        _isInCooldown(_interstitialNoFillCooldownUntil)) {
       return;
     }
     if (_interstitialAd != null && _isAdExpired(_interstitialLoadedAt)) {
@@ -504,6 +546,7 @@ class AdMobService {
         _isInterstitialLoading ||
         _interstitialAd != null ||
         _isProUser ||
+        _isInCooldown(_interstitialNoFillCooldownUntil) ||
         unitId.isEmpty) {
       return;
     }
@@ -524,28 +567,34 @@ class AdMobService {
             }
             _interstitialAd = ad;
             _interstitialLoadedAt = DateTime.now();
+            _interstitialNoFillCooldownUntil = null;
             _isInterstitialLoading = false;
             _interstitialRetryCount = 0;
             AnalyticsService.instance.logAdLoadSuccess('interstitial');
           },
           onAdFailedToLoad: (error) {
             debugPrint(
-                'InterstitialAd failed to load: ${error.message} (${error.code})');
+                'InterstitialAd failed to load: ${error.message} (code=${error.code}, domain=${error.domain})');
             _interstitialAd = null;
             _interstitialLoadedAt = null;
             _isInterstitialLoading = false;
             AnalyticsService.instance.logAdLoadFail('interstitial', error.code);
 
-            if (_interstitialRetryCount < _maxRetries) {
-              _interstitialRetryCount++;
-              _interstitialRetryTimer = Timer(
-                const Duration(seconds: _interstitialRetryDelaySeconds),
-                () {
-                  if (!_isProUser && _interstitialsEnabled) {
-                    loadInterstitialAd();
-                  }
-                },
-              );
+            if (_isTransientAdError(error.code)) {
+              if (_interstitialRetryCount < _maxRetries) {
+                _interstitialRetryCount++;
+                _interstitialRetryTimer = Timer(
+                  const Duration(seconds: _interstitialRetryDelaySeconds),
+                  () {
+                    if (!_isProUser && _interstitialsEnabled) {
+                      loadInterstitialAd();
+                    }
+                  },
+                );
+              }
+            } else {
+              _interstitialNoFillCooldownUntil =
+                  DateTime.now().add(_interstitialNoFillCooldown);
             }
           },
         ),
@@ -641,7 +690,10 @@ class AdMobService {
       final adaptive =
           await AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(width)
               .timeout(const Duration(milliseconds: 750));
-      return adaptive ?? AdSize.banner;
+      if (adaptive != null && adaptive.width <= width) {
+        return adaptive;
+      }
+      return AdSize.banner;
     } catch (_) {
       return AdSize.banner;
     }

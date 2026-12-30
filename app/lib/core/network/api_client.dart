@@ -259,15 +259,25 @@ class ApiClient {
       // Prefer authoritative split fields returned by the backend pipeline
       final hasExplicitPro = res['pro_credits_remaining'] is num;
       final hasExplicitTotal = res['total_credits_remaining'] is num;
+      final hasExplicitFree = res['free_credits_remaining'] is num;
+      final hasExplicitRewarded = res['rewarded_credits_remaining'] is num;
       final hasExplicitIsPro = res['is_pro'] is bool;
       if (hasExplicitIsPro) {
         await _prefs.setCachedIsPro(res['is_pro'] as bool);
+      }
+      if (hasExplicitRewarded) {
+        await _prefs.setCachedRewardedCredits(
+            (res['rewarded_credits_remaining'] as num).toInt().clamp(0, 9999));
       }
       if (hasExplicitPro && hasExplicitTotal) {
         await _prefs.setCachedProCredits(
             (res['pro_credits_remaining'] as num).toInt().clamp(0, 99999));
         await _prefs.setCachedCredits(
             (res['total_credits_remaining'] as num).toInt().clamp(0, 9999));
+      } else if (hasExplicitFree && hasExplicitRewarded) {
+        final total = (res['free_credits_remaining'] as num).toInt() +
+            (res['rewarded_credits_remaining'] as num).toInt();
+        await _prefs.setCachedCredits(total.clamp(0, 9999));
       } else {
         final remaining = getCreditsRemaining(parsed);
         if (_prefs.getCachedIsPro() && _prefs.getCachedProCredits() > 0) {

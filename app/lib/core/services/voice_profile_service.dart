@@ -125,6 +125,8 @@ class VoiceProfileService {
       isOfflineFallback: response.isOfflineFallback,
       isPro: response.isPro,
       proCreditsRemaining: response.proCreditsRemaining,
+      freeCreditsRemaining: response.freeCreditsRemaining,
+      rewardedCreditsRemaining: response.rewardedCreditsRemaining,
       totalCreditsRemaining: response.totalCreditsRemaining,
     );
   }
@@ -148,6 +150,8 @@ class VoiceProfileService {
       isOfflineFallback: response.isOfflineFallback,
       isPro: response.isPro,
       proCreditsRemaining: response.proCreditsRemaining,
+      freeCreditsRemaining: response.freeCreditsRemaining,
+      rewardedCreditsRemaining: response.rewardedCreditsRemaining,
       totalCreditsRemaining: response.totalCreditsRemaining,
     );
   }
@@ -164,6 +168,8 @@ class VoiceProfileService {
       isOfflineFallback: response.isOfflineFallback,
       isPro: response.isPro,
       proCreditsRemaining: response.proCreditsRemaining,
+      freeCreditsRemaining: response.freeCreditsRemaining,
+      rewardedCreditsRemaining: response.rewardedCreditsRemaining,
       totalCreditsRemaining: response.totalCreditsRemaining,
     );
   }
@@ -185,6 +191,8 @@ class VoiceProfileService {
       isOfflineFallback: response.isOfflineFallback,
       isPro: response.isPro,
       proCreditsRemaining: response.proCreditsRemaining,
+      freeCreditsRemaining: response.freeCreditsRemaining,
+      rewardedCreditsRemaining: response.rewardedCreditsRemaining,
       totalCreditsRemaining: response.totalCreditsRemaining,
     );
   }

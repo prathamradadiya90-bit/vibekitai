@@ -146,7 +146,13 @@ export async function verifyAdMobSsvSignature(
       ['verify']
     );
 
-    const sigBytes = base64ToUint8Array(decodeURIComponent(signature));
+    let decodedSig = signature;
+    try {
+      decodedSig = decodeURIComponent(signature);
+    } catch {
+      // URLSearchParams already decoded the signature; keep original when literal % appears.
+    }
+    const sigBytes = base64ToUint8Array(decodedSig);
     const p1363Sig = derToP1363(sigBytes);
 
     return await crypto.subtle.verify(

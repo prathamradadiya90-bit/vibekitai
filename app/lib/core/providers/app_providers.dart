@@ -131,6 +131,8 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
     int remaining, {
     bool? isPro,
     int? proCreditsRemaining,
+    int? freeCreditsRemaining,
+    int? rewardedCreditsRemaining,
     int? totalCreditsRemaining,
   }) {
     if (!mounted) return;
@@ -141,12 +143,30 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
         totalCreditsRemaining != null) {
       final clampedPro = proCreditsRemaining.clamp(0, 99999);
       final clampedTotal = totalCreditsRemaining.clamp(0, 9999);
+      if (freeCreditsRemaining != null && rewardedCreditsRemaining != null) {
+        final clampedFree = freeCreditsRemaining.clamp(0, 9999);
+        final clampedRewarded = rewardedCreditsRemaining.clamp(0, 9999);
+        state = state.copyWith(
+          isPro: effectiveIsPro,
+          proCreditsRemaining: effectiveIsPro ? clampedPro : 0,
+          totalCreditsRemaining: clampedTotal,
+          freeCreditsRemaining: clampedFree,
+          rewardedCreditsRemaining: clampedRewarded,
+        );
+        _prefs.setCachedIsPro(effectiveIsPro);
+        _prefs.setCachedProCredits(effectiveIsPro ? clampedPro : 0);
+        _prefs.setCachedCredits(clampedTotal);
+        _prefs.setCachedRewardedCredits(clampedRewarded);
+        return;
+      }
       final delta = state.totalCreditsRemaining - clampedTotal;
       final newFree = delta >= 0
           ? (state.freeCreditsRemaining - delta)
               .clamp(0, state.freeCreditsRemaining)
           : state.freeCreditsRemaining.clamp(0, clampedTotal);
-      final newRewarded = (clampedTotal - newFree).clamp(0, 9999);
+      final newRewarded = delta >= 0
+          ? (clampedTotal - newFree).clamp(0, 9999)
+          : state.rewardedCreditsRemaining.clamp(0, clampedTotal);
       state = state.copyWith(
         isPro: effectiveIsPro,
         proCreditsRemaining: effectiveIsPro ? clampedPro : 0,
@@ -158,7 +178,7 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
       _prefs.setCachedProCredits(effectiveIsPro ? clampedPro : 0);
       _prefs.setCachedCredits(clampedTotal);
       _prefs.setCachedRewardedCredits(newRewarded);
-      if (delta < 0 && state.freeCreditsRemaining == 0) {
+      if (delta < 0) {
         refresh();
       }
       return;
@@ -194,7 +214,9 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
           ? (state.freeCreditsRemaining - delta)
               .clamp(0, state.freeCreditsRemaining)
           : state.freeCreditsRemaining.clamp(0, clamped);
-      final newRewarded = (clamped - newFree).clamp(0, 9999);
+      final newRewarded = delta >= 0
+          ? (clamped - newFree).clamp(0, 9999)
+          : state.rewardedCreditsRemaining.clamp(0, clamped);
       state = state.copyWith(
         totalCreditsRemaining: clamped,
         freeCreditsRemaining: newFree,
@@ -202,8 +224,8 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
       );
       _prefs.setCachedCredits(clamped);
       _prefs.setCachedRewardedCredits(newRewarded);
-      if (delta < 0 && state.freeCreditsRemaining == 0) {
-        // Server balance increased (e.g. UTC midnight reset); fetch exact split
+      if (delta < 0) {
+        // Server balance increased (e.g. UTC midnight reset or bonus grant); fetch exact split
         refresh();
       }
     }
@@ -321,6 +343,7 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
 
     // Debug-only offline fallback for local development when backend is unreachable
     if (AppConfig.isDev && mounted && state.canWatchRewardedAd) {
+      _refreshVersion++;
       final updated = state.copyWith(
         totalCreditsRemaining: state.totalCreditsRemaining + 3,
         rewardedCreditsRemaining: state.rewardedCreditsRemaining + 3,
@@ -332,6 +355,9 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
       await _prefs
           .setCachedRewardedAdsWatchedToday(updated.rewardedAdsWatchedToday);
       return true;
+    }
+    if (mounted) {
+      await refresh();
     }
     return false;
   }

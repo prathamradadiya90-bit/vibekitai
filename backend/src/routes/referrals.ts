@@ -51,7 +51,8 @@ referralsRoute.post('/referrals/claim', async (c) => {
   }
 
   const repo = new ReferralsRepository(db);
-  const referrerInstallationId = await repo.resolveReferrerInstallationId(referrer_code);
+  const isDevOrTest = c.env.ENVIRONMENT === 'development' || c.env.ENVIRONMENT === 'test';
+  const referrerInstallationId = await repo.resolveReferrerInstallationId(referrer_code, isDevOrTest);
   if (!referrerInstallationId) {
     return c.json({ error: { code: 'INVALID_REFERRER', message: 'Referral code not found' } }, 404);
   }

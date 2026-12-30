@@ -128,10 +128,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       await db.clearAll();
 
       final prefs = ref.read(preferencesServiceProvider);
-      await prefs.clearAll();
+      if (serverEraseFailed) {
+        // Keep app_instance_id until server deletion succeeds so cloud data is never orphaned.
+        await prefs.clearAllKeepingInstanceIdForPendingDelete();
+      } else {
+        await prefs.clearAll();
+      }
 
       ref.read(quotaProvider.notifier).reset();
       ref.read(streakProvider.notifier).reset();
+      ref.read(adMobServiceProvider).updateProStatus(false);
       await ref.read(voiceProfileProvider.notifier).reset();
       await ref.read(languageProvider.notifier).setLanguage('English');
       await ref.read(themeModeProvider.notifier).setTheme(ThemeMode.light);
@@ -143,7 +149,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           SnackBar(
             content: Text(
               serverEraseFailed
-                  ? 'Local data cleared. Connect to internet if you still want server erasure confirmed.'
+                  ? 'Local data cleared. Server erasure will finish automatically when you reconnect.'
                   : 'All data successfully deleted.',
             ),
             behavior: SnackBarBehavior.floating,
@@ -459,6 +465,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ElevatedButton(
             onPressed: () async {
               final newUrl = controller.text.trim();
+              if (!AppConfig.isDev) {
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+                return;
+              }
               if (newUrl.isEmpty) {
                 await prefs.setCustomApiUrl(null);
                 ref.invalidate(apiClientProvider);

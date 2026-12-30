@@ -783,52 +783,107 @@ class _VibeCheckScreenState extends ConsumerState<VibeCheckScreen> {
                     }).toList(),
                   ),
                 ],
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    onPressed: _reportedContents.contains(_reportKey(
-                            'vibe_check_verdict',
-                            '${result.title}: ${result.verdict}'))
-                        ? null
-                        : () => _reportContent(
-                            '${result.title}: ${result.verdict}',
-                            'vibe_check_verdict'),
-                    icon: Icon(
-                      _reportedContents.contains(_reportKey(
-                              'vibe_check_verdict',
-                              '${result.title}: ${result.verdict}'))
-                          ? Icons.flag_rounded
-                          : Icons.flag_outlined,
-                      size: 15,
-                      color: _reportedContents.contains(_reportKey(
-                              'vibe_check_verdict',
-                              '${result.title}: ${result.verdict}'))
-                          ? AppColors.accentPink
-                          : null,
+                const SizedBox(height: 10),
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    TextButton.icon(
+                      onPressed: () {
+                        final verdictText =
+                            '${result.title} (${result.score}/100)\n\n${result.verdict}';
+                        Clipboard.setData(ClipboardData(text: verdictText));
+                        HapticFeedback.lightImpact();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Verdict copied to clipboard!'),
+                            duration: Duration(seconds: 2),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.copy_rounded, size: 15),
+                      label: const Text('Copy', style: TextStyle(fontSize: 12)),
+                      style: TextButton.styleFrom(
+                        foregroundColor: isDark
+                            ? AppColors.textPrimaryDark
+                            : AppColors.primary,
+                        visualDensity: VisualDensity.compact,
+                      ),
                     ),
-                    label: Text(
-                      _reportedContents.contains(_reportKey(
+                    TactileScale(
+                      child: TextButton.icon(
+                        onPressed: () {
+                          context.push('/card-maker', extra: {
+                            'text': result.verdict,
+                            'author': '${result.score}/100 · ${result.title}',
+                            'templateId': 'pastel_blush',
+                            'aspectRatio': 9 / 16,
+                          });
+                        },
+                        icon: const Icon(Icons.style_outlined, size: 15),
+                        label: const Text('Make Card',
+                            style: TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w700)),
+                        style: TextButton.styleFrom(
+                          backgroundColor:
+                              (isDark ? AppColors.accent : AppColors.primary)
+                                  .withValues(alpha: 0.12),
+                          foregroundColor: isDark
+                              ? AppColors.accentWarm
+                              : AppColors.primary,
+                          shape: const RoundedRectangleBorder(
+                            borderRadius: AppSpacing.roundedFull,
+                          ),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: _reportedContents.contains(_reportKey(
                               'vibe_check_verdict',
                               '${result.title}: ${result.verdict}'))
-                          ? 'Reported'
-                          : 'Report AI Verdict',
-                      style: TextStyle(
-                        fontSize: 12,
+                          ? null
+                          : () => _reportContent(
+                              '${result.title}: ${result.verdict}',
+                              'vibe_check_verdict'),
+                      icon: Icon(
+                        _reportedContents.contains(_reportKey(
+                                'vibe_check_verdict',
+                                '${result.title}: ${result.verdict}'))
+                            ? Icons.flag_rounded
+                            : Icons.flag_outlined,
+                        size: 15,
                         color: _reportedContents.contains(_reportKey(
                                 'vibe_check_verdict',
                                 '${result.title}: ${result.verdict}'))
                             ? AppColors.accentPink
                             : null,
                       ),
+                      label: Text(
+                        _reportedContents.contains(_reportKey(
+                                'vibe_check_verdict',
+                                '${result.title}: ${result.verdict}'))
+                            ? 'Reported'
+                            : 'Report AI Verdict',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: _reportedContents.contains(_reportKey(
+                                  'vibe_check_verdict',
+                                  '${result.title}: ${result.verdict}'))
+                              ? AppColors.accentPink
+                              : null,
+                        ),
+                      ),
+                      style: TextButton.styleFrom(
+                        foregroundColor: isDark
+                            ? AppColors.textSecondaryDark
+                            : AppColors.textSecondaryLight,
+                        visualDensity: VisualDensity.compact,
+                      ),
                     ),
-                    style: TextButton.styleFrom(
-                      foregroundColor: isDark
-                          ? AppColors.textSecondaryDark
-                          : AppColors.textSecondaryLight,
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  ),
+                  ],
                 ),
               ],
             ),
@@ -970,8 +1025,12 @@ class _VibeCheckScreenState extends ConsumerState<VibeCheckScreen> {
                         TactileScale(
                           child: TextButton.icon(
                             onPressed: () {
-                              context.push('/card-maker',
-                                  extra: {'text': rewrite});
+                              context.push('/card-maker', extra: {
+                                'text': rewrite,
+                                'author':
+                                    '${result.score}/100 · ${result.title}',
+                                'templateId': 'pastel_blush',
+                              });
                             },
                             icon: const Icon(Icons.style_outlined, size: 15),
                             label: const Text('Card',

@@ -1,3 +1,5 @@
+import { sha256Hex } from '../security/play_integrity';
+
 export interface CreditPackRecord {
   order_id: string;
   installation_id: string;
@@ -51,7 +53,21 @@ export class PurchasesRepository {
       .prepare('SELECT order_id FROM credit_pack_purchases WHERE order_id = ? OR purchase_token = ?')
       .bind(orderId, purchaseToken)
       .first();
-    return !!existing;
+    if (existing) return true;
+
+    try {
+      const [orderHash, tokenHash] = await Promise.all([
+        sha256Hex(`credit_order:${orderId}`),
+        sha256Hex(`credit_token:${purchaseToken}`),
+      ]);
+      const replayed = await this.db
+        .prepare('SELECT hash FROM replay_ledger WHERE hash = ? OR hash = ? LIMIT 1')
+        .bind(orderHash, tokenHash)
+        .first();
+      return !!replayed;
+    } catch {
+      return false;
+    }
   }
 
   async findCreditPackByToken(purchaseToken: string): Promise<CreditPackRecord | null> {
@@ -111,6 +127,43 @@ export class PurchasesRepository {
           .catch(() => {});
         throw err;
       }
+    }
+
+    // MED-02: If credits were already spent before chargeback/refund, flag an abuse signal
+    // and audit record so admins can review repeat offenders (non-fatal on minimal schemas).
+    if (remainingToClawBack > 0) {
+      const instHash = await sha256Hex(`chargeback:${pack.installation_id}`);
+      const windowStart = `${now.slice(0, 10)}T00:00:00.000Z`;
+      await this.db
+        .prepare(
+          `INSERT INTO abuse_signals (id, ip_hash, device_integrity_hash, request_count, window_start, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET
+             request_count = abuse_signals.request_count + excluded.request_count,
+             updated_at = excluded.updated_at`
+        )
+        .bind(`cb_${instHash.slice(0, 16)}_${now.slice(0, 10)}`, instHash, null, remainingToClawBack, windowStart, now)
+        .run()
+        .catch(() => {});
+      await this.db
+        .prepare(
+          `INSERT INTO admin_audit_log (id, admin_email, action, target_id, details_json, ip_hash, created_at)
+           VALUES (?, 'system@replyvibe.ai', 'CHARGEBACK_SHORTFALL', ?, ?, ?, ?)`
+        )
+        .bind(
+          `cb_aud_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          pack.installation_id,
+          JSON.stringify({
+            orderId: pack.order_id,
+            productId: pack.product_id,
+            creditsGranted: pack.credits_granted,
+            shortfall: remainingToClawBack,
+          }),
+          instHash,
+          now
+        )
+        .run()
+        .catch(() => {});
     }
 
     return true;

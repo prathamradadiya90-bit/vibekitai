@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 class PreferencesService {
   static const String _keyAppInstanceId = 'app_instance_id';
+  static const String _keyPendingServerDelete = 'pending_server_delete_v1';
   static const String _keyOnboardingDone = 'onboarding_done';
   static const String _keyThemeMode = 'theme_mode';
   static const String _keyLanguage = 'selected_language';
@@ -33,15 +35,39 @@ class PreferencesService {
   }
 
   String? getCustomApiUrl() {
+    // Release builds always talk to the pinned production backend URL.
+    if (kReleaseMode) return null;
     final url = _read<String>(_keyCustomApiUrl)?.trim();
     return (url != null && url.isNotEmpty) ? url : null;
   }
 
   Future<void> setCustomApiUrl(String? url) async {
+    if (kReleaseMode) return;
     if (url == null || url.trim().isEmpty) {
       await _prefs.remove(_keyCustomApiUrl);
     } else {
       await _prefs.setString(_keyCustomApiUrl, url.trim());
+    }
+  }
+
+  bool hasPendingServerDelete() => _read<bool>(_keyPendingServerDelete) ?? false;
+
+  Future<void> setPendingServerDelete(bool value) async {
+    if (value) {
+      await _prefs.setBool(_keyPendingServerDelete, true);
+    } else {
+      await _prefs.remove(_keyPendingServerDelete);
+    }
+  }
+
+  /// Clears all local user data while keeping the installation ID and a retry
+  /// marker so an offline GDPR delete request can finish once back online.
+  Future<void> clearAllKeepingInstanceIdForPendingDelete() async {
+    final existingId = _read<String>(_keyAppInstanceId);
+    await _prefs.clear();
+    if (existingId != null && existingId.isNotEmpty) {
+      await _prefs.setString(_keyAppInstanceId, existingId);
+      await _prefs.setBool(_keyPendingServerDelete, true);
     }
   }
 

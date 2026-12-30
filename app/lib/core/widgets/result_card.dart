@@ -16,6 +16,9 @@ class ResultCard extends StatefulWidget {
   final VoidCallback? onFavoriteToggle;
   final Widget? footer;
   final String? referralCode;
+  final String? cardAuthor;
+  final String? cardTemplateId;
+  final double? cardAspectRatio;
 
   const ResultCard({
     super.key,
@@ -26,6 +29,9 @@ class ResultCard extends StatefulWidget {
     this.onFavoriteToggle,
     this.footer,
     this.referralCode,
+    this.cardAuthor,
+    this.cardTemplateId,
+    this.cardAspectRatio,
   });
 
   @override
@@ -71,7 +77,19 @@ class _ResultCardState extends State<ResultCard> {
   }
 
   void _sendToCardMaker() {
-    context.push('/card-maker', extra: {'text': widget.content});
+    final defaultTemplate = switch (widget.category) {
+      'vibe_check' => 'pastel_blush',
+      'caption' => 'pastel_mist',
+      _ => 'pastel_lavender',
+    };
+    context.push('/card-maker', extra: {
+      'text': widget.content,
+      if (widget.cardAuthor != null && widget.cardAuthor!.trim().isNotEmpty)
+        'author': widget.cardAuthor!.trim(),
+      'templateId': widget.cardTemplateId ?? defaultTemplate,
+      if (widget.cardAspectRatio != null)
+        'aspectRatio': widget.cardAspectRatio,
+    });
   }
 
   Future<void> _showReportDialog() async {
