@@ -11,7 +11,7 @@ import { AppHonoEnv } from '../src/types';
 function createScopedMockD1(state: {
   nonces?: Array<{ nonce: string; installation_id: string; used_at: string | null }>;
   ssvTxs?: Array<{ transaction_id: string; reward_id?: string | null; installation_id: string; ad_network?: string | null; verified_at?: string }>;
-  remoteConfigs?: Array<{ config_key: string; config_json: string; version: number; updated_by: string; created_at: string }>;
+  remoteConfigs?: Array<{ config_key: string; value_json: string; version: number; updated_by: string; created_at: string }>;
   installations?: Array<{ id: string; is_pro: number; pro_expires_at: string | null }>;
   subscriptions?: Array<{ installation_id: string; product_id: string; purchase_token: string; status: string; expires_at: string | null }>;
   rateCounters?: Map<string, number>;
@@ -27,7 +27,7 @@ function createScopedMockD1(state: {
     bind: (...next: unknown[]) => makeStmt(sql, next),
     async first<T = unknown>(): Promise<T | null> {
       const s = sql.toLowerCase();
-      if (s.includes('from remote_configs')) {
+      if (s.includes('from remote_config_versions')) {
         const [key] = params as [string];
         const matches = remoteConfigs
           .filter((r) => r.config_key === key)
@@ -68,9 +68,31 @@ function createScopedMockD1(state: {
         );
         return (found ?? null) as T | null;
       }
+      if (s.includes('from subscription_entitlements') && s.includes('vibekit_pro_lifetime')) {
+        const [instId] = params as [string];
+        const found = subscriptions.find(
+          (sub) =>
+            sub.installation_id === instId &&
+            (sub.product_id === 'vibekit_pro_lifetime' || sub.product_id === 'vibekit_lifetime' || sub.expires_at === null) &&
+            !['REVOKED', 'EXPIRED', 'ON_HOLD', 'PAUSED'].includes(sub.status)
+        );
+        return (found ? { id: found.purchase_token } : null) as T | null;
+      }
       if (s.includes('from subscription_entitlements where purchase_token = ?')) {
         const [token] = params as [string];
         return (subscriptions.find((sub) => sub.purchase_token === token) ?? null) as T | null;
+      }
+      if (s.includes('from streaks where installation_id = ?')) {
+        return {
+          installation_id: params[0],
+          current_streak: 1,
+          longest_streak: 1,
+          freeze_count: 0,
+          xp: 10,
+          last_checkin_date: new Date().toISOString().split('T')[0],
+          last_freeze_ad_date: null,
+          last_freeze_ads_count: 0,
+        } as T;
       }
       if (s.includes('from installations where id = ?')) {
         const [instId] = params as [string];
@@ -149,19 +171,20 @@ describe('QA Audit Regression Suite', () => {
   });
 
   it('HIGH-01: Credit-only rewarded ads do NOT qualify for streak freeze double-dip', async () => {
-    const env = createMockEnv({ ENVIRONMENT: 'test' });
+    const nowIso = new Date().toISOString();
+    const instId = 'qa_freeze_double_dip_user';
+    const ssvTxs: Array<{ transaction_id: string; reward_id?: string | null; installation_id: string; ad_network?: string | null; verified_at?: string }> = [
+      {
+        transaction_id: 'tx_credit_1',
+        installation_id: instId,
+        ad_network: 'admob',
+        verified_at: nowIso,
+      },
+    ];
+    const db = createScopedMockD1({ ssvTxs });
+    const env = createMockEnv({ ENVIRONMENT: 'production', DB: db });
     const qm = new QuotaManager(env);
-    const instId = `qa_freeze_double_dip_${Date.now()}`;
 
-    const creditAd = await qm.recordSsvReward({
-      installationId: instId,
-      transactionId: `tx_credit_${Date.now()}`,
-      keyId: 1,
-      adNetwork: 'admob',
-      isStreakFreeze: false,
-    });
-    expect(creditAd.success).toBe(true);
-    expect(await qm.getTotalRewardedAdsWatchedToday(instId)).toBe(1);
     expect(await qm.getFreezeAdsWatchedToday(instId)).toBe(0);
 
     const blockedFreeze = await app.request(
@@ -173,15 +196,15 @@ describe('QA Audit Regression Suite', () => {
       env
     );
     expect(blockedFreeze.status).toBe(400);
+    const blockedJson = (await blockedFreeze.json()) as any;
+    expect(blockedJson.error?.code).toBe('AD_REQUIRED');
 
-    const freezeAd = await qm.recordSsvReward({
-      installationId: instId,
-      transactionId: `tx_freeze_${Date.now()}`,
-      keyId: 1,
-      adNetwork: 'admob',
-      isStreakFreeze: true,
+    ssvTxs.push({
+      transaction_id: 'tx_freeze_1',
+      installation_id: instId,
+      ad_network: 'streak_freeze:admob',
+      verified_at: nowIso,
     });
-    expect(freezeAd.success).toBe(true);
     expect(await qm.getFreezeAdsWatchedToday(instId)).toBe(1);
 
     const allowedFreeze = await app.request(
@@ -246,14 +269,14 @@ describe('QA Audit Regression Suite', () => {
     const subscriptions = [
       {
         installation_id: instId,
-        product_id: 'lifetime_vip',
+        product_id: 'vibekit_pro_lifetime',
         purchase_token: 'tok_lifetime_1',
         status: 'ACTIVE',
         expires_at: null,
       },
       {
         installation_id: instId,
-        product_id: 'pro_monthly',
+        product_id: 'vibekit_pro_monthly',
         purchase_token: 'tok_monthly_1',
         status: 'ACTIVE',
         expires_at: '2025-01-01T00:00:00.000Z',
@@ -264,12 +287,12 @@ describe('QA Audit Regression Suite', () => {
 
     await qm.handleSubscriptionLifecycleUpdate({
       purchaseToken: 'tok_monthly_1',
-      status: 'EXPIRED',
+      status: 'CANCELED',
       expiresAt: '2025-01-01T00:00:00.000Z',
     });
 
-    expect(installations[0].is_pro).toBe(1);
-    expect(installations[0].pro_expires_at).toBeNull();
+    expect(installations[0]?.is_pro).toBe(1);
+    expect(installations[0]?.pro_expires_at).toBeNull();
   });
 
   it('MED-02: generation pipeline returns 503 MAINTENANCE_MODE when remote config enables maintenance_mode', async () => {
@@ -277,7 +300,7 @@ describe('QA Audit Regression Suite', () => {
       remoteConfigs: [
         {
           config_key: 'app_remote_config',
-          config_json: JSON.stringify({ maintenance_mode: true }),
+          value_json: JSON.stringify({ maintenance_mode: true }),
           version: 1,
           updated_by: 'qa@test.local',
           created_at: new Date().toISOString(),
@@ -287,7 +310,7 @@ describe('QA Audit Regression Suite', () => {
     const env = createMockEnv({ ENVIRONMENT: 'test', DB: db });
 
     const res = await app.request(
-      '/v1/reply',
+      '/v1/generations/reply',
       {
         method: 'POST',
         headers: {

@@ -74,6 +74,7 @@ export function rateLimiterMiddleware(options?: {
       rawIpHeader =
         c.req.header('X-Forwarded-For') ||
         c.req.header('X-Real-IP') ||
+        c.req.header('CF-Connecting-IP') ||
         'unknown_ip';
     }
     const firstIp = (rawIpHeader.split(',')[0] ?? rawIpHeader).trim().slice(0, 64);

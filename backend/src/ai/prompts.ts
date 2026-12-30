@@ -300,15 +300,3 @@ export function normalizeUsernames(items: unknown): string[] {
     .map((u) => '@' + u.replace(/^@+/, '').replace(/\s+/g, '_').toLowerCase())
     .filter((u) => u.length > 1);
 }
-
-/** Guarantees that lists strictly fulfill min count without duplication or nulls. */
-export function ensureMinCount(items: string[], targetCount: number, fallbacks: string[] = []): string[] {
-  const result = [...items];
-  for (const fallback of fallbacks) {
-    if (result.length >= targetCount) break;
-    if (!result.includes(fallback)) {
-      result.push(fallback);
-    }
-  }
-  return result;
-}

@@ -46,12 +46,6 @@ export class ProviderError extends AppError {
   }
 }
 
-export class RateLimitError extends AppError {
-  constructor(message: string = 'Rate limit exceeded. Please slow down.') {
-    super(message, 'RATE_LIMIT_EXCEEDED', 429);
-  }
-}
-
 export class AuthError extends AppError {
   constructor(message: string = 'Unauthorized request.') {
     super(message, 'UNAUTHORIZED', 401);

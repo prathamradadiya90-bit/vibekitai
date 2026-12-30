@@ -680,23 +680,32 @@ describe('Security & Consistency Audit Regression Tests (CRIT & HIGH fixes)', ()
     app.get('/test-ip-cap', (c) => c.text('ok'));
 
     const sharedIp = '203.0.113.77';
+    const proxyEnv = { ENVIRONMENT: 'production', TRUST_PROXY: 'true' } as any;
     // generalLimit = 2 -> per-IP cap is Math.max(2 * 3, 2 + 10) = 12 across unique installation IDs
     for (let i = 0; i < 12; i++) {
-      const res = await app.request('/test-ip-cap', {
-        headers: {
-          'CF-Connecting-IP': sharedIp,
-          'X-App-Instance-Id': `rotating_inst_${i}`,
+      const res = await app.request(
+        '/test-ip-cap',
+        {
+          headers: {
+            'CF-Connecting-IP': sharedIp,
+            'X-App-Instance-Id': `rotating_inst_${i}`,
+          },
         },
-      });
+        proxyEnv
+      );
       expect(res.status).toBe(200);
     }
 
-    const blockedRes = await app.request('/test-ip-cap', {
-      headers: {
-        'CF-Connecting-IP': sharedIp,
-        'X-App-Instance-Id': 'rotating_inst_12',
+    const blockedRes = await app.request(
+      '/test-ip-cap',
+      {
+        headers: {
+          'CF-Connecting-IP': sharedIp,
+          'X-App-Instance-Id': 'rotating_inst_12',
+        },
       },
-    });
+      proxyEnv
+    );
     expect(blockedRes.status).toBe(429);
   });
 
