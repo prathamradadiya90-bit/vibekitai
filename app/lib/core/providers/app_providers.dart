@@ -307,7 +307,9 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
         if (!mounted) return false;
         if (res['verified'] == true) {
           _refreshVersion++;
-          final creditsAdded = (res['credits_added'] as num?)?.toInt() ?? 3;
+          final alreadyProcessed = res['already_processed'] == true;
+          final creditsAdded =
+              (res['credits_added'] as num?)?.toInt() ?? (alreadyProcessed ? 0 : 3);
           final remaining = (res['credits_remaining'] as num?)?.toInt() ??
               (state.totalCreditsRemaining + creditsAdded);
           final serverFree = (res['free_credits_remaining'] as num?)?.toInt();
@@ -315,7 +317,7 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
               (res['rewarded_credits_remaining'] as num?)?.toInt();
           final watched =
               (res['rewarded_ads_watched_today'] as num?)?.toInt() ??
-                  (state.rewardedAdsWatchedToday + 1);
+                  (state.rewardedAdsWatchedToday + (creditsAdded > 0 ? 1 : 0));
           final free = serverFree ?? state.freeCreditsRemaining.clamp(0, remaining);
           final computedRewarded =
               serverRewarded ?? (remaining - free).clamp(0, 9999);
@@ -329,7 +331,7 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
           await _prefs.setCachedCredits(remaining);
           await _prefs.setCachedRewardedCredits(computedRewarded);
           await _prefs.setCachedRewardedAdsWatchedToday(watched);
-          return true;
+          return creditsAdded > 0;
         }
       } on ApiException catch (e) {
         // Authoritative client/quota rejection (e.g. daily ad limit reached) must fail immediately
@@ -365,11 +367,15 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
   void setPro(bool isPro) {
     if (!mounted) return;
     _refreshVersion++;
-    state = state.copyWith(isPro: isPro);
+    state = state.copyWith(
+      isPro: isPro,
+      proCreditsRemaining: isPro ? state.proCreditsRemaining : 0,
+    );
     _prefs.setCachedIsPro(isPro);
-    if (isPro) {
-      refresh();
+    if (!isPro) {
+      _prefs.setCachedProCredits(0);
     }
+    refresh();
   }
 }
 

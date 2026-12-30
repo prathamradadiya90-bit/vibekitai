@@ -254,7 +254,13 @@ class ApiClient {
     required String logTag,
   }) async {
     try {
-      final res = await _post(endpoint, body);
+      // Generation endpoints allow up to 32s on the server (primary + fallback chain);
+      // wait 40s so slow responses never abort into offline fallback while still charging a credit.
+      final res = await _post(
+        endpoint,
+        body,
+        timeout: const Duration(seconds: 40),
+      );
       final parsed = fromJson(res);
       // Prefer authoritative split fields returned by the backend pipeline
       final hasExplicitPro = res['pro_credits_remaining'] is num;
@@ -293,10 +299,12 @@ class ApiClient {
           e.statusCode == 401 ||
           e.statusCode == 403 ||
           e.statusCode == 404 ||
+          e.statusCode == 409 ||
           e.statusCode == 422 ||
           e.statusCode == 429 ||
           e.code == 'QUOTA_EXCEEDED' ||
           e.code == 'RATE_LIMIT_EXCEEDED' ||
+          e.code == 'IDEMPOTENCY_IN_PROGRESS' ||
           e.code == 'ACCOUNT_BANNED' ||
           e.code == 'VALIDATION_ERROR' ||
           e.message.toUpperCase().contains('SAFETY');

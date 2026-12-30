@@ -402,4 +402,92 @@ void main() {
     expect(verifyCalls, 1);
     expect(prefs.getCachedCredits(), 3);
   });
+
+  test(
+      'generateReply rethrows 409 IDEMPOTENCY_IN_PROGRESS instead of serving fake offline fallback',
+      () async {
+    SharedPreferences.setMockInitialValues({'cached_credits': 3});
+    final prefs = await PreferencesService.create();
+    final client = ApiClient(
+      prefs: prefs,
+      baseUrl: 'https://example.test',
+      client: MockClient((req) async {
+        return http.Response(
+          jsonEncode({
+            'error': {
+              'code': 'IDEMPOTENCY_IN_PROGRESS',
+              'message': 'Request already in progress.',
+            }
+          }),
+          409,
+        );
+      }),
+    );
+    addTearDown(client.close);
+
+    expect(
+      () => client.generateReply(
+        const ReplyRequest(message: 'Hi', tone: 'Witty', language: 'English'),
+      ),
+      throwsA(isA<Exception>()),
+    );
+  });
+
+  test(
+      'grantRewardCredit returns false on verified=true with credits_added=0 (already_processed)',
+      () async {
+    SharedPreferences.setMockInitialValues({'cached_credits': 0});
+    final prefs = await PreferencesService.create();
+    final client = ApiClient(
+      prefs: prefs,
+      baseUrl: 'https://example.test',
+      client: MockClient((req) async {
+        if (req.url.path == ApiEndpoints.verifyReward) {
+          return http.Response(
+            jsonEncode({
+              'verified': true,
+              'already_processed': true,
+              'credits_added': 0,
+              'credits_remaining': 3,
+              'free_credits_remaining': 0,
+              'rewarded_credits_remaining': 3,
+              'rewarded_ads_watched_today': 1,
+            }),
+            200,
+          );
+        }
+        return http.Response('{}', 200);
+      }),
+    );
+    addTearDown(client.close);
+
+    final notifier = QuotaNotifier(client, prefs);
+    final added = await notifier.grantRewardCredit(nonce: 'nonce_old_1');
+    expect(added, isFalse);
+    expect(notifier.state.totalCreditsRemaining, 3);
+    expect(notifier.state.rewardedCreditsRemaining, 3);
+  });
+
+  test('setPro(false) clears stale proCreditsRemaining immediately', () async {
+    SharedPreferences.setMockInitialValues({
+      'cached_is_pro': true,
+      'cached_pro_credits': 150,
+    });
+    final prefs = await PreferencesService.create();
+    final client = ApiClient(
+      prefs: prefs,
+      baseUrl: 'https://example.test',
+      client: MockClient((_) async => http.Response('{}', 500)),
+    );
+    addTearDown(client.close);
+
+    final notifier = QuotaNotifier(client, prefs);
+    expect(notifier.state.isPro, isTrue);
+    expect(notifier.state.proCreditsRemaining, 150);
+
+    notifier.setPro(false);
+    expect(notifier.state.isPro, isFalse);
+    expect(notifier.state.proCreditsRemaining, 0);
+    expect(prefs.getCachedProCredits(), 0);
+  });
 }
