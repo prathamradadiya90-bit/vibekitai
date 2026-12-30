@@ -182,6 +182,10 @@ class _VibeKitAppState extends ConsumerState<VibeKitApp>
         if (!mounted) return;
         ref.read(quotaProvider.notifier).setPro(isPro);
       };
+      billing.onEntitlementRefreshNeeded = () {
+        if (!mounted) return;
+        ref.read(quotaProvider.notifier).refresh();
+      };
       billing.onCreditsGranted = () {
         if (!mounted) return;
         ref.read(quotaProvider.notifier).refresh();

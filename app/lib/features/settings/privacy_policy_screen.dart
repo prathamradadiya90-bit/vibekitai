@@ -27,7 +27,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
           '3. Third-Party Services',
           '• AI Inference Providers (NVIDIA / Google Gemini & configured fallbacks): Process short user prompts to generate replies, captions, bios, and vibe checks.\n'
               '• Google AdMob: Displays banner and optional rewarded ads to free users.\n'
-              '• Google Play Billing & Play Integrity: Processes purchases, subscription status, and device integrity checks.',
+              '• Google Play Billing & Optional Play Integrity: Processes purchases and subscription status (and optional server-side device integrity checks when enabled).',
         ),
         (
           '4. Your Rights, Data Deletion & Contact',

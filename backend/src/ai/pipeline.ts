@@ -7,6 +7,7 @@ import { createAIProvider } from './factory';
 import { getCachedChallengeResponse, setCachedChallengeResponse } from './challenge_cache';
 import { GenerationsRepository } from '../db/generations.repo';
 import { IdempotencyRepository } from '../db/idempotency.repo';
+import { RemoteConfigRepository } from '../db/remote_config.repo';
 import { AICircuitBreaker } from '../security/circuit_breaker';
 import { sha256Hex } from '../security/play_integrity';
 
@@ -29,6 +30,25 @@ export async function runGeneration<TInput, TOutput>(
   const installation = c.get('installation');
   const requestId = c.get('requestId');
   const startTime = Date.now();
+
+  // 0. Remote Config Maintenance Mode Guard (cached 60s in isolate)
+  if (c.env?.DB) {
+    try {
+      const remoteConfig = await new RemoteConfigRepository(c.env.DB).getLatestConfig<Record<string, unknown>>(
+        'app_remote_config'
+      );
+      if (remoteConfig?.value && remoteConfig.value.maintenance_mode === true) {
+        throw new AppError(
+          'Service is temporarily undergoing maintenance. Please try again shortly.',
+          'MAINTENANCE_MODE',
+          503
+        );
+      }
+    } catch (err) {
+      if (err instanceof AppError) throw err;
+      // Non-fatal if config table is unavailable
+    }
+  }
 
   // 1. Global AI Daily Budget Circuit Breaker Check
   const circuitBreaker = new AICircuitBreaker(c.env?.DB);

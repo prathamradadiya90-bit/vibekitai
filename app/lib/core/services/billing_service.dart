@@ -25,6 +25,7 @@ class BillingService extends ChangeNotifier {
   SubscriptionState _subscriptionState = SubscriptionState.inactive;
 
   Function(bool isPro)? onProStatusChanged;
+  VoidCallback? onEntitlementRefreshNeeded;
   Function(SubscriptionState state)? onSubscriptionStateChanged;
   Function(String message)? onBillingMessage;
   Function({
@@ -236,19 +237,17 @@ class BillingService extends ChangeNotifier {
         onSubscriptionStateChanged?.call(SubscriptionState.active);
         onProStatusChanged?.call(true);
       } else {
-        _subscriptionState = SubscriptionState.inactive;
-        notifyListeners();
-        onSubscriptionStateChanged?.call(SubscriptionState.inactive);
-        onProStatusChanged?.call(false);
+        // Do NOT blindly downgrade to Free here: the user may hold another active
+        // subscription or Lifetime VIP pass. Let the server reconcile combined state.
+        onEntitlementRefreshNeeded?.call();
       }
       return true;
     } catch (e) {
       debugPrint('Backend purchase verification failed: $e');
       if (e is ApiException && e.statusCode == 402) {
-        _subscriptionState = SubscriptionState.inactive;
-        notifyListeners();
-        onSubscriptionStateChanged?.call(SubscriptionState.inactive);
-        onProStatusChanged?.call(false);
+        // A single expired/canceled subscription in Play history must never revoke
+        // another active subscription or Lifetime VIP entitlement. Reconcile via server.
+        onEntitlementRefreshNeeded?.call();
         // Only surface a snackbar for active purchases, not background restore checks on every resume
         if (purchase.status == PurchaseStatus.purchased) {
           onBillingMessage

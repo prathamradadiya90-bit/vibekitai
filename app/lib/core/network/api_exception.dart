@@ -14,7 +14,9 @@ class ApiException implements Exception {
 
   bool get isQuotaExceeded =>
       code == 'QUOTA_EXCEEDED' ||
-      (statusCode == 429 && code != 'RATE_LIMIT_EXCEEDED');
+      (statusCode == 429 &&
+          code != 'RATE_LIMIT_EXCEEDED' &&
+          code != 'DAILY_REWARD_LIMIT_REACHED');
   bool get isRateLimited => code == 'RATE_LIMIT_EXCEEDED';
   bool get isNetworkError => statusCode == 0;
   bool get isServerError => statusCode >= 500;

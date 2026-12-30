@@ -106,17 +106,33 @@ export async function verifyAdMobSsvSignature(
   }
 
   try {
+    // Reject duplicate query parameter keys (HTTP Parameter Pollution defense)
+    const rawParams = new URLSearchParams(queryString);
+    const seenKeys = new Set<string>();
+    for (const key of rawParams.keys()) {
+      if (seenKeys.has(key)) {
+        console.warn(`AdMob SSV rejected duplicate query parameter: ${key}`);
+        return false;
+      }
+      seenKeys.add(key);
+    }
+
     let messageToVerify: string;
     const sigParamIdx = queryString.indexOf('&signature=');
     const keyParamIdx = queryString.indexOf('&key_id=');
     if (sigParamIdx !== -1 && (keyParamIdx === -1 || keyParamIdx > sigParamIdx)) {
-      // Standard AdMob suffix placement: &signature=...&key_id=...; signed payload precedes &signature=
+      // Standard AdMob suffix placement: &signature=...&key_id=... must terminate the query string
+      // so no trailing unsigned parameters can be smuggled past ECDSA verification.
+      const suffix = queryString.slice(sigParamIdx);
+      if (!/^&signature=[^&]+(?:&key_id=[^&]+)?$/.test(suffix)) {
+        console.warn('AdMob SSV rejected unexpected trailing parameters after signature');
+        return false;
+      }
       messageToVerify = queryString.substring(0, sigParamIdx);
     } else {
       // Reordered query params (e.g. leading signature=...): strip signature safely
-      const params = new URLSearchParams(queryString);
-      params.delete('signature');
-      messageToVerify = params.toString();
+      rawParams.delete('signature');
+      messageToVerify = rawParams.toString();
     }
     const encoder = new TextEncoder();
     const dataBytes = encoder.encode(messageToVerify);

@@ -1,20 +1,14 @@
 export class AdsRepository {
   constructor(private readonly db: D1Database) {}
 
-  async isTransactionRecorded(
+  async getVerifiedTransactionStatus(
     installationId: string,
     transactionId?: string,
     rewardId?: string,
     nonce?: string
-  ): Promise<boolean> {
-    if (!transactionId && !rewardId && !nonce) return false;
-
-    if (nonce) {
-      const consumedNonce = await this.db
-        .prepare('SELECT nonce FROM ad_nonces WHERE nonce = ? AND installation_id = ? AND used_at IS NOT NULL')
-        .bind(nonce, installationId)
-        .first();
-      if (consumedNonce) return true;
+  ): Promise<{ verified: boolean; isStreakFreeze: boolean; matchedByNonceOnly: boolean }> {
+    if (!transactionId && !rewardId && !nonce) {
+      return { verified: false, isStreakFreeze: false, matchedByNonceOnly: false };
     }
 
     if (transactionId || rewardId) {
@@ -30,14 +24,45 @@ export class AdsRepository {
       }
       const tx = await this.db
         .prepare(
-          `SELECT transaction_id FROM admob_ssv_transactions WHERE installation_id = ? AND (${clauses.join(' OR ')})`
+          `SELECT transaction_id, ad_network FROM admob_ssv_transactions WHERE installation_id = ? AND (${clauses.join(' OR ')})`
         )
         .bind(...params)
-        .first();
-      if (tx) return true;
+        .first<{ transaction_id: string; ad_network?: string | null }>();
+      if (tx) {
+        return {
+          verified: true,
+          isStreakFreeze: Boolean(tx.ad_network && tx.ad_network.startsWith('streak_freeze')),
+          matchedByNonceOnly: false,
+        };
+      }
     }
 
-    return false;
+    if (nonce) {
+      const consumedNonce = await this.db
+        .prepare('SELECT nonce FROM ad_nonces WHERE nonce = ? AND installation_id = ? AND used_at IS NOT NULL')
+        .bind(nonce, installationId)
+        .first();
+      if (consumedNonce) {
+        return { verified: true, isStreakFreeze: false, matchedByNonceOnly: true };
+      }
+    }
+
+    return { verified: false, isStreakFreeze: false, matchedByNonceOnly: false };
+  }
+
+  async isTransactionRecorded(
+    installationId: string,
+    transactionId?: string,
+    rewardId?: string,
+    nonce?: string
+  ): Promise<boolean> {
+    const status = await this.getVerifiedTransactionStatus(
+      installationId,
+      transactionId,
+      rewardId,
+      nonce
+    );
+    return status.verified;
   }
 
   async recordSsvTransaction(params: {

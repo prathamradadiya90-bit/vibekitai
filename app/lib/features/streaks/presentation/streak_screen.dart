@@ -1,9 +1,13 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/network/api_exception.dart';
 import '../../../core/providers/app_providers.dart';
 import '../../../core/widgets/adaptive_banner_widget.dart';
 import '../../../core/widgets/app_bottom_nav.dart';
@@ -26,6 +30,110 @@ class StreakScreen extends ConsumerStatefulWidget {
 
 class _StreakScreenState extends ConsumerState<StreakScreen> {
   int _selectedTab = 0; // 0 = Overview, 1 = Streaks, 2 = Statistics
+  bool _isWatchingFreezeAd = false;
+
+  Future<void> _watchAdForStreakFreeze() async {
+    if (_isWatchingFreezeAd) return;
+    final messenger = ScaffoldMessenger.of(context);
+    if (kIsWeb && !kDebugMode) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Rewarded ads are only available on mobile.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isWatchingFreezeAd = true);
+    try {
+      final adMob = ref.read(adMobServiceProvider);
+      final apiClient = ref.read(apiClientProvider);
+      final notifier = ref.read(streakProvider.notifier);
+      final userId = ref.read(preferencesServiceProvider).getAppInstanceId();
+      String? nonce;
+      try {
+        nonce = await apiClient.requestAdNonce(purpose: 'streak_freeze');
+      } on ApiException catch (e) {
+        if (mounted) {
+          messenger.showSnackBar(SnackBar(content: Text(e.message)));
+        }
+        return;
+      }
+      if (!mounted) return;
+
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final rewardId = 'frz_$timestamp';
+      final closed = Completer<bool>();
+      Future<bool>? claimFuture;
+      bool handledPostClose = false;
+
+      void notifyResult(bool ok) {
+        if (!mounted) return;
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              ok
+                  ? '+1 Streak Freeze added!'
+                  : (notifier.lastError ??
+                      'Could not verify streak freeze reward. Please try again.'),
+            ),
+          ),
+        );
+      }
+
+      final shown = await adMob.showRewardedAd(
+        userId: userId,
+        customData: jsonEncode({
+          'userId': userId,
+          if (nonce != null) 'nonce': nonce,
+          'rewardId': rewardId,
+          'purpose': 'streak_freeze',
+          'timestamp': timestamp,
+        }),
+        onRewardEarned: (_) {
+          claimFuture ??= notifier
+              .earnFreeze(retryForSsv: true)
+              .catchError((_) => false);
+          if (handledPostClose) {
+            claimFuture!.then(notifyResult);
+          }
+        },
+        onAdClosed: () {
+          if (!closed.isCompleted) closed.complete(true);
+        },
+        onAdFailed: () {
+          if (!closed.isCompleted) closed.complete(false);
+        },
+      );
+      if (!shown || !await closed.future) {
+        if (mounted) {
+          messenger.showSnackBar(
+            const SnackBar(
+              content: Text('No ad available right now. Please try again shortly.'),
+            ),
+          );
+        }
+        return;
+      }
+      if (claimFuture != null) {
+        final ok = await claimFuture!;
+        handledPostClose = true;
+        notifyResult(ok);
+      } else {
+        handledPostClose = true;
+      }
+    } catch (_) {
+      if (mounted) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Could not load the ad. Please try again.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isWatchingFreezeAd = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -311,24 +419,13 @@ class _StreakScreenState extends ConsumerState<StreakScreen> {
                                     ),
                                     if (streak.freezeCount < 2)
                                       TextButton.icon(
-                                        onPressed: () async {
-                                          final notifier = ref
-                                              .read(streakProvider.notifier);
-                                          final ok = await notifier.earnFreeze(
-                                              retryForSsv: true);
-                                          if (!context.mounted) return;
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
-                                            SnackBar(
-                                              content: Text(ok
-                                                  ? '+1 Streak Freeze added!'
-                                                  : (notifier.lastError ??
-                                                      'Watch a rewarded ad first to earn a streak freeze.')),
-                                            ),
-                                          );
-                                        },
-                                        icon: const Icon(
-                                            Icons.ac_unit_rounded,
+                                        onPressed: _isWatchingFreezeAd
+                                            ? null
+                                            : _watchAdForStreakFreeze,
+                                        icon: Icon(
+                                            _isWatchingFreezeAd
+                                                ? Icons.hourglass_top_rounded
+                                                : Icons.ac_unit_rounded,
                                             size: 16),
                                         label: const Text('+1 Freeze'),
                                       ),

@@ -103,8 +103,9 @@ class _ReplyStudioScreenState extends ConsumerState<ReplyStudioScreen> {
               .map(
                 (suggestion) => HistoryItem(
                   id: const Uuid().v4(),
-                  title:
-                      text.length > 40 ? '${text.substring(0, 40)}...' : text,
+                  title: text.length > 40
+                      ? '${text.characters.take(40)}...'
+                      : text,
                   content: suggestion,
                   type: 'reply',
                   category: '$_selectedTone • $_selectedLanguage',
@@ -164,7 +165,7 @@ class _ReplyStudioScreenState extends ConsumerState<ReplyStudioScreen> {
     final db = ref.read(localDatabaseProvider);
     final isFav = await db.toggleFavoriteByContent(
       content: text,
-      title: text.length > 40 ? '${text.substring(0, 40)}...' : text,
+      title: text.length > 40 ? '${text.characters.take(40)}...' : text,
       type: 'reply',
       category: '$_selectedTone • $_selectedLanguage',
     );

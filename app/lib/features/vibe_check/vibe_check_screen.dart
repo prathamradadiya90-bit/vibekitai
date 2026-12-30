@@ -60,7 +60,7 @@ class _VibeCheckScreenState extends ConsumerState<VibeCheckScreen> {
       content: text,
       type: 'vibe_check',
       category: '$_selectedMode • $_selectedLanguage',
-      title: text.length > 35 ? '${text.substring(0, 35)}...' : text,
+      title: text.length > 35 ? '${text.characters.take(35)}...' : text,
     );
     if (mounted) {
       HapticFeedback.selectionClick();

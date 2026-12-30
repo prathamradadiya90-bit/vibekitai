@@ -117,6 +117,17 @@ class VoiceProfile {
     return 'Custom';
   }
 
+  static String _safeTruncate(String input, int maxCodeUnits) {
+    if (input.length <= maxCodeUnits) return input;
+    var end = maxCodeUnits;
+    // Avoid splitting a UTF-16 surrogate pair
+    if (end > 0) {
+      final prev = input.codeUnitAt(end - 1);
+      if (prev >= 0xD800 && prev <= 0xDBFF) end--;
+    }
+    return input.substring(0, end);
+  }
+
   VoiceProfile copyWith({
     bool? enabled,
     VoiceCasing? casing,
@@ -124,9 +135,7 @@ class VoiceProfile {
     String? personaNote,
   }) {
     final trimmedNote = (personaNote ?? this.personaNote).trim();
-    final safeNote = trimmedNote.length > maxPersonaLength
-        ? trimmedNote.substring(0, maxPersonaLength)
-        : trimmedNote;
+    final safeNote = _safeTruncate(trimmedNote, maxPersonaLength);
     return VoiceProfile(
       enabled: enabled ?? this.enabled,
       casing: casing ?? this.casing,
@@ -148,9 +157,7 @@ class VoiceProfile {
       enabled: map['enabled'] == true,
       casing: VoiceCasing.fromId(map['casing']?.toString()),
       emojiHabit: VoiceEmojiHabit.fromId(map['emoji_habit']?.toString()),
-      personaNote: note.length > maxPersonaLength
-          ? note.substring(0, maxPersonaLength)
-          : note,
+      personaNote: _safeTruncate(note, maxPersonaLength),
     );
   }
 

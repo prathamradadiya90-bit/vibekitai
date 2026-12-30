@@ -26,6 +26,7 @@ class _AchievementsScreenState extends ConsumerState<AchievementsScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       ref
           .read(achievementServiceProvider)
           .checkAndUnlockAchievements(context: context);

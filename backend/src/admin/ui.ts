@@ -360,8 +360,8 @@ export function getAdminHtml(): string {
             </select>
           </div>
           <div class="form-group">
-            <label class="form-label">Primary AI Provider</label>
-            <select id="cfgAiProvider" class="input-field">
+            <label class="form-label">Primary AI Provider (env-configured reference)</label>
+            <select id="cfgAiProvider" class="input-field" disabled title="Change AI_PROVIDER in hosting environment variables">
               <option value="gemini">Google Gemini 2.0 Flash</option>
               <option value="nvidia">NVIDIA NIM</option>
               <option value="groq">Groq Llama 3</option>
@@ -507,7 +507,7 @@ export function getAdminHtml(): string {
 
   <script>
     let activeTab = 'dashboard';
-    let adminToken = localStorage.getItem('vibekit_admin_token') || '';
+    let adminToken = sessionStorage.getItem('vibekit_admin_token') || '';
     let currentRole = 'viewer';
 
     function escapeHtml(value) {
@@ -559,7 +559,7 @@ export function getAdminHtml(): string {
       const val = prompt(msg, '');
       if (val !== null) {
         adminToken = val.trim();
-        localStorage.setItem('vibekit_admin_token', adminToken);
+        sessionStorage.setItem('vibekit_admin_token', adminToken);
         init();
       }
     }

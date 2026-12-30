@@ -573,6 +573,27 @@ export class QuotaManager {
     return usage?.rewarded_ads_watched ?? 0;
   }
 
+  /**
+   * Returns verified streak-freeze rewarded ads watched today (strictly excluding credit ads
+   * so one normal credit ad cannot be double-dipped for both +3 credits and a streak freeze).
+   */
+  async getFreezeAdsWatchedToday(installationId: string): Promise<number> {
+    const today = this.getTodayUtcString();
+    if (!this.db) {
+      const entry = memoryUsageStore.get(installationId);
+      if (!entry || entry.date !== today) return 0;
+      return entry.freezeAdsWatched ?? 0;
+    }
+    const freezeRow = await this.db
+      .prepare(
+        `SELECT COUNT(*) AS cnt FROM admob_ssv_transactions
+         WHERE installation_id = ? AND verified_at >= ? AND ad_network LIKE 'streak_freeze%'`
+      )
+      .bind(installationId, `${today}T00:00:00.000Z`)
+      .first<{ cnt: number }>();
+    return Math.max(0, freezeRow?.cnt ?? 0);
+  }
+
   // Verified AdMob SSV Reward Granting (commits receipt, credits, and nonce atomically)
   async recordSsvReward(params: {
     installationId: string;
@@ -945,7 +966,7 @@ export class QuotaManager {
         .prepare(
           `UPDATE installations
            SET is_pro = 1,
-               pro_expires_at = CASE WHEN ? = 1 THEN pro_expires_at ELSE COALESCE(?, pro_expires_at) END
+               pro_expires_at = CASE WHEN ? = 1 THEN NULL ELSE COALESCE(?, pro_expires_at) END
            WHERE id = ?`
         )
         .bind(activeLifetime ? 1 : 0, nextExpires, sub.installation_id)

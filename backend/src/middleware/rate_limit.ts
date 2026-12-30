@@ -72,12 +72,12 @@ export function rateLimiterMiddleware(options?: {
         'unknown_ip';
     } else if (trustProxy || isDevOrTest) {
       rawIpHeader =
-        c.req.header('CF-Connecting-IP') ||
-        c.req.header('X-Real-IP') ||
         c.req.header('X-Forwarded-For') ||
+        c.req.header('X-Real-IP') ||
         'unknown_ip';
     }
     const firstIp = (rawIpHeader.split(',')[0] ?? rawIpHeader).trim().slice(0, 64);
+    const hasResolvedIp = firstIp.length > 0 && firstIp !== 'unknown_ip';
 
     const rawHeaderId = c.req.header('X-App-Instance-Id') || c.req.header('X-Installation-Id');
     const installId =
@@ -89,7 +89,8 @@ export function rateLimiterMiddleware(options?: {
     const isAdmin = c.req.path.startsWith('/v1/admin');
     const bucket = isGeneration ? 'gen' : isAdmin ? 'adm' : 'all';
     const limit = isGeneration ? generationLimit : generalLimit;
-    // Per-IP cap defeats X-App-Instance-Id rotation while permitting multiple users behind one NAT
+    // Per-IP cap defeats X-App-Instance-Id rotation while permitting multiple users behind one NAT.
+    // Never merge unidentified traffic into one global 'unknown_ip' bucket (avoids self-DoS).
     const ipCap = isAdmin ? Math.min(generalLimit, 30) : Math.max(limit * 3, limit + 10);
 
     const nowSec = Math.floor(Date.now() / 1000);
@@ -101,31 +102,36 @@ export function rateLimiterMiddleware(options?: {
 
     if (c.env?.DB) {
       try {
-        const [instRow, ipRow] = await Promise.all([
-          c.env.DB.prepare(
-            `INSERT INTO rate_limit_counters (key, count, window_start, expires_at)
-             VALUES (?, 1, ?, ?)
-             ON CONFLICT(key) DO UPDATE SET count = rate_limit_counters.count + 1
-             RETURNING count`
-          )
-            .bind(installKey, windowStart, expiresAt)
-            .first<{ count: number }>(),
-          c.env.DB.prepare(
-            `INSERT INTO rate_limit_counters (key, count, window_start, expires_at)
-             VALUES (?, 1, ?, ?)
-             ON CONFLICT(key) DO UPDATE SET count = rate_limit_counters.count + 1
-             RETURNING count`
-          )
-            .bind(ipKey, windowStart, expiresAt)
-            .first<{ count: number }>(),
-        ]);
+        const instPromise = c.env.DB.prepare(
+          `INSERT INTO rate_limit_counters (key, count, window_start, expires_at)
+           VALUES (?, 1, ?, ?)
+           ON CONFLICT(key) DO UPDATE SET count = rate_limit_counters.count + 1
+           RETURNING count`
+        )
+          .bind(installKey, windowStart, expiresAt)
+          .first<{ count: number }>();
+
+        const ipPromise = hasResolvedIp
+          ? c.env.DB.prepare(
+              `INSERT INTO rate_limit_counters (key, count, window_start, expires_at)
+               VALUES (?, 1, ?, ?)
+               ON CONFLICT(key) DO UPDATE SET count = rate_limit_counters.count + 1
+               RETURNING count`
+            )
+              .bind(ipKey, windowStart, expiresAt)
+              .first<{ count: number }>()
+          : Promise.resolve(null);
+
+        const [instRow, ipRow] = await Promise.all([instPromise, ipPromise]);
 
         if ((instRow && instRow.count > limit) || (ipRow && ipRow.count > ipCap)) {
-          const abusePromise = recordAbuseSignal({ db: c.env.DB, clientIp: firstIp }).catch(() => {});
-          try {
-            c.executionCtx.waitUntil(abusePromise);
-          } catch {
-            void abusePromise;
+          if (hasResolvedIp) {
+            const abusePromise = recordAbuseSignal({ db: c.env.DB, clientIp: firstIp }).catch(() => {});
+            try {
+              c.executionCtx.waitUntil(abusePromise);
+            } catch {
+              void abusePromise;
+            }
           }
           return c.json(
             {
@@ -139,8 +145,8 @@ export function rateLimiterMiddleware(options?: {
         }
       } catch {
         const instCount = incrementMemory(installKey, windowStart, nowSec);
-        const ipCount = incrementMemory(ipKey, windowStart, nowSec);
-        if (instCount > limit || ipCount > ipCap) {
+        const ipCount = hasResolvedIp ? incrementMemory(ipKey, windowStart, nowSec) : 0;
+        if (instCount > limit || (hasResolvedIp && ipCount > ipCap)) {
           return c.json(
             {
               error: {
@@ -154,8 +160,8 @@ export function rateLimiterMiddleware(options?: {
       }
     } else {
       const instCount = incrementMemory(installKey, windowStart, nowSec);
-      const ipCount = incrementMemory(ipKey, windowStart, nowSec);
-      if (instCount > limit || ipCount > ipCap) {
+      const ipCount = hasResolvedIp ? incrementMemory(ipKey, windowStart, nowSec) : 0;
+      if (instCount > limit || (hasResolvedIp && ipCount > ipCap)) {
         return c.json(
           {
             error: {

@@ -268,7 +268,7 @@ streakRoute.post('/streak/earn-freeze', async (c) => {
   }
 
   const quotaManager = new QuotaManager(c.env);
-  const totalAdsWatchedToday = await quotaManager.getTotalRewardedAdsWatchedToday(installationId);
+  const freezeAdsWatchedToday = await quotaManager.getFreezeAdsWatchedToday(installationId);
   const isDevOrTest = c.env.ENVIRONMENT === 'development' || c.env.ENVIRONMENT === 'test';
   const todayUtc = new Date().toISOString().split('T')[0] ?? '';
 
@@ -278,7 +278,7 @@ streakRoute.post('/streak/earn-freeze', async (c) => {
   if (!isDevOrTest) {
     const adsRedeemedToday =
       streak?.last_freeze_ad_date === todayUtc ? (streak.last_freeze_ads_count ?? 0) : 0;
-    if (totalAdsWatchedToday <= adsRedeemedToday) {
+    if (freezeAdsWatchedToday <= adsRedeemedToday) {
       return c.json(
         {
           error: {
@@ -309,7 +309,7 @@ streakRoute.post('/streak/earn-freeze', async (c) => {
     installationId,
     nowIso,
     todayUtc,
-    totalAdsWatchedToday,
+    freezeAdsWatchedToday,
     isDevOrTest
   );
 

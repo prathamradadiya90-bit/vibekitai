@@ -128,7 +128,7 @@ class _CaptionLabScreenState extends ConsumerState<CaptionLabScreen> {
                 HistoryItem(
                   id: const Uuid().v4(),
                   title: topic.length > 40
-                      ? '${topic.substring(0, 40)}...'
+                      ? '${topic.characters.take(40)}...'
                       : topic,
                   content: res.captions.first,
                   type: 'caption',

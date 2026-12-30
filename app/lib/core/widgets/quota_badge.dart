@@ -14,11 +14,22 @@ class QuotaBadge extends ConsumerWidget {
     final isPro = ref.watch(quotaProvider.select((q) => q.isPro));
     final proCredits =
         ref.watch(quotaProvider.select((q) => q.proCreditsRemaining));
+    final rewardedCredits =
+        ref.watch(quotaProvider.select((q) => q.rewardedCreditsRemaining));
     final totalCredits =
         ref.watch(quotaProvider.select((q) => q.totalCreditsRemaining));
 
     if (isPro) {
-      return BlackStatPill(label: 'Pro · $proCredits credits');
+      final label = rewardedCredits > 0
+          ? (proCredits > 0
+              ? 'Pro · $proCredits (+$rewardedCredits)'
+              : 'Pro · $rewardedCredits bonus')
+          : 'Pro · $proCredits credits';
+      return InkWell(
+        onTap: () => context.push('/paywall'),
+        borderRadius: BorderRadius.circular(999),
+        child: BlackStatPill(label: label),
+      );
     }
 
     final hasCredits = totalCredits > 0;

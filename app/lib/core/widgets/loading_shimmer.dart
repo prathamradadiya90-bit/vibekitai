@@ -31,11 +31,24 @@ class _LoadingShimmerState extends State<LoadingShimmer>
     _controller = AnimationController(
       vsync: this,
       duration: AppDurations.shimmer,
-    )..repeat();
+    );
 
     _animation = Tween<double>(begin: -1.0, end: 2.0).animate(
       CurvedAnimation(parent: _controller, curve: AppCurves.ambientBreath),
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      if (_controller.isAnimating) {
+        _controller.stop();
+        _controller.value = 0.5;
+      }
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
   }
 
   @override

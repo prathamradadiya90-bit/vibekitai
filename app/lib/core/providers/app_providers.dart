@@ -338,6 +338,7 @@ class QuotaNotifier extends StateNotifier<QuotaModel> {
 
   void setPro(bool isPro) {
     if (!mounted) return;
+    _refreshVersion++;
     state = state.copyWith(isPro: isPro);
     _prefs.setCachedIsPro(isPro);
     if (isPro) {

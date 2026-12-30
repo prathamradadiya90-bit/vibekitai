@@ -36,8 +36,8 @@ Write-Host "  - GEMINI_API_KEY:                     npx wrangler secret put GEMI
 Write-Host "  - GOOGLE_PLAY_SERVICE_ACCOUNT_JSON:   npx wrangler secret put GOOGLE_PLAY_SERVICE_ACCOUNT_JSON" -ForegroundColor White
 
 # 5. Deploy Worker
-Write-Host "`n[5/5] Deploying Edge Worker to Cloudflare Global Edge..." -ForegroundColor Yellow
-npx wrangler deploy
+Write-Host "`n[5/5] Deploying Edge Worker to Cloudflare Global Edge (production)..." -ForegroundColor Yellow
+npx wrangler deploy --env production
 
 Write-Host "`n==========================================================" -ForegroundColor Green
 Write-Host "  DEPLOYMENT COMPLETE!" -ForegroundColor Green

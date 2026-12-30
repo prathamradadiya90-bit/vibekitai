@@ -123,6 +123,9 @@ class VoiceProfileService {
       language: response.language,
       creditsRemaining: response.creditsRemaining,
       isOfflineFallback: response.isOfflineFallback,
+      isPro: response.isPro,
+      proCreditsRemaining: response.proCreditsRemaining,
+      totalCreditsRemaining: response.totalCreditsRemaining,
     );
   }
 
@@ -143,6 +146,9 @@ class VoiceProfileService {
       hashtags: response.hashtags,
       creditsRemaining: response.creditsRemaining,
       isOfflineFallback: response.isOfflineFallback,
+      isPro: response.isPro,
+      proCreditsRemaining: response.proCreditsRemaining,
+      totalCreditsRemaining: response.totalCreditsRemaining,
     );
   }
 
@@ -156,6 +162,9 @@ class VoiceProfileService {
       usernames: response.usernames,
       creditsRemaining: response.creditsRemaining,
       isOfflineFallback: response.isOfflineFallback,
+      isPro: response.isPro,
+      proCreditsRemaining: response.proCreditsRemaining,
+      totalCreditsRemaining: response.totalCreditsRemaining,
     );
   }
 
@@ -174,6 +183,9 @@ class VoiceProfileService {
           .toList(),
       creditsRemaining: response.creditsRemaining,
       isOfflineFallback: response.isOfflineFallback,
+      isPro: response.isPro,
+      proCreditsRemaining: response.proCreditsRemaining,
+      totalCreditsRemaining: response.totalCreditsRemaining,
     );
   }
 }

@@ -66,7 +66,7 @@ class _HelpSupportScreenState extends ConsumerState<HelpSupportScreen> {
       'question':
           'Are my private messages or generated cards stored on your servers?',
       'answer':
-          'No! ReplyVibe AI operates under a privacy-first pseudonymous architecture. Prompts are processed ephemerally at edge nodes and immediately returned. Past creations are saved only on your local device SQLite storage.',
+          'No persistent chat transcripts are saved. Prompts are transmitted over HTTPS to our backend and configured AI inference providers (such as NVIDIA-hosted and Google Gemini fallback models); short-lived idempotency retry responses automatically expire and are purged within 24 hours. Past creations are saved locally on your device SQLite storage.',
     },
     {
       'category': 'Privacy & Data Protection',

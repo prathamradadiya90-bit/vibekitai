@@ -126,6 +126,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   final ScrollController _scrollController = ScrollController();
 
   final Set<String> _favoritedTexts = {};
+  final Set<String> _reportedVerdicts = {};
   bool _showSaved = false;
   bool _challengeAwarded = false;
   bool _isWatchingAd = false;
@@ -789,7 +790,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           'timestamp': timestamp,
         }),
         onRewardEarned: (_) {
-          if (closed.isCompleted) return;
+          // Do not drop late onRewardEarned callbacks delivered after onAdClosed
+          // by certain Android AdMob SDK versions or mediation adapters.
           verification ??= quotaNotifier
               .grantRewardCredit(nonce: nonce, rewardId: rewardId)
               .catchError((_) => false);
@@ -1758,15 +1760,38 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   const SizedBox(height: 8),
                   Align(
                     alignment: Alignment.centerRight,
-                    child: TextButton.icon(
-                      onPressed: () => showReportAiContentDialog(
-                        context,
-                        category: 'vibe_check',
-                        content: '${res.title}: ${res.verdict}',
-                      ),
-                      icon: const Icon(Icons.flag_outlined, size: 16),
-                      label: const Text('Report AI verdict',
-                          style: TextStyle(fontSize: 12)),
+                    child: Builder(
+                      builder: (context) {
+                        final verdictKey = '${res.title}: ${res.verdict}';
+                        final isReported =
+                            _reportedVerdicts.contains(verdictKey);
+                        return TextButton.icon(
+                          onPressed: isReported
+                              ? null
+                              : () async {
+                                  final reported =
+                                      await showReportAiContentDialog(
+                                    context,
+                                    category: 'vibe_check',
+                                    content: verdictKey,
+                                  );
+                                  if (reported && mounted) {
+                                    setState(
+                                        () => _reportedVerdicts.add(verdictKey));
+                                  }
+                                },
+                          icon: Icon(
+                            isReported
+                                ? Icons.flag_rounded
+                                : Icons.flag_outlined,
+                            size: 16,
+                          ),
+                          label: Text(
+                            isReported ? 'Reported' : 'Report AI verdict',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ],

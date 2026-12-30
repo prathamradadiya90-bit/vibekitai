@@ -173,7 +173,7 @@ Future<bool> showReportAiContentDialog(
   if (shouldSubmit == true && context.mounted) {
     final trimmedSnippet = content.replaceAll('\n', ' ').trim();
     final safeSnippet = trimmedSnippet.length > 280
-        ? '${trimmedSnippet.substring(0, 280)}...'
+        ? '${trimmedSnippet.characters.take(280)}...'
         : trimmedSnippet;
     bool sent = false;
     try {

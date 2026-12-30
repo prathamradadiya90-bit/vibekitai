@@ -53,6 +53,15 @@ adsRoute.post('/ads/request-nonce', async (c) => {
 // 2. Official Google AdMob Server-Side Verification (SSV) callback endpoint
 adsRoute.get('/ads/ssv', async (c) => {
   const url = new URL(c.req.url);
+  // Reject duplicate query parameter keys (HTTP Parameter Pollution defense)
+  const seenKeys = new Set<string>();
+  for (const key of url.searchParams.keys()) {
+    if (seenKeys.has(key)) {
+      return c.text('Duplicate SSV query parameters rejected', 400);
+    }
+    seenKeys.add(key);
+  }
+
   const queryResult = AdMobSsvQuerySchema.safeParse(Object.fromEntries(url.searchParams.entries()));
 
   if (!queryResult.success) {
@@ -66,6 +75,7 @@ adsRoute.get('/ads/ssv', async (c) => {
     signature,
     custom_data: customData,
     ad_network: adNetwork,
+    timestamp,
   } = queryResult.data;
 
   let isSignatureValid = false;
@@ -86,6 +96,14 @@ adsRoute.get('/ads/ssv', async (c) => {
   if (!isSignatureValid) {
     console.warn(`AdMob SSV signature rejected for transaction ${transactionId}`);
     return c.text('Signature verification failed', 403);
+  }
+
+  // Enforce callback timestamp freshness outside dev/test to defeat delayed replay attacks
+  if (!isDevOrTest && timestamp) {
+    const tsMs = /^\d+$/.test(timestamp) ? parseInt(timestamp, 10) : NaN;
+    if (!Number.isFinite(tsMs) || Math.abs(Date.now() - tsMs) > 15 * 60 * 1000) {
+      return c.text('Expired or invalid SSV timestamp', 400);
+    }
   }
 
   let nonce: string | undefined;
@@ -114,6 +132,10 @@ adsRoute.get('/ads/ssv', async (c) => {
   if (!targetInstallationId) {
     // AdMob console "Verify URL" allows omitting user_id; acknowledge verified probe with 200.
     return c.text('OK: Verified without user_id');
+  }
+
+  if (!isDevOrTest && !nonce) {
+    return c.text('Reward rejected: MISSING_NONCE', 400);
   }
 
   const quotaManager = new QuotaManager(c.env);
@@ -225,21 +247,28 @@ adsRoute.post('/ads/verify-reward', async (c) => {
   }
 
   let isVerified = false;
+  let isStreakFreeze = false;
+  let matchedByNonceOnly = false;
   if (c.env.DB) {
     const adsRepo = new AdsRepository(c.env.DB);
-    isVerified = await adsRepo.isTransactionRecorded(
+    const status = await adsRepo.getVerifiedTransactionStatus(
       installationId,
       bodyResult.data.transaction_id,
       bodyResult.data.reward_id,
       bodyResult.data.nonce
     );
+    isVerified = status.verified;
+    isStreakFreeze = status.isStreakFreeze;
+    matchedByNonceOnly = status.matchedByNonceOnly;
   }
 
   const currentQuota = isVerified ? await quotaManager.getQuotaStatus(installationId) : quota;
+  const creditsAdded = isVerified && !isStreakFreeze && !matchedByNonceOnly ? creditsPerAd : 0;
 
   return c.json({
     verified: isVerified,
-    credits_added: isVerified ? creditsPerAd : 0,
+    credits_added: creditsAdded,
+    ...(matchedByNonceOnly ? { already_processed: true } : {}),
     credits_remaining: currentQuota.total_credits_remaining,
     free_credits_remaining: currentQuota.free_credits_remaining,
     rewarded_credits_remaining: currentQuota.rewarded_credits_remaining,

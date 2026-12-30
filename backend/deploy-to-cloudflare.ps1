@@ -53,7 +53,7 @@ if ($LASTEXITCODE -ne 0) {
 
 # 4. Deploy Cloudflare Worker
 Write-Host "`n[5/5] Deploying Cloudflare Worker to production..." -ForegroundColor Yellow
-npx wrangler deploy
+npx wrangler deploy --env production
 if ($LASTEXITCODE -eq 0) {
     Write-Host "`n Deployment successful!" -ForegroundColor Green
     Write-Host "Your VibeKit AI edge backend is live." -ForegroundColor Green

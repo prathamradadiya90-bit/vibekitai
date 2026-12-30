@@ -526,7 +526,7 @@ class _CardMakerScreenState extends ConsumerState<CardMakerScreen> {
       await db.insertItem(
         HistoryItem(
           id: const Uuid().v4(),
-          title: text.length > 30 ? '${text.substring(0, 30)}...' : text,
+          title: text.length > 30 ? '${_safeTruncate(text, 30)}...' : text,
           content: text,
           type: 'card',
           category: _selectedTemplate.name,
