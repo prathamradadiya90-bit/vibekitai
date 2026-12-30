@@ -177,16 +177,14 @@ export class GeminiProvider {
     const rewrites = humanizeList(result?.rewrites, 3);
     const score = typeof result?.score === 'number' && Number.isFinite(result.score) ? result.score : NaN;
     if (result && Number.isFinite(score) && rewrites.length > 0) {
-      const normalizedTags = humanizeList(result.tags, 4).map((t) =>
-        t.startsWith('#') ? t : `#${t.replace(/\s+/g, '')}`
-      );
+      const normalizedTags = normalizeHashtags(result.tags).slice(0, 4);
       const title =
         typeof result.title === 'string' && result.title.trim().length > 0
-          ? result.title.trim()
+          ? result.title.replace(/\s*—\s*/g, ', ').trim()
           : 'Vibe Check';
       const verdict =
         typeof result.verdict === 'string' && result.verdict.trim().length > 0
-          ? result.verdict.trim()
+          ? result.verdict.replace(/\s*—\s*/g, ', ').trim()
           : 'Analysis completed.';
       return {
         score: Math.min(100, Math.max(0, Math.round(score))),

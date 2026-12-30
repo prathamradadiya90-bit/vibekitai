@@ -5,6 +5,7 @@ import { AppError, ValidationError, QuotaExceededError, ProviderError } from '..
 import { QuotaManager } from '../quota/quota_manager';
 import { createAIProvider } from './factory';
 import { getCachedChallengeResponse, setCachedChallengeResponse } from './challenge_cache';
+import { hasScriptMismatch } from './prompts';
 import { GenerationsRepository } from '../db/generations.repo';
 import { IdempotencyRepository } from '../db/idempotency.repo';
 import { RemoteConfigRepository } from '../db/remote_config.repo';
@@ -221,7 +222,23 @@ export async function runGeneration<TInput, TOutput>(
 
     const validated = config.outputSchema.safeParse(rawResult);
     if (validated.success) {
-      output = validated.data;
+      if (hasScriptMismatch(language, validated.data)) {
+        console.warn(`[Pipeline] Script mismatch detected for ${config.category}/${language}, attempting one repair retry.`);
+        await circuitBreaker.recordSpend(0.0001).catch(() => {});
+        try {
+          const retryResult = await aiGenerationWithTimeout(ai, input, config.generate, 32000);
+          checkPromptLeak(retryResult);
+          const retryValidated = config.outputSchema.safeParse(retryResult);
+          output =
+            retryValidated.success && !hasScriptMismatch(language, retryValidated.data)
+              ? retryValidated.data
+              : validated.data;
+        } catch {
+          output = validated.data;
+        }
+      } else {
+        output = validated.data;
+      }
     } else {
       console.warn(`[Pipeline] Output schema validation mismatch for ${config.category}, attempting repair retry.`);
       await circuitBreaker.recordSpend(0.0001).catch(() => {});

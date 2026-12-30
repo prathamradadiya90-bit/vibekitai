@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { ReplyOutputSchema, CaptionOutputSchema, BioOutputSchema, VibeCheckOutputSchema } from '../src/schemas/validation';
+import { buildVibeCheckPrompt, hasScriptMismatch, humanizeList, normalizeHashtags } from '../src/ai/prompts';
 
 interface GoldenTestCase {
   id: string;
@@ -442,5 +443,33 @@ describe('Phase 1: AI Evaluation Harness (50 Golden Test Inputs)', () => {
     expect(counts.Hindi).toBeGreaterThanOrEqual(3);
     expect(counts.Hinglish).toBeGreaterThanOrEqual(3);
     expect(counts.Gujarati).toBeGreaterThanOrEqual(3);
+  });
+
+  it('normalizes hashtags cleanly (strips spaces and hyphens) and humanizes AI prefixes/em-dashes', () => {
+    expect(normalizeHashtags(['# chill', '#Over-explaining', 'Evening Chai!'])).toEqual([
+      '#chill',
+      '#Overexplaining',
+      '#EveningChai',
+    ]);
+    expect(humanizeList(['1. "Ah, sounds good — let us go"', 'Well, cool plan'])).toEqual([
+      'sounds good, let us go',
+      'cool plan',
+    ]);
+  });
+
+  it('detects regional script mismatches for Hinglish, Gujarati, and Hindi', () => {
+    expect(hasScriptMismatch('Hinglish', { suggestions: ['baat करनी है'] })).toBe(true);
+    expect(hasScriptMismatch('Hinglish', { suggestions: ['kal milte hain bhai'] })).toBe(false);
+    expect(hasScriptMismatch('Gujarati', { suggestions: ['બસ खाली'] })).toBe(true);
+    expect(hasScriptMismatch('Gujarati', { suggestions: ['હા પાક્કું મળીએ'] })).toBe(false);
+    expect(hasScriptMismatch('Hindi', { suggestions: ['हाँ ચાલો'] })).toBe(true);
+    expect(hasScriptMismatch('Hindi', { suggestions: ['हाँ बिल्कुल मिलते हैं'] })).toBe(false);
+  });
+
+  it('keeps Vibe Check prompt enforcing same-sender POV without legacy brand leak', () => {
+    const prompt = buildVibeCheckPrompt({ text: 'hey u mad?', mode: 'roast', language: 'English' });
+    expect(prompt.system).toContain('CRITICAL POV RULE');
+    expect(prompt.system).toContain('NEVER write a reply answering the draft');
+    expect(prompt.system).not.toContain("VibeKit AI's elite");
   });
 });
