@@ -66,8 +66,63 @@ class NotificationService {
   }
 
   /// Schedules (or refreshes) a recurring daily reminder so streaks don't lapse silently.
-  Future<void> scheduleDailyStreakReminder() async {
+  Future<void> scheduleDailyStreakReminder() => scheduleSmartDailyReminder(
+        currentStreak: 0,
+        checkedInToday: false,
+      );
+
+  /// Updates the daily local reminder with streak-aware, rotating copy tailored
+  /// to whether the user has already checked in today and how close they are to
+  /// their next free-credit milestone.
+  Future<void> scheduleSmartDailyReminder({
+    required int currentStreak,
+    required bool checkedInToday,
+    int? nextMilestoneDaysLeft,
+    int? nextMilestoneCredits,
+  }) async {
     if (kIsWeb || !_isInitialized) return;
+
+    final dayIndex = DateTime.now().toUtc().difference(DateTime.utc(2026)).inDays.abs();
+    late final String title;
+    late final String body;
+
+    if (checkedInToday) {
+      title = currentStreak > 0
+          ? 'Your ${currentStreak + 1}-day streak awaits ✨'
+          : 'Your 3 free AI replies are ready ✨';
+      body = 'Paste a chat or try today\'s Daily Spark (+25 XP).';
+    } else if (currentStreak > 0) {
+      final rewardHint = (nextMilestoneDaysLeft != null &&
+              nextMilestoneDaysLeft > 0 &&
+              nextMilestoneCredits != null &&
+              nextMilestoneCredits > 0)
+          ? ' ($nextMilestoneDaysLeft day${nextMilestoneDaysLeft == 1 ? '' : 's'} to +$nextMilestoneCredits free credit)'
+          : '';
+      title = 'Don\'t lose your $currentStreak-day streak 🔥';
+      body = '1 quick reply keeps it alive$rewardHint.';
+    } else {
+      const hooks = [
+        (
+          'Got a text you\'re overthinking?',
+          'Run a 5-second Vibe Check or draft 3 sharp replies.'
+        ),
+        (
+          'Today\'s Daily Spark (+25 XP) is live ⚡',
+          'Take today\'s 30-second creative prompt and start a streak.'
+        ),
+        (
+          'Your 3 free AI replies reset ✨',
+          'Try Witty, Flirty, Savage, or Hinglish replies in one tap.'
+        ),
+        (
+          'Green flag or mixed signal? 🚩',
+          'Paste any chat to decode the vibe and grab a Story card.'
+        ),
+      ];
+      final pick = hooks[dayIndex % hooks.length];
+      title = pick.$1;
+      body = pick.$2;
+    }
 
     const androidDetails = AndroidNotificationDetails(
       'streak_reminders',
@@ -88,14 +143,14 @@ class NotificationService {
       await _plugin.cancel(1002);
       await _plugin.periodicallyShow(
         1002,
-        'Keep your ReplyVibe streak alive',
-        'Quick 30-second reply or caption keeps your daily XP streak burning.',
+        title,
+        body,
         RepeatInterval.daily,
         details,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       );
     } catch (e) {
-      debugPrint('NotificationService scheduleDailyStreakReminder error: $e');
+      debugPrint('NotificationService scheduleSmartDailyReminder error: $e');
     }
   }
 

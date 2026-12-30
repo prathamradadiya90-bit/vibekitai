@@ -63,9 +63,43 @@ class StreakNotifier extends StateNotifier<StreakModel> {
         }
       });
 
+  void _syncSmartReminder(StreakModel streak) {
+    final ref = _ref;
+    if (ref == null) return;
+    try {
+      if (!ref.read(preferencesServiceProvider).getNotificationsEnabled()) {
+        return;
+      }
+      final notifications = ref.read(notificationServiceProvider);
+      if (!notifications.isInitialized) return;
+      const milestones = [(3, 1), (7, 1), (30, 2)];
+      int? daysLeft;
+      int? bonusCredits;
+      for (final (day, credits) in milestones) {
+        if (!streak.claimedMilestones.contains(day) &&
+            day > streak.currentStreak) {
+          daysLeft = day - streak.currentStreak;
+          bonusCredits = credits;
+          break;
+        }
+      }
+      unawaited(
+        notifications.scheduleSmartDailyReminder(
+          currentStreak: streak.currentStreak,
+          checkedInToday: streak.checkedInToday,
+          nextMilestoneDaysLeft: daysLeft,
+          nextMilestoneCredits: bonusCredits,
+        ),
+      );
+    } catch (_) {
+      // Non-fatal in headless tests or before notification init
+    }
+  }
+
   void _updateActivity(StreakModel streak) {
     final now = DateTime.now().toUtc();
     state = streak.atUtcDate(now);
+    _syncSmartReminder(state);
     _midnightTimer?.cancel();
     if (state.currentStreak > 0) {
       final midnight = DateTime.utc(now.year, now.month, now.day + 1);

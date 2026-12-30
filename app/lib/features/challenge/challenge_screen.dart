@@ -126,13 +126,27 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
                       ),
                     ),
                   )
-                : ListView.separated(
+                : Builder(builder: (context) {
+                    // Rotate today's featured Spark deterministically every UTC day so returning users see fresh content first.
+                    final utcDay = DateTime.now()
+                        .toUtc()
+                        .difference(DateTime.utc(2026))
+                        .inDays
+                        .abs();
+                    final featuredIdx = utcDay % _challenges.length;
+                    final orderedChallenges = [
+                      _challenges[featuredIdx],
+                      for (int i = 0; i < _challenges.length; i++)
+                        if (i != featuredIdx) _challenges[i],
+                    ];
+                    return ListView.separated(
                     physics: const BouncingScrollPhysics(),
                     padding: const EdgeInsets.all(20),
-                    itemCount: _challenges.length,
+                    itemCount: orderedChallenges.length,
                     separatorBuilder: (_, __) => const SizedBox(height: 14),
                     itemBuilder: (context, index) {
-                      final item = _challenges[index];
+                      final isTodayFeatured = index == 0;
+                      final item = orderedChallenges[index];
                       final icon = item.targetFeature == 'reply'
                           ? Icons.chat_bubble_outline_rounded
                           : item.targetFeature == 'caption'
@@ -149,13 +163,38 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(18),
                           decoration: BoxDecoration(
-                            color: cardBg,
+                            color: isTodayFeatured ? color : cardBg,
                             borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: borderCol),
+                            border: Border.all(
+                              color: isTodayFeatured
+                                  ? context.activeInk
+                                  : borderCol,
+                              width: isTodayFeatured ? 1.5 : 1,
+                            ),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              if (isTodayFeatured) ...[
+                                Container(
+                                  margin: const EdgeInsets.only(bottom: 10),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: context.activeInk,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    'TODAY\'S PICK · FRESH DAILY',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.6,
+                                      color: context.activeOnInk,
+                                    ),
+                                  ),
+                                ),
+                              ],
                               Row(
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
@@ -165,7 +204,9 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 8, vertical: 3),
                                       decoration: BoxDecoration(
-                                        color: color,
+                                        color: isTodayFeatured
+                                            ? context.surfaceBg
+                                            : color,
                                         borderRadius: BorderRadius.circular(8),
                                       ),
                                       child: Row(
@@ -244,7 +285,8 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
                         ),
                       );
                     },
-                  ),
+                  );
+                }),
       ),
     );
   }

@@ -1005,7 +1005,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 ? null
                                 : _activeTab.icon,
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 12),
+                          _buildDailyPulseStrip(context),
+                          const SizedBox(height: 14),
                           Wrap(spacing: 8, runSpacing: 4, children: [
                             for (final tab in StudioTab.values)
                               ChoiceChip(
@@ -1565,6 +1567,71 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ]),
         ],
       ),
+    );
+  }
+
+  Widget _buildDailyPulseStrip(BuildContext context) {
+    final streak = ref.watch(streakProvider);
+    const milestones = [(3, 1), (7, 1), (30, 2)];
+
+    String? milestoneLabel;
+    bool milestoneClaimable = false;
+    for (final (day, credits) in milestones) {
+      if (streak.claimedMilestones.contains(day)) continue;
+      if (streak.currentStreak >= day) {
+        milestoneLabel = 'Claim +$credits credit';
+        milestoneClaimable = true;
+      } else {
+        final left = day - streak.currentStreak;
+        milestoneLabel = '+$credits credit in ${left}d';
+      }
+      break;
+    }
+
+    final streakLabel = streak.checkedInToday
+        ? '${streak.currentStreak}d done today'
+        : streak.currentStreak > 0
+            ? '${streak.currentStreak}d streak · keep alive'
+            : 'Start streak';
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      children: [
+        _PulsePill(
+          icon: streak.checkedInToday
+              ? Icons.check_circle_rounded
+              : Icons.local_fire_department_rounded,
+          label: streakLabel,
+          backgroundColor: streak.checkedInToday
+              ? AppColors.success.withValues(alpha: 0.14)
+              : context.blushCard,
+          foregroundColor:
+              streak.checkedInToday ? AppColors.success : context.textPrimary,
+          onTap: () => context.push('/streaks'),
+        ),
+        if (milestoneLabel != null)
+          _PulsePill(
+            icon: milestoneClaimable
+                ? Icons.card_giftcard_rounded
+                : Icons.stars_rounded,
+            label: milestoneLabel,
+            backgroundColor: milestoneClaimable
+                ? context.activeInk
+                : context.lavenderCard,
+            foregroundColor: milestoneClaimable
+                ? context.activeOnInk
+                : context.textPrimary,
+            onTap: () => context.push('/streaks'),
+          ),
+        _PulsePill(
+          icon: Icons.bolt_rounded,
+          label: 'Daily Spark · +25 XP',
+          backgroundColor: context.mistCard,
+          foregroundColor: context.textPrimary,
+          onTap: () => context.push('/challenge'),
+        ),
+      ],
     );
   }
 
@@ -2166,6 +2233,55 @@ class _PillDropdown<T> extends StatelessWidget {
               color: context.textMuted,
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PulsePill extends StatelessWidget {
+  const _PulsePill({
+    required this.icon,
+    required this.label,
+    required this.backgroundColor,
+    required this.foregroundColor,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color backgroundColor;
+  final Color foregroundColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: backgroundColor,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: foregroundColor),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: foregroundColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
